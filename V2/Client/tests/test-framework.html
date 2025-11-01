@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Helbreath Web Client - Test Framework</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background: #1a1a1a;
+            color: #00ff00;
+            padding: 20px;
+            margin: 0;
+        }
+        
+        h1 {
+            color: #00ffff;
+            border-bottom: 2px solid #00ffff;
+            padding-bottom: 10px;
+        }
+        
+        h2 {
+            color: #ffff00;
+            margin-top: 30px;
+        }
+        
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            background: #2a2a2a;
+            border-left: 4px solid #00ff00;
+        }
+        
+        .test-result {
+            margin: 10px 0;
+            padding: 10px;
+            font-family: monospace;
+        }
+        
+        .test-pass {
+            background: #00330033;
+            border-left: 4px solid #00ff00;
+        }
+        
+        .test-fail {
+            background: #330000;
+            border-left: 4px solid #ff0000;
+            color: #ff0000;
+        }
+        
+        .test-info {
+            background: #003333;
+            border-left: 4px solid #00ffff;
+            color: #00ffff;
+        }
+        
+        button {
+            background: #00ff00;
+            color: #000;
+            border: none;
+            padding: 10px 20px;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 5px;
+        }
+        
+        button:hover {
+            background: #00ff88;
+        }
+        
+        #testCanvas {
+            border: 2px solid #00ff00;
+            margin: 20px 0;
+            background: #000;
+        }
+        
+        .summary {
+            margin: 20px 0;
+            padding: 15px;
+            background: #2a2a2a;
+            border: 2px solid #00ff00;
+            font-size: 18px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎮 Helbreath Web Client - Test Suite</h1>
+    
+    <div class="test-section">
+        <button onclick="runAllTests()">▶ Run All Tests</button>
+        <button onclick="clearResults()">✖ Clear Results</button>
+        <button onclick="runVisualTests()">👁 Run Visual Tests</button>
+    </div>
+    
+    <div id="summary" class="summary" style="display:none;">
+        <div id="summaryText"></div>
+    </div>
+    
+    <div id="results"></div>
+    
+    <h2>📊 Visual Tests</h2>
+    <canvas id="testCanvas" width="640" height="480"></canvas>
+    
+    <!-- Load source files -->
+    <script src="../src/core/Constants.js"></script>
+    <script src="../src/core/Utils.js"></script>
+    <script src="../src/resources/PakLoader.js"></script>
+    <script src="../src/resources/ResourceManager.js"></script>
+    <script src="../src/graphics/Sprite.js"></script>
+    <script src="../src/graphics/Tile.js"></script>
+    <script src="../src/graphics/Effect.js"></script>
+    <script src="../src/graphics/Renderer.js"></script>
+    <script src="../src/systems/MapData.js"></script>
+    <script src="../src/systems/Magic.js"></script>
+    <script src="../src/systems/Skill.js"></script>
+    <script src="../src/systems/Item.js"></script>
+    <script src="../src/systems/CharInfo.js"></script>
+    <script src="../src/network/XSocket.js"></script>
+    <script src="../src/network/MessageHandler.js"></script>
+    <script src="../src/audio/AudioManager.js"></script>
+    <script src="../src/input/InputManager.js"></script>
+    
+    <!-- Test scripts -->
+    <script src="test-utils.js"></script>
+    <script src="test-pakloader.js"></script>
+    <script src="test-sprite.js"></script>
+    <script src="test-magic.js"></script>
+    <script src="test-skill.js"></script>
+    <script src="test-item.js"></script>
+    <script src="test-network.js"></script>
+    
+    <script>
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+            document.getElementById('summary').style.display = 'none';
+        }
+        
+        async function runAllTests() {
+            clearResults();
+            
+            const results = [];
+            
+            // Run all test suites
+            results.push(...await testUtils());
+            results.push(...await testPakLoader());
+            results.push(...await testSprite());
+            results.push(...await testMagic());
+            results.push(...await testSkill());
+            results.push(...await testItem());
+            results.push(...await testNetwork());
+            
+            // Show summary
+            showSummary(results);
+        }
+        
+        async function runVisualTests() {
+            const canvas = document.getElementById('testCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Clear canvas
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Run visual tests
+            await testSpriteRendering(canvas);
+            await testEffectRendering(canvas);
+        }
+        
+        function showSummary(results) {
+            const passed = results.filter(r => r.passed).length;
+            const failed = results.filter(r => !r.passed).length;
+            const total = results.length;
+            
+            const summaryDiv = document.getElementById('summary');
+            const summaryText = document.getElementById('summaryText');
+            
+            summaryDiv.style.display = 'block';
+            summaryDiv.style.borderColor = failed === 0 ? '#00ff00' : '#ff0000';
+            
+            summaryText.innerHTML = `
+                Tests: ${total} | Passed: ${passed} | Failed: ${failed} | 
+                Success Rate: ${((passed / total) * 100).toFixed(1)}%
+            `;
+        }
+    </script>
+</body>
+</html>
+

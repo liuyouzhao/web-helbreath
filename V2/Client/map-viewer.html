@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Helbreath Map Viewer</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background: #000;
+            color: #00ff00;
+            margin: 0;
+            padding: 20px;
+        }
+        
+        h1 { color: #00ffff; text-align: center; }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .controls {
+            background: #1a1a1a;
+            padding: 15px;
+            border: 2px solid #00ff00;
+            margin-bottom: 20px;
+        }
+        
+        select, button {
+            background: #000;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 8px 15px;
+            font-family: 'Courier New', monospace;
+            margin: 5px;
+            cursor: pointer;
+        }
+        
+        button:hover {
+            background: #003300;
+        }
+        
+        #mapCanvas {
+            border: 2px solid #00ff00;
+            display: block;
+            margin: 0 auto;
+            background: #000;
+            cursor: move;
+        }
+        
+        #info {
+            background: #1a1a1a;
+            padding: 15px;
+            border: 2px solid #00ff00;
+            margin-top: 20px;
+        }
+        
+        .legend {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            margin: 0 5px;
+            border: 1px solid #fff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗺️ Helbreath Map Viewer</h1>
+        
+        <div class="controls">
+            <h3>Select Map:</h3>
+            <select id="mapSelect">
+                <option value="ARESDEN">Aresden City</option>
+                <option value="ELVINE">Elvine City</option>
+                <option value="middleland">Middle Land</option>
+                <option value="huntzone1">Hunt Zone 1</option>
+                <option value="huntzone2">Hunt Zone 2</option>
+                <option value="fightzone1">Fight Zone 1</option>
+                <option value="dglv2">Dungeon Level 2</option>
+                <option value="dglv3">Dungeon Level 3</option>
+            </select>
+            <button onclick="loadSelectedMap()">Load Map</button>
+            <button onclick="resetCamera()">Reset View</button>
+            
+            <br><br>
+            <strong>Legend:</strong>
+            <span class="legend" style="background: rgb(20,40,20);"></span> Walkable
+            <span class="legend" style="background: #333;"></span> Blocked
+            <span class="legend" style="background: #0066ff;"></span> Teleport
+            <span class="legend" style="background: #ffaa00;"></span> Object
+        </div>
+        
+        <canvas id="mapCanvas" width="800" height="600"></canvas>
+        
+        <div id="info">
+            <strong>Map:</strong> <span id="mapName">None loaded</span><br>
+            <strong>Size:</strong> <span id="mapSize">-</span><br>
+            <strong>Music:</strong> <span id="mapMusic">-</span><br>
+            <strong>Camera:</strong> <span id="cameraPos">(0, 0)</span><br>
+            <strong>Instructions:</strong> Drag to pan | Arrow keys to move | Mouse wheel to zoom in/out
+        </div>
+    </div>
+    
+    <!-- Load scripts -->
+    <script src="src/core/Constants.js"></script>
+    <script src="src/core/Utils.js"></script>
+    <script src="src/resources/PakLoader.js"></script>
+    <script src="src/resources/AMDLoader.js"></script>
+    
+    <script>
+        const canvas = document.getElementById('mapCanvas');
+        const ctx = canvas.getContext('2d');
+        const amdLoader = new AMDLoader();
+        
+        let currentMap = null;
+        let cameraX = 0;
+        let cameraY = 0;
+        let isDragging = false;
+        let lastMouseX = 0;
+        let lastMouseY = 0;
+        let zoom = 1.0; // Zoom level (1.0 = 100%)
+        
+        async function loadSelectedMap() {
+            const select = document.getElementById('mapSelect');
+            const mapName = select.value;
+            
+            try {
+                // Load map (case-insensitive)
+                const mapPath = `resources/MAPDATA/${mapName}.AMD`;
+                currentMap = await amdLoader.loadAMDFile(mapPath);
+                
+                document.getElementById('mapName').textContent = currentMap.name || mapName;
+                document.getElementById('mapSize').textContent = `${currentMap.width}x${currentMap.height} tiles`;
+                document.getElementById('mapMusic').textContent = currentMap.music || 'None';
+                
+                resetCamera();
+                renderMap();
+                
+                console.log('Map loaded:', currentMap);
+                
+            } catch (error) {
+                console.error('Failed to load map:', error);
+                alert(`Failed to load map: ${error.message}`);
+            }
+        }
+        
+        function resetCamera() {
+            cameraX = 0;
+            cameraY = 0;
+            renderMap();
+        }
+        
+        function renderMap() {
+            if (!currentMap) {
+                ctx.fillStyle = '#000';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#00ff00';
+                ctx.font = '20px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('Select a map to view', canvas.width / 2, canvas.height / 2);
+                return;
+            }
+            
+            // Clear
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.save();
+            
+            const tileSize = 32 * zoom; // Apply zoom to tile size
+            
+            // Calculate visible range
+            const startX = Math.floor(cameraX / tileSize);
+            const startY = Math.floor(cameraY / tileSize);
+            const endX = Math.min(startX + Math.ceil(canvas.width / tileSize) + 2, currentMap.width);
+            const endY = Math.min(startY + Math.ceil(canvas.height / tileSize) + 2, currentMap.height);
+            
+            // Draw tiles
+            for (let y = Math.max(0, startY); y < endY; y++) {
+                for (let x = Math.max(0, startX); x < endX; x++) {
+                    const tile = currentMap.tiles[y][x];
+                    const screenX = x * tileSize - cameraX;
+                    const screenY = y * tileSize - cameraY;
+                    
+                    // Tile color based on properties
+                    let color;
+                    if (!tile.isMoveAllowed) {
+                        color = '#333333'; // Blocked
+                    } else if (tile.isTeleport) {
+                        color = '#0066ff'; // Teleport
+                    } else {
+                        const greenValue = 40 + (tile.tileSprite % 3) * 20;
+                        color = `rgb(20, ${greenValue}, 20)`;
+                    }
+                    
+                    ctx.fillStyle = color;
+                    ctx.fillRect(screenX, screenY, tileSize, tileSize);
+                    
+                    // Grid (only show at higher zoom levels)
+                    if (zoom > 0.5) {
+                        ctx.strokeStyle = 'rgba(0, 100, 0, 0.2)';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(screenX, screenY, tileSize, tileSize);
+                    }
+                    
+                    // Objects
+                    if (tile.objectSprite > 0) {
+                        ctx.fillStyle = '#ffaa00';
+                        const objSize = Math.max(4, 16 * zoom);
+                        const objOffset = Math.max(2, 8 * zoom);
+                        ctx.fillRect(screenX + objOffset, screenY + objOffset, objSize, objSize);
+                    }
+                }
+            }
+            
+            ctx.restore();
+            
+            // Update camera position and zoom display
+            document.getElementById('cameraPos').textContent = `(${cameraX}, ${cameraY}) | Zoom: ${(zoom * 100).toFixed(0)}%`;
+        }
+        
+        // Mouse controls
+        canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            lastMouseX = e.clientX;
+            lastMouseY = e.clientY;
+        });
+        
+        canvas.addEventListener('mousemove', (e) => {
+            if (isDragging) {
+                const dx = e.clientX - lastMouseX;
+                const dy = e.clientY - lastMouseY;
+                cameraX -= dx;
+                cameraY -= dy;
+                
+                // Clamp camera
+                if (currentMap) {
+                    const maxX = currentMap.width * 32 - canvas.width;
+                    const maxY = currentMap.height * 32 - canvas.height;
+                    cameraX = Math.max(0, Math.min(maxX, cameraX));
+                    cameraY = Math.max(0, Math.min(maxY, cameraY));
+                }
+                
+                lastMouseX = e.clientX;
+                lastMouseY = e.clientY;
+                renderMap();
+            }
+        });
+        
+        canvas.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+        
+        canvas.addEventListener('mouseleave', () => {
+            isDragging = false;
+        });
+        
+        // Mouse wheel zoom
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            
+            const zoomSpeed = 0.1;
+            const oldZoom = zoom;
+            
+            if (e.deltaY < 0) {
+                // Zoom in
+                zoom = Math.min(3.0, zoom + zoomSpeed);
+            } else {
+                // Zoom out
+                zoom = Math.max(0.1, zoom - zoomSpeed);
+            }
+            
+            // Adjust camera to zoom towards mouse position
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+            
+            // Calculate world position at mouse
+            const worldX = cameraX + mouseX;
+            const worldY = cameraY + mouseY;
+            
+            // Adjust camera to keep same world position under mouse
+            const zoomRatio = zoom / oldZoom;
+            cameraX = worldX - mouseX / zoomRatio;
+            cameraY = worldY - mouseY / zoomRatio;
+            
+            // Clamp camera
+            if (currentMap) {
+                const maxX = currentMap.width * 32 * zoom - canvas.width;
+                const maxY = currentMap.height * 32 * zoom - canvas.height;
+                cameraX = Math.max(0, Math.min(maxX, cameraX));
+                cameraY = Math.max(0, Math.min(maxY, cameraY));
+            }
+            
+            renderMap();
+        });
+        
+        // Keyboard controls
+        document.addEventListener('keydown', (e) => {
+            const speed = 20;
+            let moved = false;
+            
+            if (e.key === 'ArrowLeft') { cameraX -= speed; moved = true; }
+            if (e.key === 'ArrowRight') { cameraX += speed; moved = true; }
+            if (e.key === 'ArrowUp') { cameraY -= speed; moved = true; }
+            if (e.key === 'ArrowDown') { cameraY += speed; moved = true; }
+            
+            if (moved && currentMap) {
+                const maxX = currentMap.width * 32 - canvas.width;
+                const maxY = currentMap.height * 32 - canvas.height;
+                cameraX = Math.max(0, Math.min(maxX, cameraX));
+                cameraY = Math.max(0, Math.min(maxY, cameraY));
+                renderMap();
+                e.preventDefault();
+            }
+        });
+        
+        // Initial render
+        renderMap();
+        
+        console.log('🗺️ Map Viewer ready!');
+        console.log('Select a map and click Load to view');
+        console.log('Use arrow keys or drag to navigate');
+    </script>
+</body>
+</html>
+

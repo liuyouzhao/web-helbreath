@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>All Map Tiles Viewer</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background: #000;
+            color: #0f0;
+            padding: 20px;
+        }
+        h1 { color: #0ff; }
+        h2 { color: #ff0; border-bottom: 2px solid #0f0; padding: 5px 0; }
+        .pak-section {
+            margin: 20px 0;
+            padding: 10px;
+            border: 2px solid #0f0;
+            background: #111;
+        }
+        #canvasContainer {
+            max-height: 800px;
+            overflow-y: scroll;
+            overflow-x: auto;
+            border: 2px solid #0f0;
+            margin: 20px 0;
+            background: #111;
+        }
+        canvas {
+            background: #222;
+            display: block;
+            image-rendering: pixelated;
+        }
+        .info {
+            background: #111;
+            padding: 10px;
+            border: 1px solid #0f0;
+            margin: 10px 0;
+        }
+        button {
+            background: #000;
+            color: #0f0;
+            border: 1px solid #0f0;
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+        }
+        button:hover {
+            background: #003300;
+        }
+        .success { color: #0f0; }
+        .error { color: #f00; }
+        .warn { color: #ff0; }
+        .loading { color: #ff0; }
+        .progress {
+            background: #333;
+            height: 20px;
+            margin: 10px 0;
+            border: 1px solid #0f0;
+        }
+        .progress-bar {
+            background: #0f0;
+            height: 100%;
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <h1>🗺️ Complete Map Tiles Viewer</h1>
+    
+    <div class="info">
+        <strong>Status:</strong> <span id="status">Ready</span><br>
+        <strong>Total PAK Files:</strong> <span id="pakCount">0</span><br>
+        <strong>Total Sprites:</strong> <span id="spriteCount">0</span>
+    </div>
+    
+    <button onclick="loadAllTiles()">🚀 Load All Map Tiles</button>
+    
+    <div id="loadingStatus" style="display:none;">
+        <strong class="loading">Loading...</strong>
+        <div class="progress">
+            <div class="progress-bar" id="progressBar" style="width: 0%"></div>
+        </div>
+        <span id="loadingText">Initializing...</span>
+    </div>
+    
+    <div id="pakSections"></div>
+    
+    <div id="canvasContainer">
+        <canvas id="mainCanvas" width="1200" height="3000"></canvas>
+    </div>
+    
+    <!-- Load dependencies -->
+    <script src="src/core/Constants.js"></script>
+    <script src="src/core/Utils.js"></script>
+    <script src="src/resources/PakLoader.js"></script>
+    
+    <script>
+        const canvas = document.getElementById('mainCanvas');
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        
+        const pakFiles = [
+            'maptiles1.pak',
+            'maptiles2.pak',
+            'maptiles3.pak',
+            'maptiles4.pak',
+            'maptiles5.pak',
+            'maptiles6.pak'
+        ];
+        
+        let loadedPaks = new Map();
+        let allSprites = [];
+        
+        function updateProgress(percent, message) {
+            document.getElementById('progressBar').style.width = percent + '%';
+            document.getElementById('loadingText').textContent = message;
+        }
+        
+        function showLoading(show) {
+            document.getElementById('loadingStatus').style.display = show ? 'block' : 'none';
+        }
+        
+        async function loadAllTiles() {
+            try {
+                document.getElementById('status').innerHTML = '<span class="loading">Loading...</span>';
+                showLoading(true);
+                
+                const pakLoader = new PakLoader();
+                let totalSprites = 0;
+                let pakSectionsHtml = '';
+                
+                // Load all PAK files
+                for (let i = 0; i < pakFiles.length; i++) {
+                    const pakName = pakFiles[i];
+                    updateProgress((i / pakFiles.length) * 50, `Loading ${pakName}...`);
+                    
+                    try {
+                        const pakPath = `resources/SPRITES/${pakName}`;
+                        const pak = await pakLoader.loadPakFile(pakPath);
+                        
+                        // Check for valid sprites
+                        const validIndices = [];
+                        for (let j = 0; j < pak.directory.length; j++) {
+                            const entry = pak.directory[j];
+                            if (entry.blockStart > 0) {
+                                validIndices.push(j);
+                            }
+                        }
+                        
+                        loadedPaks.set(pakName, { pak, validIndices });
+                        totalSprites += validIndices.length;
+                        
+                        console.log(`✅ ${pakName}: ${validIndices.length} valid sprites`, validIndices);
+                        
+                        pakSectionsHtml += `
+                            <div class="pak-section">
+                                <h2>${pakName}</h2>
+                                <strong>Total Entries:</strong> ${pak.totalImages}<br>
+                                <strong>Valid Sprites:</strong> ${validIndices.length}<br>
+                                <strong>Indices:</strong> ${validIndices.join(', ')}
+                            </div>
+                        `;
+                        
+                    } catch (error) {
+                        console.error(`❌ Failed to load ${pakName}:`, error);
+                        pakSectionsHtml += `
+                            <div class="pak-section">
+                                <h2>${pakName}</h2>
+                                <span class="error">Failed to load: ${error.message}</span>
+                            </div>
+                        `;
+                    }
+                }
+                
+                document.getElementById('pakSections').innerHTML = pakSectionsHtml;
+                document.getElementById('pakCount').textContent = loadedPaks.size;
+                document.getElementById('spriteCount').textContent = totalSprites;
+                
+                updateProgress(50, 'PAK files loaded! Rendering sprites...');
+                
+                // Render all sprites
+                await renderAllSprites();
+                
+                updateProgress(100, 'Complete!');
+                setTimeout(() => {
+                    showLoading(false);
+                    document.getElementById('status').innerHTML = '<span class="success">✅ Complete!</span>';
+                }, 500);
+                
+            } catch (error) {
+                console.error('Failed to load tiles:', error);
+                document.getElementById('status').innerHTML = '<span class="error">❌ Failed</span>';
+                showLoading(false);
+                alert(`Failed: ${error.message}`);
+            }
+        }
+        
+        async function renderAllSprites() {
+            // Calculate total height needed
+            let totalHeight = 100;
+            for (const [pakName, data] of loadedPaks) {
+                const rowHeight = 120;
+                const rows = Math.ceil(data.validIndices.length / 12);
+                totalHeight += rows * rowHeight + 80;
+            }
+            
+            canvas.height = Math.max(3000, totalHeight);
+            
+            // Clear canvas
+            ctx.fillStyle = '#222';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            let currentY = 30;
+            let spriteIndex = 0;
+            
+            // Render each PAK file's sprites
+            for (const [pakName, data] of loadedPaks) {
+                const { pak, validIndices } = data;
+                
+                // Draw PAK file header
+                ctx.fillStyle = '#ff0';
+                ctx.font = 'bold 20px monospace';
+                ctx.fillText(`${pakName} (${validIndices.length} sprites)`, 10, currentY);
+                currentY += 30;
+                
+                let x = 10;
+                let maxRowHeight = 0;
+                
+                // Render sprites from this PAK
+                for (const spriteId of validIndices) {
+                    try {
+                        const imageData = await pak.loadImage(spriteId);
+                        
+                        // Draw sprite index
+                        ctx.fillStyle = '#0f0';
+                        ctx.font = '12px monospace';
+                        ctx.fillText(`${pakName}[${spriteId}]`, x, currentY - 5);
+                        
+                        // Draw sprite
+                        ctx.putImageData(imageData.imageData, x, currentY);
+                        
+                        // Draw border
+                        ctx.strokeStyle = '#0f0';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(x - 1, currentY - 1, imageData.width + 2, imageData.height + 2);
+                        
+                        // Draw size
+                        ctx.fillStyle = '#0f0';
+                        ctx.font = '8px monospace';
+                        ctx.fillText(`${imageData.width}x${imageData.height}`, x, currentY + imageData.height + 12);
+                        
+                        maxRowHeight = Math.max(maxRowHeight, imageData.height);
+                        
+                        x += Math.max(imageData.width, 70) + 15;
+                        
+                        // Wrap to next row
+                        if (x > canvas.width - 100) {
+                            x = 10;
+                            currentY += maxRowHeight + 45;
+                            maxRowHeight = 0;
+                        }
+                        
+                        spriteIndex++;
+                        updateProgress(50 + (spriteIndex / allSprites.length) * 50, `Rendering sprite ${spriteIndex}...`);
+                        
+                    } catch (error) {
+                        console.error(`Failed to render ${pakName}[${spriteId}]:`, error);
+                        
+                        // Draw error marker
+                        ctx.fillStyle = '#f00';
+                        ctx.fillRect(x, currentY, 32, 32);
+                        ctx.strokeStyle = '#f00';
+                        ctx.strokeRect(x, currentY, 32, 32);
+                        
+                        x += 47;
+                    }
+                }
+                
+                // Move to next PAK section
+                if (maxRowHeight > 0) {
+                    currentY += maxRowHeight + 50;
+                } else {
+                    currentY += 50;
+                }
+            }
+            
+            console.log('✅ All sprites rendered!');
+        }
+        
+        console.log('Ready! Click "Load All Map Tiles" to view all tile sprites.');
+    </script>
+</body>
+</html>
+

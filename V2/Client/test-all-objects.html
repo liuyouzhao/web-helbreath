@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>All Game Objects Viewer</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background: #000;
+            color: #0f0;
+            padding: 20px;
+        }
+        h1 { color: #0ff; }
+        h2 { 
+            color: #ff0; 
+            border-bottom: 2px solid #0f0; 
+            padding: 10px 0; 
+            margin-top: 30px;
+            background: #111;
+        }
+        .info {
+            background: #111;
+            padding: 15px;
+            border: 2px solid #0f0;
+            margin: 10px 0;
+        }
+        #canvasContainer {
+            max-height: 900px;
+            overflow-y: scroll;
+            overflow-x: auto;
+            border: 2px solid #0f0;
+            margin: 20px 0;
+            background: #111;
+        }
+        canvas {
+            background: #222;
+            display: block;
+            image-rendering: pixelated;
+        }
+        button {
+            background: #000;
+            color: #0f0;
+            border: 1px solid #0f0;
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+        }
+        button:hover {
+            background: #003300;
+        }
+        .success { color: #0f0; }
+        .error { color: #f00; }
+        .warn { color: #ff0; }
+        .progress {
+            background: #333;
+            height: 20px;
+            margin: 10px 0;
+            border: 1px solid #0f0;
+        }
+        .progress-bar {
+            background: #0f0;
+            height: 100%;
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <h1>🏰 All Game Objects & Buildings Viewer</h1>
+    
+    <div class="info">
+        <strong>Status:</strong> <span id="status">Ready</span><br>
+        <strong>Total Sprites:</strong> <span id="spriteCount">0</span><br>
+        <br>
+        <strong class="success">Sprite ID Mapping (from C++ source):</strong><br>
+        • Trees1.pak (46 sprites) → IDs 100-145<br>
+        • TreeShadows.pak (46 sprites) → IDs 150-195<br>
+        • Objects1.pak (10 sprites) → IDs 200-209<br>
+        • Objects2.pak (5 sprites) → IDs 211-215<br>
+        • Objects3.pak (4 sprites) → IDs 216-219<br>
+        • Objects4.pak (2 sprites) → IDs 220-221<br>
+        • Objects5.pak (9 sprites) → IDs 230-238<br>
+        • Objects6.pak (4 sprites) → IDs 238-241<br>
+        • Objects7.pak (7 sprites) → IDs 242-248
+    </div>
+    
+    <button onclick="loadAllObjects()">🚀 Load All Buildings & Objects</button>
+    
+    <div id="loadingStatus" style="display:none;">
+        <strong class="warn">Loading...</strong>
+        <div class="progress">
+            <div class="progress-bar" id="progressBar" style="width: 0%"></div>
+        </div>
+        <span id="loadingText">Initializing...</span>
+    </div>
+    
+    <div id="canvasContainer">
+        <canvas id="mainCanvas" width="1200" height="20000"></canvas>
+    </div>
+    
+    <!-- Load dependencies -->
+    <script src="src/core/Constants.js"></script>
+    <script src="src/core/Utils.js"></script>
+    <script src="src/resources/PakLoader.js"></script>
+    
+    <script>
+        const canvas = document.getElementById('mainCanvas');
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        
+        // Sprite mapping from C++ Game.cpp
+        // Case-insensitive - PakLoader will find the correct file automatically
+        const objectPakFiles = [
+            { name: 'Trees1.pak', startId: 100, count: 46 },
+            { name: 'TreeShadows.pak', startId: 150, count: 46 },
+            { name: 'Objects1.pak', startId: 200, count: 10 },
+            { name: 'Objects2.pak', startId: 211, count: 5 },
+            { name: 'Objects3.pak', startId: 216, count: 4 },
+            { name: 'Objects4.pak', startId: 220, count: 2 },
+            { name: 'Objects5.pak', startId: 230, count: 9 },
+            { name: 'Objects6.pak', startId: 238, count: 4 },
+            { name: 'Objects7.pak', startId: 242, count: 7 }
+        ];
+        
+        let loadedPaks = [];
+        
+        function updateProgress(percent, message) {
+            document.getElementById('progressBar').style.width = percent + '%';
+            document.getElementById('loadingText').textContent = message;
+        }
+        
+        function showLoading(show) {
+            document.getElementById('loadingStatus').style.display = show ? 'block' : 'none';
+        }
+        
+        async function loadAllObjects() {
+            try {
+                document.getElementById('status').innerHTML = '<span class="warn">Loading...</span>';
+                showLoading(true);
+                
+                const pakLoader = new PakLoader();
+                let totalSprites = 0;
+                
+                // Load all PAK files
+                for (let i = 0; i < objectPakFiles.length; i++) {
+                    const pakInfo = objectPakFiles[i];
+                    updateProgress((i / objectPakFiles.length) * 50, `Loading ${pakInfo.name}...`);
+                    
+                    try {
+                        const pakPath = `resources/SPRITES/${pakInfo.name}`;
+                        const pak = await pakLoader.loadPakFile(pakPath);
+                        
+                        // Find valid sprites
+                        const validIndices = [];
+                        for (let j = 0; j < pak.directory.length; j++) {
+                            const entry = pak.directory[j];
+                            if (entry.blockStart > 0) {
+                                validIndices.push(j);
+                            }
+                        }
+                        
+                        loadedPaks.push({
+                            info: pakInfo,
+                            pak: pak,
+                            validIndices: validIndices
+                        });
+                        
+                        totalSprites += validIndices.length;
+                        console.log(`✅ ${pakInfo.name}: ${validIndices.length} valid sprites`);
+                        
+                    } catch (error) {
+                        console.error(`❌ Failed to load ${pakInfo.name}:`, error);
+                    }
+                }
+                
+                document.getElementById('spriteCount').textContent = totalSprites;
+                
+                updateProgress(50, 'PAK files loaded! Rendering sprites...');
+                
+                // Render all sprites
+                await renderAllObjects();
+                
+                updateProgress(100, 'Complete!');
+                setTimeout(() => {
+                    showLoading(false);
+                    document.getElementById('status').innerHTML = '<span class="success">✅ Complete!</span>';
+                }, 500);
+                
+            } catch (error) {
+                console.error('Failed to load objects:', error);
+                document.getElementById('status').innerHTML = '<span class="error">❌ Failed</span>';
+                showLoading(false);
+                alert(`Failed: ${error.message}`);
+            }
+        }
+        
+        async function renderAllObjects() {
+            // Calculate total height needed with EXTREMELY generous estimate
+            // Better to overestimate than to expand later (which clears the canvas!)
+            let estimatedHeight = 500; // Starting padding
+            
+            for (const pakData of loadedPaks) {
+                const validCount = pakData.validIndices.length;
+                
+                // VERY generous estimates - sprites can be huge!
+                let avgSpriteHeight = 350; // Assume very large sprites
+                let spritesPerRow = 3; // Very few per row for safety
+                
+                // Trees are especially tall and wide
+                if (pakData.info.name.includes('TREE') || pakData.info.name.includes('Tree')) {
+                    avgSpriteHeight = 400; // Trees can be 200+ pixels tall
+                    spritesPerRow = 3; // Trees are wide too
+                }
+                
+                const rows = Math.ceil(validCount / spritesPerRow);
+                const pakHeight = rows * avgSpriteHeight + 200; // Extra padding
+                
+                estimatedHeight += pakHeight;
+                console.log(`  ${pakData.info.name}: ${validCount} sprites → ${rows} rows × ${avgSpriteHeight}px = ${pakHeight}px`);
+            }
+            
+            // Add huge buffer at the end for safety
+            estimatedHeight += 2000;
+            
+            // Set canvas height ONCE - use minimum of 20000px or estimated height
+            canvas.height = Math.max(20000, estimatedHeight);
+            
+            console.log(`✅ Canvas height set to: ${canvas.height}px (estimated: ${estimatedHeight}px)`);
+            
+            // Clear canvas
+            ctx.fillStyle = '#222';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            let currentY = 30;
+            let spriteCount = 0;
+            
+            // Render each PAK file's sprites
+            for (const pakData of loadedPaks) {
+                const { info, pak, validIndices } = pakData;
+                
+                // Draw PAK file header
+                ctx.fillStyle = '#ff0';
+                ctx.font = 'bold 20px monospace';
+                ctx.fillText(`${info.name} → Sprite IDs ${info.startId}-${info.startId + info.count - 1} (${validIndices.length} sprites)`, 10, currentY);
+                currentY += 35;
+                
+                let x = 10;
+                let maxRowHeight = 0;
+                
+                // Render sprites from this PAK
+                let successCount = 0;
+                for (const spriteIndex of validIndices) {
+                    try {
+                        const imageData = await pak.loadImage(spriteIndex);
+                        
+                        // Calculate game sprite ID (startId + actual index in PAK)
+                        const gameId = info.startId + spriteIndex;
+                        
+                        console.log(`Rendering ${info.name}[${spriteIndex}] as game ID ${gameId}, size: ${imageData.width}x${imageData.height}`);
+                        
+                        // Check if image has any visible pixels
+                        const pixels = imageData.imageData.data;
+                        let visiblePixels = 0;
+                        for (let p = 3; p < pixels.length; p += 4) {
+                            if (pixels[p] > 0) visiblePixels++;
+                        }
+                        const visiblePercent = (visiblePixels / (imageData.width * imageData.height) * 100).toFixed(1);
+                        
+                        if (visiblePixels === 0) {
+                            console.warn(`  ⚠️ ${info.name}[${spriteIndex}] has NO visible pixels! (all transparent)`);
+                        }
+                        
+                        // Draw sprite index and game ID
+                        ctx.fillStyle = '#0f0';
+                        ctx.font = '11px monospace';
+                        ctx.fillText(`[${spriteIndex}]`, x, currentY - 5);
+                        ctx.fillStyle = '#0ff';
+                        ctx.font = '9px monospace';
+                        ctx.fillText(`ID:${gameId}`, x, currentY + imageData.height + 15);
+                        
+                        // Draw RAW sprite (no Sprite class transparency processing)
+                        ctx.putImageData(imageData.imageData, x, currentY);
+                        
+                        // Show visibility info
+                        ctx.fillStyle = visiblePixels > 0 ? '#0f0' : '#f00';
+                        ctx.font = '8px monospace';
+                        ctx.fillText(`${visiblePercent}% visible`, x, currentY + imageData.height + 35);
+                        
+                        // Draw border
+                        ctx.strokeStyle = '#0f0';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(x - 1, currentY - 1, imageData.width + 2, imageData.height + 2);
+                        
+                        // Draw size
+                        ctx.fillStyle = '#888';
+                        ctx.font = '8px monospace';
+                        ctx.fillText(`${imageData.width}x${imageData.height}`, x, currentY + imageData.height + 25);
+                        
+                        maxRowHeight = Math.max(maxRowHeight, imageData.height);
+                        
+                        // More generous spacing for large sprites
+                        x += Math.max(imageData.width, 100) + 25;
+                        
+                        // Wrap to next row
+                        if (x > canvas.width - 150) {
+                            x = 10;
+                            currentY += maxRowHeight + 55;
+                            maxRowHeight = 0;
+                            
+                            // Check if we're approaching canvas limit (WARNING ONLY)
+                            if (currentY > canvas.height - 500) {
+                                console.error(`⚠️ WARNING: Approaching canvas height limit at Y=${currentY}! Canvas height: ${canvas.height}`);
+                            }
+                        }
+                        
+                        successCount++;
+                        spriteCount++;
+                        if (spriteCount % 10 === 0) {
+                            updateProgress(50 + (spriteCount / document.getElementById('spriteCount').textContent) * 50, 
+                                         `Rendering sprite ${spriteCount}...`);
+                            await new Promise(resolve => setTimeout(resolve, 0)); // Allow UI update
+                        }
+                        
+                    } catch (error) {
+                        console.error(`Failed to render ${info.name}[${spriteIndex}]:`, error);
+                        console.error(`  Error details:`, error.message);
+                        
+                        // Draw error marker
+                        ctx.fillStyle = '#f00';
+                        ctx.fillRect(x, currentY, 32, 32);
+                        ctx.strokeStyle = '#f00';
+                        ctx.strokeRect(x, currentY, 32, 32);
+                        
+                        x += 47;
+                    }
+                }
+                
+                // Log summary for this PAK
+                console.log(`${info.name}: Successfully rendered ${successCount}/${validIndices.length} sprites`);
+                
+                // Move to next PAK section
+                if (maxRowHeight > 0) {
+                    currentY += maxRowHeight + 60;
+                } else {
+                    currentY += 60;
+                }
+            }
+            
+            console.log(`✅ All ${spriteCount} sprites rendered!`);
+            document.getElementById('canvasContainer').scrollTop = 0;
+        }
+        
+        console.log('🏰 Ready! Click "Load All Buildings & Objects" to view all object sprites.');
+    </script>
+</body>
+</html>
+

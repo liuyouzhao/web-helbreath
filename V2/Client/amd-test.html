@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AMD File Debug</title>
+    <style>
+        body {
+            font-family: monospace;
+            background: #000;
+            color: #0f0;
+            padding: 20px;
+        }
+        pre { background: #111; padding: 10px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>AMD File Debug</h1>
+    <button onclick="testAMD()">Test Load AMD</button>
+    <div id="output"></div>
+    
+    <script src="src/core/Constants.js"></script>
+    <script src="src/core/Utils.js"></script>
+    <script src="src/resources/AMDLoader.js"></script>
+    
+    <script>
+        async function testAMD() {
+            const output = document.getElementById('output');
+            output.innerHTML = '<h2>Loading aresden.amd...</h2>';
+            
+            try {
+                const url = 'resources/MAPDATA/ARESDEN.AMD'; // Uppercase!
+                const response = await fetch(url);
+                const arrayBuffer = await response.arrayBuffer();
+                
+                output.innerHTML += `<p>✓ File loaded: ${arrayBuffer.byteLength} bytes</p>`;
+                
+                // Read header as text
+                const headerBytes = new Uint8Array(arrayBuffer, 0, 256);
+                const header = new TextDecoder('ascii').decode(headerBytes);
+                
+                output.innerHTML += '<h3>Header (first 256 bytes):</h3>';
+                output.innerHTML += `<pre>${header.replace(/\0/g, '\\0')}</pre>`;
+                
+                // Parse with AMDLoader
+                const amdLoader = new AMDLoader();
+                const amdMap = amdLoader.parseAMDFile(arrayBuffer, 'aresden.amd');
+                
+                output.innerHTML += `<h3>Parsed Map Info:</h3>`;
+                output.innerHTML += `<pre>Name: ${amdMap.name}
+Width: ${amdMap.width}
+Height: ${amdMap.height}
+Music: ${amdMap.music}
+Tiles: ${amdMap.tiles.length}x${amdMap.tiles[0]?.length}</pre>`;
+                
+                // Show sample tiles
+                output.innerHTML += '<h3>Sample Tiles (0,0 to 4,4):</h3><pre>';
+                for (let y = 0; y < Math.min(5, amdMap.height); y++) {
+                    for (let x = 0; x < Math.min(5, amdMap.width); x++) {
+                        const tile = amdMap.tiles[y][x];
+                        output.innerHTML += `[${x},${y}] Sprite:${tile.tileSprite} Frame:${tile.tileSpriteFrame} Walk:${tile.isMoveAllowed}\n`;
+                    }
+                }
+                output.innerHTML += '</pre>';
+                
+                output.innerHTML += '<p style="color:#0f0;">✓ AMD file parsed successfully!</p>';
+                
+            } catch (error) {
+                output.innerHTML += `<p style="color:#f00;">✗ Error: ${error.message}</p>`;
+                output.innerHTML += `<pre>${error.stack}</pre>`;
+                console.error(error);
+            }
+        }
+    </script>
+</body>
+</html>
+

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Helbreath PAK Viewer</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background: #1a1a1a;
+            color: #00ff00;
+            padding: 20px;
+            margin: 0;
+        }
+        
+        h1 { color: #00ffff; }
+        
+        .controls {
+            background: #2a2a2a;
+            padding: 15px;
+            margin: 20px 0;
+            border: 2px solid #00ff00;
+        }
+        
+        select, input, button {
+            background: #000;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 5px 10px;
+            font-family: 'Courier New', monospace;
+            margin: 5px;
+        }
+        
+        button {
+            cursor: pointer;
+            background: #003300;
+        }
+        
+        button:hover {
+            background: #005500;
+        }
+        
+        #info {
+            background: #2a2a2a;
+            padding: 15px;
+            margin: 20px 0;
+            border: 2px solid #00ff00;
+        }
+        
+        #canvas {
+            border: 2px solid #00ff00;
+            background: #000;
+            image-rendering: pixelated;
+            margin: 20px 0;
+        }
+        
+        .error {
+            color: #ff0000;
+            background: #330000;
+            padding: 10px;
+            border: 2px solid #ff0000;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎨 Helbreath PAK File Viewer</h1>
+    
+    <div class="controls">
+        <h3>Select PAK File:</h3>
+        <select id="pakSelect">
+            <option value="">-- Choose a PAK file --</option>
+            <option value="resources/SPRITES/interface.pak">interface.pak</option>
+            <option value="resources/SPRITES/EFFECT.PAK">EFFECT.PAK</option>
+            <option value="resources/SPRITES/item-ground.pak">item-ground.pak</option>
+            <option value="resources/SPRITES/LoginDialog.pak">LoginDialog.pak</option>
+            <option value="resources/SPRITES/New-Dialog.pak">New-Dialog.pak</option>
+            <option value="resources/SPRITES/maptiles1.pak">maptiles1.pak</option>
+        </select>
+        <button onclick="loadSelectedPak()">Load PAK</button>
+        
+        <br><br>
+        
+        <label>Image Index: <input type="number" id="imageIndex" value="0" min="0"></label>
+        <button onclick="loadImage()">Load Image</button>
+        <button onclick="prevImage()">← Prev</button>
+        <button onclick="nextImage()">Next →</button>
+    </div>
+    
+    <div id="info">
+        <strong>Status:</strong> <span id="status">Ready</span><br>
+        <strong>PAK File:</strong> <span id="pakName">None loaded</span><br>
+        <strong>Total Images:</strong> <span id="totalImages">0</span><br>
+        <strong>Current Image:</strong> <span id="currentImage">-</span><br>
+        <strong>Frames:</strong> <span id="frames">0</span><br>
+        <strong>Size:</strong> <span id="size">-</span><br>
+    </div>
+    
+    <canvas id="canvas" width="800" height="600"></canvas>
+    
+    <!-- Load source files -->
+    <script src="src/core/Constants.js"></script>
+    <script src="src/core/Utils.js"></script>
+    <script src="src/resources/PakLoader.js"></script>
+    
+    <script>
+        let currentPak = null;
+        let currentIndex = 0;
+        
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        function updateStatus(message, isError = false) {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = message;
+            statusEl.style.color = isError ? '#ff0000' : '#00ff00';
+            console.log(message);
+        }
+        
+        async function loadSelectedPak() {
+            const select = document.getElementById('pakSelect');
+            const pakPath = select.value;
+            
+            if (!pakPath) {
+                updateStatus('Please select a PAK file', true);
+                return;
+            }
+            
+            try {
+                updateStatus('Loading PAK file...');
+                
+                const pakLoader = new PakLoader();
+                currentPak = await pakLoader.loadPakFile(pakPath);
+                
+                document.getElementById('pakName').textContent = pakPath;
+                document.getElementById('totalImages').textContent = currentPak.totalImages;
+                document.getElementById('imageIndex').max = currentPak.totalImages - 1;
+                
+                updateStatus(`Loaded successfully! ${currentPak.totalImages} images found`);
+                
+                // Load first image
+                currentIndex = 0;
+                loadImage();
+                
+            } catch (error) {
+                updateStatus(`Error: ${error.message}`, true);
+                console.error(error);
+            }
+        }
+        
+        async function loadImage() {
+            if (!currentPak) {
+                updateStatus('No PAK file loaded', true);
+                return;
+            }
+            
+            const indexInput = document.getElementById('imageIndex');
+            currentIndex = parseInt(indexInput.value);
+            
+            if (currentIndex < 0 || currentIndex >= currentPak.totalImages) {
+                updateStatus('Invalid image index', true);
+                return;
+            }
+            
+            try {
+                updateStatus(`Loading image ${currentIndex}...`);
+                
+                const imageData = await currentPak.loadImage(currentIndex);
+                
+                document.getElementById('currentImage').textContent = currentIndex;
+                document.getElementById('frames').textContent = imageData.brushes.length;
+                document.getElementById('size').textContent = `${imageData.width}x${imageData.height}`;
+                
+                // Clear canvas
+                ctx.fillStyle = '#000';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                // Draw the image
+                ctx.putImageData(imageData.imageData, 10, 10);
+                
+                // Draw frame rectangles
+                ctx.strokeStyle = '#ff00ff';
+                ctx.lineWidth = 2;
+                for (let i = 0; i < imageData.brushes.length; i++) {
+                    const brush = imageData.brushes[i];
+                    ctx.strokeRect(10 + brush.sx, 10 + brush.sy, brush.szx, brush.szy);
+                    
+                    // Draw pivot point
+                    ctx.fillStyle = '#ff0000';
+                    const pivotX = 10 + brush.sx - brush.pvx;
+                    const pivotY = 10 + brush.sy - brush.pvy;
+                    ctx.fillRect(pivotX - 2, pivotY - 2, 4, 4);
+                }
+                
+                // Draw info
+                ctx.fillStyle = '#00ff00';
+                ctx.font = '12px monospace';
+                ctx.fillText(`Image: ${currentIndex} | Frames: ${imageData.brushes.length} | Size: ${imageData.width}x${imageData.height}`, 10, canvas.height - 10);
+                
+                updateStatus(`Image ${currentIndex} loaded successfully!`);
+                
+            } catch (error) {
+                updateStatus(`Error loading image: ${error.message}`, true);
+                console.error(error);
+            }
+        }
+        
+        function prevImage() {
+            if (!currentPak) return;
+            currentIndex = Math.max(0, currentIndex - 1);
+            document.getElementById('imageIndex').value = currentIndex;
+            loadImage();
+        }
+        
+        function nextImage() {
+            if (!currentPak) return;
+            currentIndex = Math.min(currentPak.totalImages - 1, currentIndex + 1);
+            document.getElementById('imageIndex').value = currentIndex;
+            loadImage();
+        }
+        
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') prevImage();
+            if (e.key === 'ArrowRight') nextImage();
+        });
+        
+        console.log('🎨 PAK Viewer ready!');
+        console.log('Select a PAK file and click Load to view sprites');
+    </script>
+</body>
+</html>
+

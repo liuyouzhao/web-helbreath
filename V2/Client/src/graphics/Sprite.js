@@ -1,0 +1,269 @@
+/**
+ * Sprite class for Helbreath Web Client
+ * Ported from Sprite.cpp
+ */
+
+class Sprite {
+    constructor(imageData, name) {
+        this.name = name;
+        this.imageData = imageData.imageData;
+        this.brushes = imageData.brushes || [];
+        this.width = imageData.width;
+        this.height = imageData.height;
+        this.totalFrames = this.brushes.length;
+        
+        // Create canvas for rendering
+        this.canvas = HBUtils.createCanvasFromImageData(this.imageData);
+        this.ctx = this.canvas.getContext('2d');
+        
+        // Extract color key (transparency) from first pixel
+        const data = this.imageData.data;
+        this.colorKey = {
+            r: data[0],
+            g: data[1],
+            b: data[2]
+        };
+        
+        // Pre-process for transparency
+        this.processTransparency();
+        
+        this.refTime = 0;
+    }
+    
+    /**
+     * Process transparency based on color key
+     */
+    processTransparency() {
+        const data = this.imageData.data;
+        const { r, g, b } = this.colorKey;
+        
+        for (let i = 0; i < data.length; i += 4) {
+            // If pixel matches color key, make it transparent
+            if (data[i] === r && data[i + 1] === g && data[i + 2] === b) {
+                data[i + 3] = 0;
+            }
+        }
+        
+        // Update canvas with transparent image
+        this.ctx.putImageData(this.imageData, 0, 0);
+    }
+    
+    /**
+     * Draw sprite frame at position
+     * @param {CanvasRenderingContext2D} ctx - Target canvas context
+     * @param {number} x - X position
+     * @param {number} y - Y position
+     * @param {number} frame - Frame number
+     * @param {Object} options - Rendering options
+     */
+    draw(ctx, x, y, frame, options = {}) {
+        if (frame < 0 || frame >= this.totalFrames) {
+            return false;
+        }
+        
+        const brush = this.brushes[frame];
+        if (!brush) {
+            return false;
+        }
+        
+        const {
+            alpha = 1.0,
+            flipX = false,
+            flipY = false,
+            scale = 1.0,
+            rotation = 0,
+            tint = null
+        } = options;
+        
+        // Validate brush data
+        let sX = brush.sx;
+        let sY = brush.sy;
+        let sW = brush.szx;
+        let sH = brush.szy;
+        let pvx = brush.pvx;
+        let pvy = brush.pvy;
+        
+        // If brush dimensions are invalid, use full image
+        if (sW <= 0 || sH <= 0 || sX < 0 || sY < 0 || 
+            sX + sW > this.width || sY + sH > this.height) {
+            sX = 0;
+            sY = 0;
+            sW = this.width;
+            sH = this.height;
+            pvx = 0;
+            pvy = 0;
+        }
+        
+        // Calculate destination position with pivot
+        const dX = x + pvx * scale;
+        const dY = y + pvy * scale;
+        
+        // Calculate destination size
+        const dW = sW * scale;
+        const dH = sH * scale;
+        
+        ctx.save();
+        
+        // Set alpha
+        ctx.globalAlpha = alpha;
+        
+        // If tint is specified, create a tinted version of the sprite
+        if (tint && (tint.r !== 1.0 || tint.g !== 1.0 || tint.b !== 1.0)) {
+            // Create temporary canvas for tinted sprite
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = sW;
+            tempCanvas.height = sH;
+            const tempCtx = tempCanvas.getContext('2d');
+            
+            // Draw the sprite region
+            tempCtx.drawImage(this.canvas, sX, sY, sW, sH, 0, 0, sW, sH);
+            
+            // Apply color multiplication to non-transparent pixels only
+            const imageData = tempCtx.getImageData(0, 0, sW, sH);
+            const pixels = imageData.data;
+            
+            for (let i = 0; i < pixels.length; i += 4) {
+                if (pixels[i + 3] > 0) { // Only tint non-transparent pixels
+                    // ADD color offsets (not multiply!) and clamp to 0-255
+                    pixels[i + 0] = Math.max(0, Math.min(255, pixels[i + 0] + tint.r)); // R
+                    pixels[i + 1] = Math.max(0, Math.min(255, pixels[i + 1] + tint.g)); // G
+                    pixels[i + 2] = Math.max(0, Math.min(255, pixels[i + 2] + tint.b)); // B
+                }
+            }
+            
+            tempCtx.putImageData(imageData, 0, 0);
+            
+            // Draw the tinted sprite
+            if (rotation !== 0 || flipX || flipY) {
+                ctx.translate(dX + dW / 2, dY + dH / 2);
+                if (rotation !== 0) ctx.rotate(rotation * Math.PI / 180);
+                if (flipX) ctx.scale(-1, 1);
+                if (flipY) ctx.scale(1, -1);
+                ctx.translate(-dW / 2, -dH / 2);
+                ctx.drawImage(tempCanvas, 0, 0, sW, sH, 0, 0, dW, dH);
+            } else {
+                ctx.drawImage(tempCanvas, 0, 0, sW, sH, dX, dY, dW, dH);
+            }
+        } else {
+            // No tint, draw normally
+            if (rotation !== 0 || flipX || flipY) {
+                ctx.translate(dX + dW / 2, dY + dH / 2);
+                if (rotation !== 0) ctx.rotate(rotation * Math.PI / 180);
+                if (flipX) ctx.scale(-1, 1);
+                if (flipY) ctx.scale(1, -1);
+                ctx.translate(-dW / 2, -dH / 2);
+                ctx.drawImage(this.canvas, sX, sY, sW, sH, 0, 0, dW, dH);
+            } else {
+                ctx.drawImage(this.canvas, sX, sY, sW, sH, dX, dY, dW, dH);
+            }
+        }
+        
+        ctx.restore();
+        
+        return true;
+    }
+    
+    /**
+     * Draw sprite with transparency effect
+     * @param {CanvasRenderingContext2D} ctx 
+     * @param {number} x 
+     * @param {number} y 
+     * @param {number} frame 
+     * @param {number} alphaPercent - 0-100
+     */
+    drawTransparent(ctx, x, y, frame, alphaPercent = 50) {
+        return this.draw(ctx, x, y, frame, { alpha: alphaPercent / 100 });
+    }
+    
+    /**
+     * Draw sprite with RGB tint
+     * @param {CanvasRenderingContext2D} ctx 
+     * @param {number} x 
+     * @param {number} y 
+     * @param {number} frame 
+     * @param {number} r - Red (0-255)
+     * @param {number} g - Green (0-255)
+     * @param {number} b - Blue (0-255)
+     */
+    drawWithTint(ctx, x, y, frame, r, g, b) {
+        return this.draw(ctx, x, y, frame, { tint: { r, g, b } });
+    }
+    
+    /**
+     * Draw sprite as shadow
+     * @param {CanvasRenderingContext2D} ctx 
+     * @param {number} x 
+     * @param {number} y 
+     * @param {number} frame 
+     */
+    drawShadow(ctx, x, y, frame) {
+        return this.draw(ctx, x, y, frame, { 
+            alpha: 0.3,
+            tint: { r: 0, g: 0, b: 0 }
+        });
+    }
+    
+    /**
+     * Check if point collides with sprite
+     * @param {number} x - Sprite X position
+     * @param {number} y - Sprite Y position
+     * @param {number} frame - Frame number
+     * @param {number} pointX - Point X
+     * @param {number} pointY - Point Y
+     */
+    checkCollision(x, y, frame, pointX, pointY) {
+        if (frame < 0 || frame >= this.totalFrames) {
+            return false;
+        }
+        
+        const brush = this.brushes[frame];
+        const dX = x + brush.pvx;
+        const dY = y + brush.pvy;
+        
+        // Simple bounding box collision
+        if (pointX >= dX && pointX < dX + brush.szx &&
+            pointY >= dY && pointY < dY + brush.szy) {
+            
+            // Check pixel-perfect collision
+            const localX = Math.floor(pointX - dX + brush.sx);
+            const localY = Math.floor(pointY - dY + brush.sy);
+            
+            if (localX >= 0 && localX < this.width && 
+                localY >= 0 && localY < this.height) {
+                
+                const idx = (localY * this.width + localX) * 4;
+                const alpha = this.imageData.data[idx + 3];
+                
+                return alpha > 0;
+            }
+        }
+        
+        return false;
+    }
+    
+    /**
+     * Get bounding rectangle for frame
+     * @param {number} x 
+     * @param {number} y 
+     * @param {number} frame 
+     */
+    getBounds(x, y, frame) {
+        if (frame < 0 || frame >= this.totalFrames) {
+            return null;
+        }
+        
+        const brush = this.brushes[frame];
+        return {
+            x: x + brush.pvx,
+            y: y + brush.pvy,
+            width: brush.szx,
+            height: brush.szy
+        };
+    }
+}
+
+// Export for use in other modules
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = Sprite;
+}
+

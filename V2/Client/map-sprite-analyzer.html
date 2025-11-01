@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Map Sprite Analyzer</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background: #000;
+            color: #0f0;
+            padding: 20px;
+        }
+        h1 { color: #0ff; }
+        h2 { color: #ff0; margin-top: 20px; }
+        .info {
+            background: #111;
+            padding: 15px;
+            border: 2px solid #0f0;
+            margin: 10px 0;
+        }
+        select, button {
+            background: #000;
+            color: #0f0;
+            border: 1px solid #0f0;
+            padding: 10px 15px;
+            font-family: 'Courier New', monospace;
+            margin: 5px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #003300;
+        }
+        .pak-section {
+            background: #111;
+            border: 2px solid #0f0;
+            padding: 10px;
+            margin: 10px 0;
+        }
+        .sprite-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 10px;
+        }
+        .sprite-id {
+            background: #003300;
+            padding: 3px 8px;
+            border: 1px solid #0f0;
+            font-size: 11px;
+        }
+        .success { color: #0f0; }
+        .error { color: #f00; }
+        .warn { color: #ff0; }
+    </style>
+</head>
+<body>
+    <h1>🗺️ Map Sprite Analyzer</h1>
+    
+    <div class="info">
+        <strong>Select a map to analyze which PAK files and sprites it uses:</strong><br><br>
+        <select id="mapSelect">
+            <option value="ARESDEN">🏰 Aresden City</option>
+            <option value="ELVINE">🏰 Elvine City</option>
+            <option value="middleland">⚔️ Middle Land (PvP)</option>
+            <option value="huntzone1">🏹 Hunt Zone 1</option>
+            <option value="huntzone2">🏹 Hunt Zone 2</option>
+            <option value="huntzone3">🏹 Hunt Zone 3</option>
+            <option value="huntzone4">🏹 Hunt Zone 4</option>
+            <option value="dglv2">🔥 Dungeon Level 2</option>
+            <option value="dglv3">🔥 Dungeon Level 3</option>
+            <option value="dglv4">🔥 Dungeon Level 4</option>
+            <option value="catacombs">💀 Catacombs</option>
+            <option value="Abaddon">👿 Abaddon</option>
+        </select>
+        <button onclick="analyzeMap()">🔍 Analyze Map</button>
+    </div>
+    
+    <div id="results"></div>
+    
+    <!-- Load dependencies -->
+    <script src="src/core/Constants.js"></script>
+    <script src="src/core/Utils.js"></script>
+    <script src="src/resources/AMDLoader.js"></script>
+    
+    <script>
+        // Sprite ID to PAK file mapping (from C++ Game.cpp)
+        // Case-insensitive - PakLoader will find the correct file automatically
+        const spriteMapping = [
+            { name: 'maptiles1.pak', startId: 0, endId: 31, type: 'tile' },
+            { name: 'maptiles2.pak', startId: 300, endId: 314, type: 'tile' },
+            { name: 'maptiles3.pak', startId: 315, endId: 319, type: 'tile' },
+            { name: 'maptiles4.pak', startId: 320, endId: 329, type: 'tile' },
+            { name: 'maptiles5.pak', startId: 330, endId: 348, type: 'tile' },
+            { name: 'maptiles6.pak', startId: 349, endId: 352, type: 'tile' },
+            
+            { name: 'Trees1.pak', startId: 100, endId: 145, type: 'object' },
+            { name: 'TreeShadows.pak', startId: 150, endId: 195, type: 'object' },
+            { name: 'Objects1.pak', startId: 200, endId: 209, type: 'object' },
+            { name: 'Objects2.pak', startId: 211, endId: 215, type: 'object' },
+            { name: 'Objects3.pak', startId: 216, endId: 219, type: 'object' },
+            { name: 'Objects4.pak', startId: 220, endId: 221, type: 'object' },
+            { name: 'Objects5.pak', startId: 230, endId: 238, type: 'object' },
+            { name: 'Objects6.pak', startId: 238, endId: 241, type: 'object' },
+            { name: 'Objects7.pak', startId: 242, endId: 248, type: 'object' }
+        ];
+        
+        function getPakForSpriteId(spriteId, type) {
+            for (const pak of spriteMapping) {
+                if (pak.type === type && spriteId >= pak.startId && spriteId <= pak.endId) {
+                    return pak;
+                }
+            }
+            return null;
+        }
+        
+        async function analyzeMap() {
+            const mapName = document.getElementById('mapSelect').value;
+            const resultsDiv = document.getElementById('results');
+            
+            resultsDiv.innerHTML = '<div class="info"><span class="warn">Loading map...</span></div>';
+            
+            try {
+                // Load AMD map (case-insensitive)
+                const amdLoader = new AMDLoader();
+                const mapPath = `resources/MAPDATA/${mapName}.AMD`;
+                const currentMap = await amdLoader.loadAMDFile(mapPath);
+                
+                // Analyze sprite usage
+                const tileSprites = new Map(); // PAK name -> Set of sprite IDs
+                const objectSprites = new Map();
+                
+                for (let y = 0; y < currentMap.height; y++) {
+                    for (let x = 0; x < currentMap.width; x++) {
+                        const tile = currentMap.tiles[y][x];
+                        
+                        // Track tile sprites
+                        if (tile.tileSprite >= 0) {
+                            const pak = getPakForSpriteId(tile.tileSprite, 'tile');
+                            if (pak) {
+                                if (!tileSprites.has(pak.name)) {
+                                    tileSprites.set(pak.name, new Set());
+                                }
+                                tileSprites.get(pak.name).add(tile.tileSprite);
+                            }
+                        }
+                        
+                        // Track object sprites
+                        if (tile.objectSprite > 0) {
+                            const pak = getPakForSpriteId(tile.objectSprite, 'object');
+                            if (pak) {
+                                if (!objectSprites.has(pak.name)) {
+                                    objectSprites.set(pak.name, new Set());
+                                }
+                                objectSprites.get(pak.name).add(tile.objectSprite);
+                            }
+                        }
+                    }
+                }
+                
+                // Display results
+                let html = `
+                    <div class="info success">
+                        <h2>✅ Analysis Complete for ${currentMap.name || mapName}</h2>
+                        <strong>Map Size:</strong> ${currentMap.width}x${currentMap.height} (${currentMap.width * currentMap.height} tiles)<br>
+                        <strong>Music:</strong> ${currentMap.music || 'None'}<br>
+                        <strong>Tile PAKs Used:</strong> ${tileSprites.size}<br>
+                        <strong>Object PAKs Used:</strong> ${objectSprites.size}<br>
+                        <strong>Total PAKs Required:</strong> ${tileSprites.size + objectSprites.size}
+                    </div>
+                `;
+                
+                // Tile sprites
+                if (tileSprites.size > 0) {
+                    html += '<h2>🌱 Tile Sprites (Ground/Terrain):</h2>';
+                    
+                    for (const [pakName, spriteIds] of tileSprites) {
+                        const sortedIds = Array.from(spriteIds).sort((a, b) => a - b);
+                        html += `
+                            <div class="pak-section">
+                                <strong class="success">${pakName}</strong> 
+                                (${spriteIds.size} unique sprites used)<br>
+                                <strong>Sprite IDs:</strong>
+                                <div class="sprite-list">
+                                    ${sortedIds.map(id => `<span class="sprite-id">${id}</span>`).join('')}
+                                </div>
+                            </div>
+                        `;
+                    }
+                }
+                
+                // Object sprites
+                if (objectSprites.size > 0) {
+                    html += '<h2>🏰 Object Sprites (Buildings/Trees/Decorations):</h2>';
+                    
+                    for (const [pakName, spriteIds] of objectSprites) {
+                        const sortedIds = Array.from(spriteIds).sort((a, b) => a - b);
+                        html += `
+                            <div class="pak-section">
+                                <strong class="success">${pakName}</strong> 
+                                (${spriteIds.size} unique sprites used)<br>
+                                <strong>Sprite IDs:</strong>
+                                <div class="sprite-list">
+                                    ${sortedIds.map(id => `<span class="sprite-id">${id}</span>`).join('')}
+                                </div>
+                            </div>
+                        `;
+                    }
+                }
+                
+                resultsDiv.innerHTML = html;
+                
+                console.log('Map Analysis:', {
+                    map: mapName,
+                    tileSprites: Array.from(tileSprites.entries()).map(([name, ids]) => ({ name, count: ids.size, ids: Array.from(ids) })),
+                    objectSprites: Array.from(objectSprites.entries()).map(([name, ids]) => ({ name, count: ids.size, ids: Array.from(ids) }))
+                });
+                
+            } catch (error) {
+                resultsDiv.innerHTML = `
+                    <div class="info error">
+                        <strong>❌ Error:</strong> ${error.message}<br>
+                        Check console for details.
+                    </div>
+                `;
+                console.error('Analysis error:', error);
+            }
+        }
+        
+        console.log('🗺️ Map Sprite Analyzer ready!');
+        console.log('This tool shows which PAK files are needed for each map.');
+    </script>
+</body>
+</html>
+

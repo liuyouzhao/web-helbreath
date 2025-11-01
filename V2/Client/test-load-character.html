@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Load Real Character Test</title>
+    <style>
+        body { font-family: monospace; background: #000; color: #0f0; padding: 20px; }
+        h1 { color: #0ff; }
+        .info { background: #111; border: 2px solid #0f0; padding: 15px; margin: 10px 0; }
+        canvas { border: 2px solid #0f0; background: #222; display: block; margin: 20px auto; image-rendering: pixelated; }
+        button { background: #000; color: #0f0; border: 1px solid #0f0; padding: 10px 20px; margin: 5px; cursor: pointer; }
+        button:hover { background: #003300; }
+        .stat { display: inline-block; margin: 0 15px; }
+        .success { color: #0f0; }
+        .error { color: #f00; }
+    </style>
+</head>
+<body>
+    <h1>👤 Load Real Character from Server Files</h1>
+    
+    <div class="info">
+        <h3>Available Characters:</h3>
+        <button onclick="loadChar('data/characters/AscII71/Gem[GM].txt')">Gem[GM] (GM Level 450)</button>
+        <button onclick="loadChar('data/characters/AscII77/Maggy.txt')">Maggy (Level 450)</button>
+        <button onclick="loadChar('data/characters/AscII83/Sontee.txt')">Sontee (Level 4)</button>
+        <button onclick="loadChar('data/characters/AscII67/ChunLi.txt')">ChunLi</button>
+    </div>
+    
+    <div id="status" class="info">
+        <strong>Status:</strong> <span id="statusText">Click a character to load</span>
+    </div>
+    
+    <div id="charInfo" class="info" style="display:none;">
+        <h3>Character Info:</h3>
+        <strong>Name:</strong> <span id="charName">-</span><br>
+        <strong>Level:</strong> <span id="charLevel">-</span> | <strong>EXP:</strong> <span id="charExp">-</span><br>
+        <strong>Map:</strong> <span id="charMap">-</span> @ (<span id="charPos">-</span>)<br>
+        <strong>Gender:</strong> <span id="charGender">-</span> | <strong>Skin:</strong> <span id="charSkin">-</span><br>
+        <br>
+        <div class="stat"><strong>HP:</strong> <span id="charHP">-</span></div>
+        <div class="stat"><strong>MP:</strong> <span id="charMP">-</span></div>
+        <div class="stat"><strong>SP:</strong> <span id="charSP">-</span></div>
+        <br><br>
+        <div class="stat"><strong>STR:</strong> <span id="charSTR">-</span></div>
+        <div class="stat"><strong>INT:</strong> <span id="charINT">-</span></div>
+        <div class="stat"><strong>VIT:</strong> <span id="charVIT">-</span></div>
+        <div class="stat"><strong>DEX:</strong> <span id="charDEX">-</span></div>
+        <div class="stat"><strong>MAG:</strong> <span id="charMAG">-</span></div>
+        <div class="stat"><strong>CHR:</strong> <span id="charCHR">-</span></div>
+        <br><br>
+        <strong>Body Sprite ID:</strong> <span id="bodySpriteId">-</span><br>
+        <strong>Items:</strong> <span id="charItems">-</span>
+    </div>
+    
+    <div id="equipInfo" class="info" style="display:none;">
+        <h3>🎽 Equipment (Decoded from appr values):</h3>
+        <strong>Appr Values:</strong> appr1=<span id="appr1">-</span>, appr2=<span id="appr2">-</span>, appr3=<span id="appr3">-</span>, appr4=<span id="appr4">-</span><br>
+        <br>
+        <strong>Weapon:</strong> <span id="equipWeapon">-</span> (ID from bits 4-11 of appr2)<br>
+        <strong>Shield:</strong> <span id="equipShield">-</span> (ID from bits 0-3 of appr2)<br>
+        <strong>Armor:</strong> <span id="equipArmor">-</span> (ID from bits 12-15 of appr3)<br>
+        <strong>Helm:</strong> <span id="equipHelm">-</span> (ID from bits 4-7 of appr3)<br>
+        <strong>Leggings:</strong> <span id="equipLeggings">-</span> (ID from bits 8-11 of appr3)<br>
+        <strong>Arms:</strong> <span id="equipArms">-</span> (ID from bits 0-3 of appr3)<br>
+        <strong>Boots:</strong> <span id="equipBoots">-</span> (ID from bits 12-15 of appr4)<br>
+        <strong>Mantle:</strong> <span id="equipMantle">-</span> (ID from bits 8-11 of appr4)<br>
+        <strong>Hair Style:</strong> <span id="equipHair">-</span> (ID from bits 8-15 of appr1)<br>
+        <strong>Hair Color:</strong> <span id="equipHairColor">-</span> (ID from bits 4-7 of appr1)<br>
+        <strong>Underwear:</strong> <span id="equipUnderwear">-</span> (ID from bits 0-3 of appr1)<br>
+    </div>
+    
+    <canvas id="canvas" width="800" height="600"></canvas>
+    
+    <div class="info">
+        <strong>Controls:</strong> Click canvas to rotate character | Current Direction: <span id="direction">4</span>
+    </div>
+    
+    <script src="src/core/Constants.js"></script>
+    <script src="src/core/Utils.js"></script>
+    <script src="src/resources/PakLoader.js"></script>
+    <script src="src/resources/SpriteMapping.js"></script>
+    <script src="src/resources/EquipmentPakMapping.js"></script>
+    <script src="src/graphics/Sprite.js"></script>
+    <script src="src/graphics/ColorMapper.js"></script>
+    <script src="src/entities/Character.js"></script>
+    <script src="src/entities/CharacterLoader.js"></script>
+    <script src="src/entities/EquipmentSystem.js"></script>
+    <script src="src/entities/EquipmentRenderer.js"></script>
+    <script src="src/entities/CharacterRenderer.js"></script>
+    
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        
+        let character = null;
+        let characterRenderer = new CharacterRenderer();
+        let lastTime = 0;
+        let isAnimating = false;
+        
+        // Add canvas click handler for rotation
+        canvas.addEventListener('click', (e) => {
+            if (character) {
+                character.direction = (character.direction + 1) % 8;
+                document.getElementById('direction').textContent = character.direction;
+                console.log(`Character rotated to direction ${character.direction}`);
+            }
+        });
+        
+        
+        async function loadChar(path) {
+            document.getElementById('statusText').textContent = 'Loading...';
+            document.getElementById('statusText').className = '';
+            
+            try {
+                // Load character
+                const loader = new CharacterLoader();
+                character = await loader.loadCharacter(path);
+                
+                console.log('Character loaded:', character);
+                
+                // Update UI
+                document.getElementById('charInfo').style.display = 'block';
+                document.getElementById('charName').textContent = character.name;
+                document.getElementById('charLevel').textContent = character.level;
+                document.getElementById('charExp').textContent = character.exp;
+                document.getElementById('charMap').textContent = character.mapName;
+                document.getElementById('charPos').textContent = `${character.x / 32}, ${character.y / 32}`;
+                document.getElementById('charGender').textContent = character.gender;
+                document.getElementById('charSkin').textContent = character.skin;
+                document.getElementById('charHP').textContent = `${character.hp}/${character.maxHp}`;
+                document.getElementById('charMP').textContent = `${character.mp}/${character.maxMp}`;
+                document.getElementById('charSP').textContent = `${character.sp}/${character.maxSp}`;
+                document.getElementById('charSTR').textContent = character.str;
+                document.getElementById('charINT').textContent = character.int;
+                document.getElementById('charVIT').textContent = character.vit;
+                document.getElementById('charDEX').textContent = character.dex;
+                document.getElementById('charMAG').textContent = character.mag;
+                document.getElementById('charCHR').textContent = character.chr;
+                document.getElementById('bodySpriteId').textContent = character.getBodySpriteId();
+                document.getElementById('charItems').textContent = `${character.items.length} items`;
+                
+                // Display equipment information
+                if (character.appr1 || character.appr2 || character.appr3 || character.appr4) {
+                    document.getElementById('equipInfo').style.display = 'block';
+                    document.getElementById('appr1').textContent = character.appr1 || 0;
+                    document.getElementById('appr2').textContent = character.appr2 || 0;
+                    document.getElementById('appr3').textContent = character.appr3 || 0;
+                    document.getElementById('appr4').textContent = character.appr4 || 0;
+                    
+                    if (character.equipment) {
+                        document.getElementById('equipWeapon').textContent = character.equipment.weapon || 'None';
+                        document.getElementById('equipShield').textContent = character.equipment.shield || 'None';
+                        document.getElementById('equipArmor').textContent = character.equipment.armor || 'None';
+                        document.getElementById('equipHelm').textContent = character.equipment.helm || 'None';
+                        document.getElementById('equipLeggings').textContent = character.equipment.leggings || 'None';
+                        document.getElementById('equipArms').textContent = character.equipment.arms || 'None';
+                        document.getElementById('equipBoots').textContent = character.equipment.boots || 'None';
+                        document.getElementById('equipMantle').textContent = character.equipment.mantle || 'None';
+                        document.getElementById('equipHair').textContent = character.equipment.hairStyle || 'None';
+                        document.getElementById('equipHairColor').textContent = character.equipment.hairColor || 'None';
+                        document.getElementById('equipUnderwear').textContent = character.equipment.underwear || 'None';
+                    }
+                }
+                
+                // Load character sprites using CharacterRenderer
+                await characterRenderer.loadBodySprites(character);
+                await characterRenderer.equipmentRenderer.loadEquipmentSprites(character).then(sprites => {
+                    character.equipmentSprites = sprites;
+                });
+                
+                document.getElementById('statusText').textContent = `✅ Character "${character.name}" loaded successfully!`;
+                document.getElementById('statusText').className = 'success';
+                
+                // Start animation
+                if (!isAnimating) {
+                    isAnimating = true;
+                    lastTime = performance.now();
+                    animate();
+                }
+                
+            } catch (error) {
+                console.error('Failed to load character:', error);
+                document.getElementById('statusText').textContent = `❌ Error: ${error.message}`;
+                document.getElementById('statusText').className = 'error';
+            }
+        }
+        
+        function animate() {
+            if (!isAnimating) return;
+            
+            const now = performance.now();
+            const deltaTime = now - lastTime;
+            lastTime = now;
+            
+            // Clear
+            ctx.fillStyle = '#222';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            if (character) {
+                // Update character animation
+                character.update(deltaTime);
+                
+                // Draw character using CharacterRenderer
+                const scale = 3.0;
+                const x = 400;
+                const y = 350;
+                
+                const rendered = characterRenderer.render(ctx, x, y, character, { scale });
+                
+                // Draw UI
+                ctx.fillStyle = '#0f0';
+                ctx.font = '12px monospace';
+                ctx.fillText(`${character.name} (Lv ${character.level}) | Dir: ${character.direction}`, 20, 30);
+                ctx.fillText(`STR:${character.str} INT:${character.int} VIT:${character.vit}`, 20, 50);
+                ctx.fillText('Click canvas to rotate', 20, canvas.height - 20);
+            } else {
+                ctx.fillStyle = '#0f0';
+                ctx.font = '20px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('Select a character to load', 400, 300);
+                ctx.textAlign = 'left';
+            }
+            
+            requestAnimationFrame(animate);
+        }
+        
+        // Keyboard controls for rotation
+        document.addEventListener('keydown', (e) => {
+            if (!character) return;
+            
+            if (e.key === 'ArrowLeft') {
+                character.direction = (character.direction - 1 + 8) % 8;
+            } else if (e.key === 'ArrowRight') {
+                character.direction = (character.direction + 1) % 8;
+            } else if (e.key === ' ') {
+                character.action = (character.action + 1) % 8;
+                character.frame = 0;
+            }
+        });
+        
+        // Initial draw
+        ctx.fillStyle = '#222';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#0f0';
+        ctx.font = '20px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('Select a character to load', 400, 300);
+        ctx.textAlign = 'left';
+        
+        console.log('👤 Character loader ready! Click a button to load a character.');
+    </script>
+</body>
+</html>
+

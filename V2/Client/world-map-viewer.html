@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Helbreath World Map Viewer - With Sprites</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background: #000;
+            color: #00ff00;
+            margin: 0;
+            padding: 20px;
+        }
+        
+        h1 { color: #00ffff; text-align: center; }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .controls {
+            background: #1a1a1a;
+            padding: 15px;
+            border: 2px solid #00ff00;
+            margin-bottom: 20px;
+        }
+        
+        select, button {
+            background: #000;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 8px 15px;
+            font-family: 'Courier New', monospace;
+            margin: 5px;
+            cursor: pointer;
+        }
+        
+        button:hover {
+            background: #003300;
+        }
+        
+        #worldCanvas {
+            border: 2px solid #00ff00;
+            display: block;
+            margin: 0 auto;
+            background: #000;
+            cursor: move;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+        
+        #info {
+            background: #1a1a1a;
+            padding: 15px;
+            border: 2px solid #00ff00;
+            margin-top: 20px;
+        }
+        
+        .progress {
+            background: #333;
+            height: 20px;
+            margin: 10px 0;
+            border: 1px solid #0f0;
+        }
+        
+        .progress-bar {
+            background: #0f0;
+            height: 100%;
+            transition: width 0.3s;
+        }
+        
+        .loading {
+            color: #ffff00;
+        }
+        
+        .success {
+            color: #00ff00;
+        }
+        
+        .error {
+            color: #ff0000;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🌍 Helbreath World Map Viewer - With Real Sprites!</h1>
+        
+        <div class="controls">
+            <h3>Select Map:</h3>
+            <select id="mapSelect">
+                <option value="ARESDEN">🏰 Aresden City</option>
+                <option value="ELVINE">🏰 Elvine City</option>
+                <option value="middleland">⚔️ Middle Land (PvP)</option>
+                <option value="huntzone1">🏹 Hunt Zone 1</option>
+                <option value="huntzone2">🏹 Hunt Zone 2</option>
+                <option value="huntzone3">🏹 Hunt Zone 3</option>
+                <option value="huntzone4">🏹 Hunt Zone 4</option>
+                <option value="dglv2">🔥 Dungeon Level 2</option>
+                <option value="dglv3">🔥 Dungeon Level 3</option>
+                <option value="dglv4">🔥 Dungeon Level 4</option>
+                <option value="catacombs">💀 Catacombs</option>
+                <option value="Abaddon">👿 Abaddon</option>
+            </select>
+            <button onclick="loadWorld()">🌍 Load World</button>
+            <button onclick="resetCamera()">📍 Reset View</button>
+            
+            <br><br>
+            <label>
+                <input type="checkbox" id="showGrid" checked onchange="renderWorld()"> Show Grid
+            </label>
+            <label>
+                <input type="checkbox" id="showObjects" checked onchange="renderWorld()"> Show Objects
+            </label>
+        </div>
+        
+        <div id="loadingStatus" style="display:none;">
+            <strong class="loading">Loading resources...</strong>
+            <div class="progress">
+                <div class="progress-bar" id="progressBar" style="width: 0%"></div>
+            </div>
+            <span id="loadingText">Initializing...</span>
+        </div>
+        
+        <canvas id="worldCanvas" width="1000" height="700"></canvas>
+        
+        <div id="info">
+            <strong>Map:</strong> <span id="mapName">None loaded</span><br>
+            <strong>Size:</strong> <span id="mapSize">-</span><br>
+            <strong>Camera:</strong> <span id="cameraPos">(0, 0)</span><br>
+            <strong>Loaded Tiles:</strong> <span id="loadedTiles">0</span><br>
+            <strong>Loaded Sprites:</strong> <span id="loadedSprites">0</span><br>
+            <br>
+            <strong>Controls:</strong> Drag to pan | Arrow keys | Mouse wheel to zoom | WASD to move
+        </div>
+    </div>
+    
+    <!-- Load all necessary scripts -->
+    <script src="src/core/Constants.js"></script>
+    <script src="src/core/Utils.js"></script>
+    <script src="src/resources/PakLoader.js"></script>
+    <script src="src/resources/AMDLoader.js"></script>
+    <script src="src/resources/SpriteMapping.js"></script>
+    <script src="src/graphics/Sprite.js"></script>
+    
+    <script>
+        const canvas = document.getElementById('worldCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Disable image smoothing for pixelated look
+        ctx.imageSmoothingEnabled = false;
+        ctx.mozImageSmoothingEnabled = false;
+        ctx.webkitImageSmoothingEnabled = false;
+        
+        const pakLoader = new PakLoader();
+        const amdLoader = new AMDLoader();
+        
+        let currentMap = null;
+        let tilePakFiles = new Map(); // Map of PAK file name to PakLoader instance
+        let objectPakFiles = new Map(); // Map of PAK file name to PakLoader instance for objects
+        let tileSprites = new Map(); // Map of sprite ID to loaded sprite data
+        let objectSprites = new Map(); // Map of sprite ID to loaded object sprite data
+        let failedSprites = new Set(); // Track sprites that failed to load
+        let failedObjectSprites = new Set(); // Track object sprites that failed to load
+        let cameraX = 0;
+        let cameraY = 0;
+        let zoom = 1.0;
+        let isDragging = false;
+        let lastMouseX = 0;
+        let lastMouseY = 0;
+        
+        // Loading progress
+        let loadingProgress = 0;
+        let totalToLoad = 0;
+        let loadedCount = 0;
+        
+        function updateProgress(current, total, message) {
+            loadingProgress = (current / total) * 100;
+            document.getElementById('progressBar').style.width = loadingProgress + '%';
+            document.getElementById('loadingText').textContent = message;
+        }
+        
+        function showLoading(show) {
+            document.getElementById('loadingStatus').style.display = show ? 'block' : 'none';
+        }
+        
+        async function loadWorld() {
+            const select = document.getElementById('mapSelect');
+            const mapName = select.value;
+            
+            try {
+                showLoading(true);
+                updateProgress(0, 100, 'Loading map file...');
+                
+                // Load AMD map file (case-insensitive)
+                const mapPath = `resources/MAPDATA/${mapName}.AMD`;
+                currentMap = await amdLoader.loadAMDFile(mapPath);
+                
+                console.log('Map loaded:', currentMap);
+                
+                updateProgress(20, 100, 'Map loaded! Loading tile sprites...');
+                
+                // Update info
+                document.getElementById('mapName').textContent = currentMap.name || mapName;
+                document.getElementById('mapSize').textContent = `${currentMap.width}x${currentMap.height} tiles (${currentMap.width * currentMap.height} total)`;
+                
+                // Collect unique tile sprite IDs
+                const uniqueTileSprites = new Set();
+                for (let y = 0; y < currentMap.height; y++) {
+                    for (let x = 0; x < currentMap.width; x++) {
+                        const tile = currentMap.tiles[y][x];
+                        if (tile.tileSprite >= 0 && tile.tileSprite < 10000) {
+                            uniqueTileSprites.add(tile.tileSprite);
+                        }
+                    }
+                }
+                
+                console.log(`Found ${uniqueTileSprites.size} unique tile sprites`);
+                updateProgress(30, 100, `Found ${uniqueTileSprites.size} unique tile sprites...`);
+                
+                // Get PAK names from centralized sprite mapping
+                const tilePakNames = SPRITE_MAPPING.getTilePakNames();
+                const objectPakNames = SPRITE_MAPPING.getObjectPakNames();
+                
+                totalToLoad = tilePakNames.length + objectPakNames.length;
+                loadedCount = 0;
+                
+                // Load tile PAKs
+                for (const pakFile of tilePakNames) {
+                    try {
+                        updateProgress(30 + (loadedCount / totalToLoad) * 40, 100, `Loading ${pakFile}...`);
+                        
+                        const pakPath = `resources/SPRITES/${pakFile}`;
+                        const pak = await pakLoader.loadPakFile(pakPath);
+                        
+                        tilePakFiles.set(pakFile, pak);
+                        console.log(`✅ Loaded ${pakFile}: ${pak.totalImages} sprites available`);
+                        
+                        loadedCount++;
+                        
+                    } catch (error) {
+                        console.warn(`❌ Could not load ${pakFile}:`, error.message);
+                    }
+                }
+                
+                // Load object PAKs
+                for (const pakFile of objectPakNames) {
+                    try {
+                        updateProgress(30 + (loadedCount / totalToLoad) * 40, 100, `Loading ${pakFile}...`);
+                        
+                        const pakPath = `resources/SPRITES/${pakFile}`;
+                        const pak = await pakLoader.loadPakFile(pakPath);
+                        
+                        // Check for valid sprites in this PAK
+                        let validCount = 0;
+                        for (let i = 0; i < pak.directory.length; i++) {
+                            if (pak.directory[i].blockStart > 0) {
+                                validCount++;
+                            }
+                        }
+                        
+                        objectPakFiles.set(pakFile, pak);
+                        console.log(`✅ Loaded ${pakFile}: ${pak.totalImages} total, ${validCount} valid sprites`);
+                        
+                        loadedCount++;
+                        
+                    } catch (error) {
+                        console.error(`❌ Could not load ${pakFile}:`, error.message);
+                    }
+                }
+                
+                updateProgress(70, 100, 'All PAK files loaded! Preparing render...');
+                
+                document.getElementById('loadedTiles').textContent = uniqueTileSprites.size;
+                document.getElementById('loadedSprites').textContent = tileSprites.size;
+                
+                updateProgress(100, 100, 'Complete! Rendering world...');
+                
+                setTimeout(() => {
+                    showLoading(false);
+                    resetCamera();
+                    renderWorld();
+                }, 500);
+                
+            } catch (error) {
+                console.error('Failed to load world:', error);
+                showLoading(false);
+                alert(`Failed to load world: ${error.message}\nCheck console for details.`);
+            }
+        }
+        
+        function resetCamera() {
+            cameraX = 0;
+            cameraY = 0;
+            zoom = 1.0;
+            renderWorld();
+        }
+        
+        async function renderWorld() {
+            if (!currentMap) {
+                ctx.fillStyle = '#000';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#00ff00';
+                ctx.font = '20px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('Select a map and click "Load World"', canvas.width / 2, canvas.height / 2);
+                return;
+            }
+            
+            const showGrid = document.getElementById('showGrid').checked;
+            const showObjects = document.getElementById('showObjects').checked;
+            
+            // Clear
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.save();
+            
+            const tileSize = 32 * zoom;
+            
+            // Calculate visible range
+            const startX = Math.floor(cameraX / tileSize);
+            const startY = Math.floor(cameraY / tileSize);
+            const endX = Math.min(startX + Math.ceil(canvas.width / tileSize) + 2, currentMap.width);
+            const endY = Math.min(startY + Math.ceil(canvas.height / tileSize) + 2, currentMap.height);
+            
+            // Debug flag outside the loop
+            let debugFirstDraw = false;
+            
+            // Debug: Count sprites in visible area and collect unique IDs
+            let objectCount = 0;
+            let uniqueTileIds = new Set();
+            let uniqueObjectIds = new Set();
+            
+            for (let y = Math.max(0, startY); y < endY; y++) {
+                for (let x = Math.max(0, startX); x < endX; x++) {
+                    const tile = currentMap.tiles[y][x];
+                    if (tile) {
+                        if (tile.tileSprite >= 0) uniqueTileIds.add(tile.tileSprite);
+                        if (tile.objectSprite > 0) {
+                            objectCount++;
+                            uniqueObjectIds.add(tile.objectSprite);
+                        }
+                    }
+                }
+            }
+            
+            if (!this._debugLogged) {
+                console.log(`📊 Visible area stats:`, {
+                    tileRange: `(${startX},${startY}) to (${endX},${endY})`,
+                    uniqueTileSprites: uniqueTileIds.size,
+                    tileIds: Array.from(uniqueTileIds).sort((a,b) => a-b),
+                    objectsCount: objectCount,
+                    uniqueObjectIds: uniqueObjectIds.size,
+                    objectIds: Array.from(uniqueObjectIds).sort((a,b) => a-b)
+                });
+                this._debugLogged = true;
+            }
+            
+            // Draw tiles
+            for (let y = Math.max(0, startY); y < endY; y++) {
+                for (let x = Math.max(0, startX); x < endX; x++) {
+                    const tile = currentMap.tiles[y][x];
+                    const screenX = x * tileSize - cameraX;
+                    const screenY = y * tileSize - cameraY;
+                    
+                    // Try to draw actual sprite first
+                    let spriteDrawn = false;
+                    
+                    if (tile.tileSprite >= 0) {
+                        // Try to find the sprite (async load on demand)
+                        const sprite = await findTileSprite(tile.tileSprite);
+                        
+                        if (sprite && sprite.totalFrames > 0) {
+                            const frame = Math.min(tile.tileSpriteFrame, sprite.totalFrames - 1);
+                            
+                            // Debug first few sprites
+                            if (!debugFirstDraw) {
+                                console.log(`🎨 Drawing tile sprite ${tile.tileSprite}:`, {
+                                    position: `(${x}, ${y})`,
+                                    screen: `(${screenX}, ${screenY})`,
+                                    frame,
+                                    totalFrames: sprite.totalFrames,
+                                    brush: sprite.brushes[frame],
+                                    spriteSize: `${sprite.width}x${sprite.height}`
+                                });
+                                debugFirstDraw = true;
+                            }
+                            
+                            try {
+                                const result = sprite.draw(ctx, screenX, screenY, frame, { scale: zoom });
+                                if (result) {
+                                    spriteDrawn = true;
+                                } else {
+                                    console.warn(`Sprite.draw returned false for tile ${tile.tileSprite}`);
+                                }
+                            } catch (error) {
+                                console.error(`Draw error for tile sprite ${tile.tileSprite}:`, error);
+                            }
+                        } else if (!sprite && !failedSprites.has(tile.tileSprite)) {
+                            // Log missing tile sprites only once
+                            console.warn(`⚠️ Tile sprite ${tile.tileSprite} not found at (${x}, ${y})`);
+                        }
+                    }
+                    
+                    // Fallback: draw colored tile if sprite not available
+                    if (!spriteDrawn) {
+                        let color;
+                        if (!tile.isMoveAllowed) {
+                            color = '#2a2a2a'; // Blocked - dark
+                        } else if (tile.isTeleport) {
+                            color = '#1a4a7a'; // Teleport - blue
+                        } else {
+                            const greenValue = 35 + (tile.tileSprite % 4) * 15;
+                            color = `rgb(15, ${greenValue}, 15)`;
+                        }
+                        
+                        ctx.fillStyle = color;
+                        ctx.fillRect(screenX, screenY, tileSize, tileSize);
+                    }
+                    
+                    // Grid overlay
+                    if (showGrid && zoom > 0.3) {
+                        ctx.strokeStyle = 'rgba(0, 255, 0, 0.15)';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(screenX, screenY, tileSize, tileSize);
+                    }
+                    
+                    // Objects (buildings, trees, decorations, etc.)
+                    if (showObjects && tile.objectSprite > 0) {
+                        // Debug first few object sprites
+                        if (!debugFirstDraw && tile.objectSprite > 0) {
+                            console.log(`🏰 Found object at (${x}, ${y}): sprite ID ${tile.objectSprite}, frame ${tile.objectSpriteFrame}`);
+                            debugFirstDraw = true;
+                        }
+                        
+                        // Try to draw object sprite (async)
+                        const objSprite = await findObjectSprite(tile.objectSprite);
+                        
+                        if (objSprite && objSprite.totalFrames > 0) {
+                            const frame = Math.min(tile.objectSpriteFrame, objSprite.totalFrames - 1);
+                            try {
+                                objSprite.draw(ctx, screenX, screenY, frame, { scale: zoom });
+                            } catch (error) {
+                                console.error(`Error drawing object sprite ${tile.objectSprite}:`, error);
+                            }
+                        } else if (tile.objectSprite > 0 && !failedObjectSprites.has(tile.objectSprite)) {
+                            console.warn(`Object sprite ${tile.objectSprite} not found or has no frames`);
+                        }
+                    }
+                }
+            }
+            
+            ctx.restore();
+            
+            // Update info
+            document.getElementById('cameraPos').textContent = 
+                `(${Math.floor(cameraX)}, ${Math.floor(cameraY)}) | Zoom: ${(zoom * 100).toFixed(0)}%`;
+        }
+        
+        async function findTileSprite(spriteId) {
+            // Check cache first
+            if (tileSprites.has(spriteId)) {
+                return tileSprites.get(spriteId);
+            }
+            
+            // Check if we already know it failed
+            if (failedSprites.has(spriteId)) {
+                return null;
+            }
+            
+            // Use centralized sprite mapping
+            const pakInfo = SPRITE_MAPPING.getTilePakInfo(spriteId);
+            if (!pakInfo) {
+                console.warn(`No tile PAK mapping for sprite ID ${spriteId}`);
+                failedSprites.add(spriteId);
+                return null;
+            }
+            
+            // Get the PAK file
+            const pak = tilePakFiles.get(pakInfo.pakName);
+            if (!pak) {
+                console.warn(`Tile PAK ${pakInfo.pakName} not loaded`);
+                failedSprites.add(spriteId);
+                return null;
+            }
+            
+            console.log(`Loading tile sprite ${spriteId}: ${pakInfo.pakName}[${pakInfo.pakIndex}]`);
+            
+            try {
+                const imageData = await pak.loadImage(pakInfo.pakIndex);
+                const sprite = new Sprite(imageData, `tile-${spriteId}`);
+                
+                // Debug first successful sprite load
+                if (tileSprites.size === 0) {
+                    console.log('✅ First tile sprite loaded!', {
+                        spriteId,
+                        pakName: pakInfo.pakName,
+                        pakIndex: pakInfo.pakIndex,
+                        totalFrames: sprite.totalFrames,
+                        brushes: sprite.brushes.length,
+                        firstBrush: sprite.brushes[0],
+                        width: sprite.width,
+                        height: sprite.height
+                    });
+                }
+                
+                // Cache for next time
+                tileSprites.set(spriteId, sprite);
+                
+                // Update UI
+                document.getElementById('loadedSprites').textContent = tileSprites.size;
+                
+                return sprite;
+            } catch (error) {
+                console.error(`❌ Failed to load tile sprite ${spriteId} from ${pakInfo.pakName}[${pakInfo.pakIndex}]: ${error.message}`);
+                failedSprites.add(spriteId);
+                return null;
+            }
+        }
+        
+        async function findObjectSprite(spriteId) {
+            // Check cache first
+            if (objectSprites.has(spriteId)) {
+                return objectSprites.get(spriteId);
+            }
+            
+            // Check if we already know it failed
+            if (failedObjectSprites.has(spriteId)) {
+                return null;
+            }
+            
+            // Use centralized sprite mapping
+            const pakInfo = SPRITE_MAPPING.getObjectPakInfo(spriteId);
+            if (!pakInfo) {
+                // Some maps might use tile sprite IDs as objects - try tile sprites as fallback
+                if (spriteId <= 31) {
+                    console.log(`Sprite ID ${spriteId} might be a tile used as object, trying tile loader...`);
+                    return await findTileSprite(spriteId);
+                }
+                console.warn(`No object PAK mapping for sprite ID ${spriteId}`);
+                failedObjectSprites.add(spriteId);
+                return null;
+            }
+            
+            // Get the PAK file
+            const pak = objectPakFiles.get(pakInfo.pakName);
+            if (!pak) {
+                console.warn(`Object PAK ${pakInfo.pakName} not loaded`);
+                failedObjectSprites.add(spriteId);
+                return null;
+            }
+            
+            console.log(`Loading object sprite ${spriteId}: ${pakInfo.pakName}[${pakInfo.pakIndex}]`);
+            
+            try {
+                const imageData = await pak.loadImage(pakInfo.pakIndex);
+                const sprite = new Sprite(imageData, `object-${spriteId}`);
+                
+                console.log(`✅ Loaded object sprite ${spriteId}: ${sprite.totalFrames} frames, ${sprite.width}x${sprite.height}`);
+                
+                // Cache for next time
+                objectSprites.set(spriteId, sprite);
+                
+                // Update UI
+                const totalSprites = tileSprites.size + objectSprites.size;
+                document.getElementById('loadedSprites').textContent = totalSprites;
+                
+                return sprite;
+            } catch (error) {
+                console.error(`❌ Failed to load object sprite ${spriteId} from ${pakInfo.pakName}[${pakInfo.pakIndex}]: ${error.message}`);
+                failedObjectSprites.add(spriteId);
+                return null;
+            }
+        }
+        
+        // Mouse drag controls
+        canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            lastMouseX = e.clientX;
+            lastMouseY = e.clientY;
+        });
+        
+        canvas.addEventListener('mousemove', (e) => {
+            if (isDragging) {
+                const dx = e.clientX - lastMouseX;
+                const dy = e.clientY - lastMouseY;
+                cameraX -= dx;
+                cameraY -= dy;
+                
+                if (currentMap) {
+                    const maxX = Math.max(0, currentMap.width * 32 * zoom - canvas.width);
+                    const maxY = Math.max(0, currentMap.height * 32 * zoom - canvas.height);
+                    cameraX = Math.max(0, Math.min(maxX, cameraX));
+                    cameraY = Math.max(0, Math.min(maxY, cameraY));
+                }
+                
+                lastMouseX = e.clientX;
+                lastMouseY = e.clientY;
+                renderWorld();
+            }
+        });
+        
+        canvas.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+        
+        canvas.addEventListener('mouseleave', () => {
+            isDragging = false;
+        });
+        
+        // Mouse wheel zoom
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            
+            const zoomSpeed = 0.1;
+            const oldZoom = zoom;
+            
+            if (e.deltaY < 0) {
+                zoom = Math.min(4.0, zoom + zoomSpeed);
+            } else {
+                zoom = Math.max(0.1, zoom - zoomSpeed);
+            }
+            
+            // Zoom towards mouse cursor
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+            
+            const worldX = cameraX + mouseX;
+            const worldY = cameraY + mouseY;
+            
+            const zoomRatio = zoom / oldZoom;
+            cameraX = worldX - mouseX / zoomRatio;
+            cameraY = worldY - mouseY / zoomRatio;
+            
+            if (currentMap) {
+                const maxX = Math.max(0, currentMap.width * 32 * zoom - canvas.width);
+                const maxY = Math.max(0, currentMap.height * 32 * zoom - canvas.height);
+                cameraX = Math.max(0, Math.min(maxX, cameraX));
+                cameraY = Math.max(0, Math.min(maxY, cameraY));
+            }
+            
+            renderWorld();
+        });
+        
+        // Keyboard controls
+        document.addEventListener('keydown', (e) => {
+            if (!currentMap) return;
+            
+            const speed = 30 / zoom;
+            let moved = false;
+            
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { 
+                cameraX -= speed; moved = true; 
+            }
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { 
+                cameraX += speed; moved = true; 
+            }
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { 
+                cameraY -= speed; moved = true; 
+            }
+            if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { 
+                cameraY += speed; moved = true; 
+            }
+            
+            // Zoom with + and -
+            if (e.key === '+' || e.key === '=') {
+                zoom = Math.min(4.0, zoom + 0.1);
+                moved = true;
+            }
+            if (e.key === '-' || e.key === '_') {
+                zoom = Math.max(0.1, zoom - 0.1);
+                moved = true;
+            }
+            
+            // Reset with R
+            if (e.key === 'r' || e.key === 'R') {
+                resetCamera();
+                return;
+            }
+            
+            if (moved) {
+                const maxX = Math.max(0, currentMap.width * 32 * zoom - canvas.width);
+                const maxY = Math.max(0, currentMap.height * 32 * zoom - canvas.height);
+                cameraX = Math.max(0, Math.min(maxX, cameraX));
+                cameraY = Math.max(0, Math.min(maxY, cameraY));
+                renderWorld();
+                e.preventDefault();
+            }
+        });
+        
+        // Initial render
+        renderWorld();
+        
+        console.log('🌍 World Map Viewer ready!');
+        console.log('This viewer renders maps with actual tile sprites!');
+        console.log('Select a map and click "Load World" to begin');
+    </script>
+</body>
+</html>
+
