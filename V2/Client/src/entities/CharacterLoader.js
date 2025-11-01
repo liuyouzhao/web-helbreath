@@ -93,27 +93,28 @@ class CharacterLoader {
             const trimmed = line.trim();
             if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('[')) continue;
             
-            // Parse key = value pairs
-            const match = trimmed.match(/^([\w-]+)\s*=\s*(.+)$/);
-            if (!match) continue;
+            // Parse key = value pairs (handle spaces around =)
+            const eqIndex = trimmed.indexOf('=');
+            if (eqIndex === -1) continue;
             
-            const [, key, value] = match;
+            const key = trimmed.substring(0, eqIndex).trim();
+            const value = trimmed.substring(eqIndex + 1).trim();
             
             switch (key) {
                 case 'character-name':
-                    data.name = value.trim();
+                    data.name = value;
                     break;
                 case 'account-name':
-                    data.account = value.trim();
+                    data.account = value;
                     break;
                 case 'character-profile':
-                    data.profile = value.trim();
+                    data.profile = value;
                     break;
                 case 'character-location':
-                    data.location = value.trim();
+                    data.location = value;
                     break;
                 case 'character-guild-name':
-                    data.guildName = value.trim();
+                    data.guildName = value;
                     break;
                 case 'character-guild-GUID':
                     data.guildGUID = parseInt(value) || -1;
@@ -122,7 +123,7 @@ class CharacterLoader {
                     data.guildRank = parseInt(value) || -1;
                     break;
                 case 'character-loc-map':
-                    data.mapName = value.trim().toUpperCase();
+                    data.mapName = value.toUpperCase();
                     break;
                 case 'character-loc-x':
                     data.x = parseInt(value) || 0;
@@ -188,31 +189,42 @@ class CharacterLoader {
                     data.magic = value.trim();
                     break;
                 case 'skill-mastery':
-                    data.skills = value.trim();
+                    data.skills = value;
                     break;
                 case 'appr1':
                     data.appr1 = parseInt(value) || 0;
+                    console.log(`✓ Parsed appr1: "${value}" -> ${data.appr1}`);
                     break;
                 case 'appr2':
                     data.appr2 = parseInt(value) || 0;
+                    console.log(`✓ Parsed appr2: "${value}" -> ${data.appr2}`);
                     break;
                 case 'appr3':
                     data.appr3 = parseInt(value) || 0;
+                    console.log(`✓ Parsed appr3: "${value}" -> ${data.appr3}`);
                     break;
                 case 'appr4':
                     data.appr4 = parseInt(value) || 0;
+                    console.log(`✓ Parsed appr4: "${value}" -> ${data.appr4}`);
                     break;
                 case 'appr-color':
                     data.apprColor = parseInt(value) || 0;
+                    console.log(`✓ Parsed appr-color: "${value}" -> ${data.apprColor}`);
                     break;
                 case 'character-item':
                     // Parse item entry
-                    const itemParts = value.trim().split(/\s+/);
+                    const itemParts = value.split(/\s+/);
                     if (itemParts.length > 0) {
                         data.items.push({
                             name: itemParts[0],
                             count: parseInt(itemParts[1]) || 1
                         });
+                    }
+                    break;
+                default:
+                    // Log unmatched keys to help debug
+                    if (key.startsWith('appr')) {
+                        console.warn(`Unmatched appr key: "${key}" = "${value}"`);
                     }
                     break;
             }
@@ -270,33 +282,37 @@ class CharacterLoader {
         character.guildGUID = data.guildGUID;
         character.guildRank = data.guildRank;
         
-        // Store appearance values for equipment decoding
+        // Store raw appearance values (will be decoded per-frame during rendering)
         character.appr1 = data.appr1 || 0;
         character.appr2 = data.appr2 || 0;
         character.appr3 = data.appr3 || 0;
         character.appr4 = data.appr4 || 0;
         character.apprColor = data.apprColor || 0;
         
-        // Decode equipment using EquipmentSystem
+        console.log(`Stored on character: appr1=${character.appr1}, appr2=${character.appr2}, appr3=${character.appr3}, appr4=${character.appr4}, apprColor=${character.apprColor}`);
+        
+        // Decode basic equipment info for UI display
         if (typeof EquipmentSystem !== 'undefined') {
             const equipSystem = new EquipmentSystem();
-            const decodedEquipment = equipSystem.decodeApprValues(
-                data.appr1 || 0,
-                data.appr2 || 0,
-                data.appr3 || 0,
-                data.appr4 || 0,
-                data.apprColor || 0
-            );
             
-            // Decode equipment colors
-            const equipmentColors = equipSystem.decodeApprColor(data.apprColor || 0);
+            // Extract basic equipment info from appr values
+            character.equipment.hairStyle = (character.appr1 & 0x0F00) >> 8;
+            character.equipment.hairColor = (character.appr1 & 0x00F0) >> 4;
+            character.equipment.underwear = (character.appr1 & 0x000F);
+            character.equipment.weapon = (character.appr2 & 0x0FF0) >> 4;
+            character.equipment.shield = (character.appr2 & 0x000F);
+            character.equipment.armor = (character.appr3 & 0xF000) >> 12;
+            character.equipment.helm = (character.appr3 & 0x00F0) >> 4;
+            character.equipment.arms = (character.appr3 & 0x000F);
+            character.equipment.leggings = (character.appr3 & 0x0F00) >> 8;
+            character.equipment.boots = (character.appr4 & 0xF000) >> 12;
+            character.equipment.mantle = (character.appr4 & 0x0F00) >> 8;
             
-            // Store decoded equipment
-            character.equipment = decodedEquipment;
-            character.equipmentColors = equipmentColors;
+            // Decode colors
+            character.equipmentColors = equipSystem.decodeApprColor(character.apprColor);
             
-            HBUtils.log(`Decoded equipment: weapon=${decodedEquipment.weapon}, armor=${decodedEquipment.armor}, helm=${decodedEquipment.helm}, hairColor=${decodedEquipment.hairColor}`);
-            HBUtils.log(`Equipment colors: hairColor=${decodedEquipment.hairColor}, weaponColor=${equipmentColors.weaponColor}, armorColor=${equipmentColors.armorColor}`);
+            HBUtils.log(`Equipment: weapon=${character.equipment.weapon}, armor=${character.equipment.armor}, helm=${character.equipment.helm}, arms=${character.equipment.arms}, pants=${character.equipment.leggings}, boots=${character.equipment.boots}, mantle=${character.equipment.mantle}, shield=${character.equipment.shield}`);
+            HBUtils.log(`  Hair: style=${character.equipment.hairStyle}, color=${character.equipment.hairColor}, Underwear: ${character.equipment.underwear}`);
         }
         
         return character;

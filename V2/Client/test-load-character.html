@@ -13,6 +13,29 @@
         .stat { display: inline-block; margin: 0 15px; }
         .success { color: #0f0; }
         .error { color: #f00; }
+        
+        .controls {
+            background: #2a2a2a;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+            border: 1px solid #444;
+        }
+        
+        .controls label {
+            color: #fff;
+            font-weight: normal;
+        }
+        
+        .controls select, .controls input[type="checkbox"] {
+            margin: 0 5px;
+            padding: 3px 8px;
+            background: #1a1a1a;
+            color: #fff;
+            border: 1px solid #555;
+            border-radius: 3px;
+            cursor: pointer;
+        }
     </style>
 </head>
 <body>
@@ -28,6 +51,41 @@
     
     <div id="status" class="info">
         <strong>Status:</strong> <span id="statusText">Click a character to load</span>
+    </div>
+    
+    <div id="controls" class="controls" style="display:none;">
+        <div style="margin-bottom: 10px;">
+            <label><input type="checkbox" id="combatMode" onchange="toggleCombatMode()"> Combat Mode (Weapon Equipped)</label>
+        </div>
+        <div style="margin-bottom: 10px;">
+            <label>Animation: 
+                <select id="animationSelect" onchange="changeAnimation()">
+                    <option value="idle">Idle (Pose 0/1)</option>
+                    <option value="attacking">Attack (Pose 5/6/7)</option>
+                    <option value="walking">Walk (Pose 2/3)</option>
+                    <option value="running">Run (Pose 4)</option>
+                    <option value="casting">Cast Magic (Pose 8)</option>
+                    <option value="getitem">Get Item (Pose 9)</option>
+                    <option value="damaged">Being Hit (Pose 10)</option>
+                    <option value="dying">Dying (Pose 11)</option>
+                    <option value="dead">Dead (Pose 11, frame 7)</option>
+                </select>
+            </label>
+        </div>
+        <div style="margin-bottom: 10px;">
+            <label>Direction: 
+                <select id="directionSelect" onchange="changeDirection()">
+                    <option value="0">North ↑</option>
+                    <option value="1">Northeast ↗</option>
+                    <option value="2">East →</option>
+                    <option value="3" selected>Southeast ↘</option>
+                    <option value="4">South ↓</option>
+                    <option value="5">Southwest ↙</option>
+                    <option value="6">West ←</option>
+                    <option value="7">Northwest ↖</option>
+                </select>
+            </label>
+        </div>
     </div>
     
     <div id="charInfo" class="info" style="display:none;">
@@ -80,12 +138,14 @@
     <script src="src/resources/PakLoader.js"></script>
     <script src="src/resources/SpriteMapping.js"></script>
     <script src="src/resources/EquipmentPakMapping.js"></script>
+    <script src="src/resources/EquipmentPakNames.js"></script>
     <script src="src/graphics/Sprite.js"></script>
     <script src="src/graphics/ColorMapper.js"></script>
     <script src="src/entities/Character.js"></script>
     <script src="src/entities/CharacterLoader.js"></script>
     <script src="src/entities/EquipmentSystem.js"></script>
     <script src="src/entities/EquipmentRenderer.js"></script>
+    <script src="src/entities/AnimationController.js"></script>
     <script src="src/entities/CharacterRenderer.js"></script>
     
     <script>
@@ -94,9 +154,24 @@
         ctx.imageSmoothingEnabled = false;
         
         let character = null;
-        let characterRenderer = new CharacterRenderer();
+        let characterRenderer = null;
         let lastTime = 0;
         let isAnimating = false;
+        
+        // Initialize renderer after all classes are loaded
+        try {
+            console.log('Checking dependencies...');
+            console.log('PakLoader:', typeof PakLoader);
+            console.log('EquipmentSystem:', typeof EquipmentSystem);
+            console.log('ColorMapper:', typeof ColorMapper);
+            console.log('EquipmentPakNames:', typeof EquipmentPakNames);
+            
+            characterRenderer = new CharacterRenderer();
+            console.log('✅ CharacterRenderer initialized');
+        } catch (e) {
+            console.error('❌ Failed to initialize CharacterRenderer:', e);
+            console.error('Stack:', e.stack);
+        }
         
         // Add canvas click handler for rotation
         canvas.addEventListener('click', (e) => {
@@ -107,10 +182,284 @@
             }
         });
         
+        // UI Control Functions
+        window.toggleCombatMode = async function() {
+            if (!character) return;
+            
+            const combatMode = document.getElementById('combatMode').checked;
+            if (combatMode) {
+                // Set weapon equipped bit (weapon type 1)
+                character.appr2 = (character.appr2 & 0x0FFF) | 0x1010;
+            } else {
+                // Clear weapon equipped bit
+                character.appr2 = (character.appr2 & 0x0FFF);
+            }
+            
+            // Reload sprites for new mode
+            character.setAnimationMode(character.mode);
+            await characterRenderer.loadBodySprites(character);
+            console.log(`⚔️ Combat mode: ${combatMode ? 'ON' : 'OFF'}`);
+        };
+        
+        window.changeAnimation = async function() {
+            if (!character) return;
+            
+            const animation = document.getElementById('animationSelect').value;
+            character.setAnimationMode(animation);
+            
+            // Load sprites for new pose if needed
+            if (!character.bodySprites[character.currentPose]) {
+                console.log(`Loading pose ${character.currentPose} for ${animation}...`);
+                await characterRenderer.loadBodySpritesForPose(character, character.currentPose);
+            }
+            
+            // No special pre-loading needed - all animations use single poses now
+            
+            console.log(`🎬 Animation: ${animation} (pose ${character.currentPose})`);
+        };
+        
+        window.changeDirection = function() {
+            if (!character) return;
+            
+            const direction = parseInt(document.getElementById('directionSelect').value);
+            character.direction = direction;
+            console.log(`🧭 Direction: ${direction}`);
+        };
+        
+        // Keyboard controls (arrows to rotate)
+        document.addEventListener('keydown', async (e) => {
+            if (!character || !characterRenderer) return;
+            
+            switch(e.key) {
+                case 'ArrowLeft':
+                    character.direction = (character.direction - 1 + 8) % 8;
+                    document.getElementById('directionSelect').value = character.direction;
+                    console.log(`Direction: ${character.direction}`);
+                    break;
+                case 'ArrowRight':
+                    character.direction = (character.direction + 1) % 8;
+                    document.getElementById('directionSelect').value = character.direction;
+                    console.log(`Direction: ${character.direction}`);
+                    break;
+                default:
+                    return; // Ignore other keys
+            }
+        });
+        
+        // Remove old keyboard controls below this line
+        /*
+        // Old keyboard event listener for reference
+        document.addEventListener('keydown', async (e) => {
+            // REMOVED - Use UI controls instead
+            switch(e.key) {
+                case '1':
+                    // Toggle weapon (test combat pose)
+                    character.appr2 = character.appr2 === 0 ? 0x1010 : 0; // Weapon type 1
+                    console.log(`Weapon toggled: ${character.appr2 === 0 ? 'peace mode' : 'combat mode'}`);
+                    // Force reload body sprites for new pose
+                    await characterRenderer.loadBodySprites(character);
+                    break;
+                case '2':
+                    // Cycle hair style
+                    const currentHair = (character.appr1 & 0x0F00) >> 8;
+                    const newHair = (currentHair + 1) % 8;
+                    character.appr1 = (character.appr1 & 0xF0FF) | (newHair << 8);
+                    console.log(`Hair style: ${newHair}`);
+                    break;
+                case '3':
+                    // Cycle hair color
+                    const currentColor = (character.appr1 & 0x00F0) >> 4;
+                    const newColor = (currentColor + 1) % 16;
+                    character.appr1 = (character.appr1 & 0xFF0F) | (newColor << 4);
+                    console.log(`Hair color: ${newColor}`);
+                    break;
+                case '4':
+                    // Cycle armor color
+                    const currentArmorColor = (character.apprColor >> 20) & 0x0F;
+                    const newArmorColor = (currentArmorColor + 1) % 13;
+                    character.apprColor = (character.apprColor & 0xF0FFFFF) | (newArmorColor << 20);
+                    console.log(`Armor color: ${newArmorColor}`);
+                    break;
+                case '5':
+                    // Cycle weapon color
+                    const currentWeaponColor = (character.apprColor >> 28) & 0x0F;
+                    const newWeaponColor = (currentWeaponColor + 1) % 13;
+                    character.apprColor = (character.apprColor & 0x0FFFFFFF) | (newWeaponColor << 28);
+                    console.log(`Weapon color: ${newWeaponColor}`);
+                    break;
+                case '6':
+                    // Cycle mantle color
+                    const currentMantleColor = (character.apprColor >> 16) & 0x0F;
+                    const newMantleColor = (currentMantleColor + 1) % 13;
+                    character.apprColor = (character.apprColor & 0xFF0FFFF) | (newMantleColor << 16);
+                    console.log(`Mantle color: ${newMantleColor}`);
+                    break;
+                case '7':
+                    // Cycle boots color
+                    const currentBootsColor = (character.apprColor >> 4) & 0x0F;
+                    const newBootsColor = (currentBootsColor + 1) % 13;
+                    character.apprColor = (character.apprColor & 0xFFFFFF0F) | (newBootsColor << 4);
+                    console.log(`Boots color: ${newBootsColor}`);
+                    break;
+                case '8':
+                    // Cycle helm color
+                    const currentHelmColor = (character.apprColor) & 0x0F;
+                    const newHelmColor = (currentHelmColor + 1) % 13;
+                    character.apprColor = (character.apprColor & 0xFFFFFFF0) | newHelmColor;
+                    console.log(`Helm color: ${newHelmColor}`);
+                    break;
+                case '9':
+                    // Cycle pants color
+                    const currentPantsColor = (character.apprColor >> 8) & 0x0F;
+                    const newPantsColor = (currentPantsColor + 1) % 13;
+                    character.apprColor = (character.apprColor & 0xFFFFF0FF) | (newPantsColor << 8);
+                    console.log(`Pants color: ${newPantsColor}`);
+                    break;
+                case '0':
+                    // Cycle arms color
+                    const currentArmsColor = (character.apprColor >> 12) & 0x0F;
+                    const newArmsColor = (currentArmsColor + 1) % 13;
+                    character.apprColor = (character.apprColor & 0xFFFF0FFF) | (newArmsColor << 12);
+                    console.log(`Arms color: ${newArmsColor}`);
+                    break;
+                case 'a':
+                case 'A':
+                    // Toggle animation: peace <-> attack
+                    if (character.appr2 === 0) {
+                        character.appr2 = 0x1010; // Equip weapon type 1
+                        console.log('🗡️ Switched to ATTACK animation');
+                    } else {
+                        character.appr2 = 0; // Remove weapon
+                        console.log('☮️ Switched to PEACE animation');
+                    }
+                    await characterRenderer.loadBodySprites(character);
+                    break;
+                case 'q':
+                case 'Q':
+                    // Toggle armor (type 1)
+                    const currentArmor = (character.appr3 & 0xF000) >> 12;
+                    const newArmor = currentArmor === 0 ? 1 : 0;
+                    character.appr3 = (character.appr3 & 0x0FFF) | (newArmor << 12);
+                    console.log(`Armor: ${newArmor === 0 ? 'OFF' : 'ON'}`);
+                    break;
+                case 'w':
+                case 'W':
+                    // Cycle weapon type
+                    const currentWeapon = (character.appr2 & 0x0FF0) >> 4;
+                    const newWeapon = (currentWeapon + 1) % 13; // 0-12 weapon types
+                    character.appr2 = (character.appr2 & 0xF00F) | (newWeapon << 4) | 0x1000; // Set weapon equipped bit
+                    console.log(`Weapon type: ${newWeapon}`);
+                    if (currentWeapon === 0 && newWeapon > 0) {
+                        await characterRenderer.loadBodySprites(character); // Reload for combat pose
+                    }
+                    break;
+                case 'e':
+                case 'E':
+                    // Toggle mantle (type 1)
+                    const currentMantle = (character.appr4 & 0x0F00) >> 8;
+                    const newMantle = currentMantle === 0 ? 1 : 0;
+                    character.appr4 = (character.appr4 & 0xF0FF) | (newMantle << 8);
+                    console.log(`Mantle: ${newMantle === 0 ? 'OFF' : 'ON'}`);
+                    break;
+                case 'r':
+                case 'R':
+                    // Toggle boots (type 1)
+                    const currentBoots = (character.appr4 & 0xF000) >> 12;
+                    const newBoots = currentBoots === 0 ? 1 : 0;
+                    character.appr4 = (character.appr4 & 0x0FFF) | (newBoots << 12);
+                    console.log(`Boots: ${newBoots === 0 ? 'OFF' : 'ON'}`);
+                    break;
+                case 't':
+                case 'T':
+                    // Toggle helm (type 1)
+                    const currentHelm = (character.appr3 & 0x00F0) >> 4;
+                    const newHelm = currentHelm === 0 ? 1 : 0;
+                    character.appr3 = (character.appr3 & 0xFF0F) | (newHelm << 4);
+                    console.log(`Helm: ${newHelm === 0 ? 'OFF' : 'ON'}`);
+                    break;
+                case 'y':
+                case 'Y':
+                    // Toggle pants (type 1)
+                    const currentPants = (character.appr3 & 0x0F00) >> 8;
+                    const newPants = currentPants === 0 ? 1 : 0;
+                    character.appr3 = (character.appr3 & 0xF0FF) | (newPants << 8);
+                    console.log(`Pants: ${newPants === 0 ? 'OFF' : 'ON'}`);
+                    break;
+                case 'u':
+                case 'U':
+                    // Toggle arms (type 1)
+                    const currentArms = (character.appr3 & 0x000F);
+                    const newArms = currentArms === 0 ? 1 : 0;
+                    character.appr3 = (character.appr3 & 0xFFF0) | newArms;
+                    console.log(`Arms: ${newArms === 0 ? 'OFF' : 'ON'}`);
+                    break;
+                case ' ':
+                    // Spacebar: Play attack animation once
+                    if (character.mode !== 'attacking') {
+                        character.setAnimationMode('attacking');
+                        console.log('⚔️ ATTACK animation');
+                        // Load attack pose if not loaded (setAnimationMode already set currentPose)
+                        const attackPose = character.currentPose; // 0 or 1 based on weapon
+                        if (!character.bodySprites[attackPose]) {
+                            await characterRenderer.loadBodySpritesForPose(character, attackPose);
+                        }
+                        setTimeout(() => {
+                            character.setAnimationMode('idle');
+                            console.log('Returned to IDLE');
+                        }, 400); // 8 frames × 50ms
+                    }
+                    break;
+                case 'z':
+                case 'Z':
+                    // Walk animation (pose 2 or 3 based on weapon - C++ lines 11897/11928)
+                    character.setAnimationMode('walking');
+                    console.log('🚶 WALKING');
+                    // Load the correct walk pose based on current pose
+                    const walkPose = character.currentPose; // setAnimationMode already set this
+                    if (!character.bodySprites[walkPose]) {
+                        await characterRenderer.loadBodySpritesForPose(character, walkPose);
+                    }
+                    break;
+                case 'x':
+                case 'X':
+                    // Run animation (pose 4 from C++ line 16482)
+                    character.setAnimationMode('running');
+                    console.log('🏃 RUNNING');
+                    if (!character.bodySprites[4]) {
+                        await characterRenderer.loadBodySpritesForPose(character, 4);
+                    }
+                    break;
+                case 'c':
+                case 'C':
+                    // Cast/Magic animation
+                    character.setAnimationMode('casting');
+                    console.log('🔮 CASTING');
+                    if (!character.bodySprites[3]) {
+                        await characterRenderer.loadBodySpritesForPose(character, 3);
+                    }
+                    break;
+                case 'v':
+                case 'V':
+                    // Return to idle
+                    character.setAnimationMode('idle');
+                    console.log('💤 IDLE');
+                    break;
+            }
+        });
+        */
+        // End of old keyboard controls
+        
         
         async function loadChar(path) {
             document.getElementById('statusText').textContent = 'Loading...';
             document.getElementById('statusText').className = '';
+            
+            if (!characterRenderer) {
+                document.getElementById('statusText').textContent = '❌ CharacterRenderer not initialized!';
+                document.getElementById('statusText').className = 'error';
+                console.error('CharacterRenderer is null - check console for initialization errors');
+                return;
+            }
             
             try {
                 // Load character
@@ -163,14 +512,23 @@
                     }
                 }
                 
-                // Load character sprites using CharacterRenderer
+                // Initialize animation mode
+                character.setAnimationMode('idle');
+                
+                // Load body sprites (equipment sprites are loaded on-demand during rendering)
                 await characterRenderer.loadBodySprites(character);
-                await characterRenderer.equipmentRenderer.loadEquipmentSprites(character).then(sprites => {
-                    character.equipmentSprites = sprites;
-                });
                 
                 document.getElementById('statusText').textContent = `✅ Character "${character.name}" loaded successfully!`;
                 document.getElementById('statusText').className = 'success';
+                
+                // Show controls
+                document.getElementById('controls').style.display = 'block';
+                
+                // Initialize control values
+                const hasWeapon = (character.appr2 & 0xF000) !== 0;
+                document.getElementById('combatMode').checked = hasWeapon;
+                document.getElementById('animationSelect').value = 'idle';
+                document.getElementById('directionSelect').value = character.direction.toString();
                 
                 // Start animation
                 if (!isAnimating) {
@@ -202,7 +560,7 @@
                 character.update(deltaTime);
                 
                 // Draw character using CharacterRenderer
-                const scale = 3.0;
+                const scale = 1.0; // Larger for better visibility
                 const x = 400;
                 const y = 350;
                 
@@ -213,7 +571,14 @@
                 ctx.font = '12px monospace';
                 ctx.fillText(`${character.name} (Lv ${character.level}) | Dir: ${character.direction}`, 20, 30);
                 ctx.fillText(`STR:${character.str} INT:${character.int} VIT:${character.vit}`, 20, 50);
-                ctx.fillText('Click canvas to rotate', 20, canvas.height - 20);
+                ctx.fillStyle = '#0f0';
+                ctx.font = '12px monospace';
+                ctx.fillText('⌨️ Arrow Keys: Rotate character | Use dropdowns above to change animation & combat mode', 20, canvas.height - 60);
+                ctx.fillStyle = '#ff0';
+                ctx.font = '10px monospace';
+                ctx.fillText(`Animation: ${character.mode} | Pose: ${character.currentPose} | Frame: ${character.frame}/${character.maxFrames} | Dir: ${character.direction}`, 20, canvas.height - 40);
+                const hasWeapon = (character.appr2 & 0xF000) !== 0;
+                ctx.fillText(`Combat Mode: ${hasWeapon ? 'ON ⚔️' : 'OFF ☮️'} | Weapon: ${(character.appr2 & 0x0FF0) >> 4}`, 20, canvas.height - 20);
             } else {
                 ctx.fillStyle = '#0f0';
                 ctx.font = '20px monospace';

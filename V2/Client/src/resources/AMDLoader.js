@@ -51,11 +51,18 @@ class AMDLoader {
         HBUtils.log(`Map: ${mapInfo.name}, Size: ${mapInfo.width}x${mapInfo.height}`);
         
         // Read tile data (10 bytes per tile)
+        // IMPORTANT: C++ uses m_tile[x][y] indexing (X first, Y second)
+        // File format: tile[0,0], tile[1,0], ... tile[width-1,0], tile[0,1], tile[1,1], ...
         const tileDataOffset = 256;
         const tiles = [];
         
+        // Initialize columns (X is first index in C++)
+        for (let x = 0; x < mapInfo.width; x++) {
+            tiles[x] = [];
+        }
+        
+        // Read in Y-major order (as file is stored), but index as [x][y]
         for (let y = 0; y < mapInfo.height; y++) {
-            const row = [];
             for (let x = 0; x < mapInfo.width; x++) {
                 const offset = tileDataOffset + (y * mapInfo.width + x) * 10;
                 
@@ -69,9 +76,9 @@ class AMDLoader {
                     isTeleport: (view.getUint8(offset + 8) & 0x40) !== 0
                 };
                 
-                row.push(tile);
+                // Store as [x][y] to match C++ m_tile[x][y] indexing
+                tiles[x][y] = tile;
             }
-            tiles.push(row);
         }
         
         return new AMDMap(filename, mapInfo, tiles);
@@ -161,7 +168,7 @@ class AMDMap {
      */
     getTile(x, y) {
         if (x >= 0 && x < this.width && y >= 0 && y < this.height) {
-            return this.tiles[y][x];
+            return this.tiles[x][y];  // Match C++ m_tile[x][y] indexing
         }
         return null;
     }

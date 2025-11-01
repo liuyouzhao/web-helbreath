@@ -232,21 +232,21 @@ class EquipmentRenderer {
         
         if (sprites.underwear) {
             // C++ line 8815: No color for underwear
-            console.log(`Drawing underwear at (${x}, ${y}), frame=${equipFrame}`);
+            console.log(`Drawing underwear at (${x}, ${y}), frame=${equipFrame}, scale=${scale}`);
             sprites.underwear.draw(ctx, x, y, equipFrame, { scale });
         }
         
         if (sprites.hair && !sprites.helm) {
             // C++ line 8818-8819: Hair with RGB color offset
             const hairColorOffset = this.colorMapper.getHairColorOffset(character.equipment.hairColor || 0);
-            console.log(`Drawing hair at (${x}, ${y}), frame=${equipFrame}, color offset={r:${hairColorOffset.r}, g:${hairColorOffset.g}, b:${hairColorOffset.b}}`);
+            console.log(`Drawing hair at (${x}, ${y}), frame=${equipFrame}, scale=${scale}, color offset={r:${hairColorOffset.r}, g:${hairColorOffset.g}, b:${hairColorOffset.b}}`);
             sprites.hair.draw(ctx, x, y, equipFrame, { scale, tint: hairColorOffset });
         }
         
         if (sprites.weapon) {
             // Weapon rendering with color
             const weaponColorOffset = this.colorMapper.getWeaponColorOffset(colors.weaponColor || 0);
-            console.log(`Drawing weapon at (${x}, ${y}), frame=${frame}`);
+            console.log(`Drawing weapon at (${x}, ${y}), frame=${frame}, scale=${scale}`);
             sprites.weapon.draw(ctx, x, y, frame, { scale, tint: weaponColorOffset });
         }
     }

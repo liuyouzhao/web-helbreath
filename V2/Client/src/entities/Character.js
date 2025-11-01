@@ -24,18 +24,23 @@ class Character {
         this.guildGUID = -1;
         this.guildRank = -1;
         
-        // Animation
-        this.action = 0;      // Current action (0=stand, 1=walk, 2=run, 3=attack, etc.)
-        this.mode = 'idle';   // 'idle', 'walking', 'attacking'
-        this.frame = 0;       // Current frame within action
+        // Animation state
+        // Actions from ActionID.h:
+        // 0=STOP, 1=MOVE, 2=RUN, 3=ATTACK, 4=MAGIC, 5=GETITEM, 6=DAMAGE, 10=DYING, 101=DEAD
+        this.action = 0;      // Current action ID
+        this.mode = 'idle';   // 'idle', 'walking', 'running', 'attacking', 'casting', 'dying', 'dead'
+        this.frame = 0;       // Current frame within animation
         this.animSpeed = 100; // ms per frame
         this.lastFrameTime = 0;
+        this.maxFrames = 8;   // Frames in current animation (8 for idle, 4-8 for attack, etc.)
         
         // Sprites - based on C++ multi-sprite system
-        // Body: 8 separate sprite objects, one per direction
-        // C++ code: m_pSprite[iBodyIndex + (dir - 1)] where dir is 1-8
-        this.bodySprites = new Array(8).fill(null); // [0-7] for 8 directions
-        this.equipmentSprites = null; // Loaded by EquipmentRenderer
+        // Body: Multiple pose sets, each with 8 direction sprites
+        // C++: m_pSprite[500 + (ownerType-1)*8*15 + pose*8 + dir]
+        // We store as: bodySprites[pose][direction]
+        this.bodySprites = {}; // { pose: [8 direction sprites] }
+        this.currentPose = 5;  // Default to peace idle
+        this.equipmentSprites = null;
         this.equipmentRenderer = null;
         
         // Stats
@@ -70,7 +75,9 @@ class Character {
         
         // Decoded equipment (will be set by EquipmentSystem)
         this.equipment = {
-            hairStyle: 1,    // Default hairstyle
+            hairStyle: 1,    // Default hairstyle  
+            hairColor: 0,
+            underwear: 0,
             armor: 0,        // No armor
             weapon: 0,       // No weapon
             helm: 0,         // No helm
@@ -80,23 +87,37 @@ class Character {
             mantle: 0,
             arms: 0
         };
+        
+        // Equipment colors
+        this.equipmentColors = {};
+        
+        // Equipment sprite indices (calculated per frame based on direction)
+        this.equipmentIndices = null;
     }
     
     /**
-     * Get the body sprite ID based on character type
-     * Character sprites formula from Game.cpp:
-     * - Bm (Black Male):   500 + 15*8*0 = 500
-     * - Wm (White Male):   500 + 15*8*1 = 620
-     * - Ym (Yellow Male):  500 + 15*8*2 = 740
-     * - Bw (Black Female): 500 + 15*8*3 = 860
-     * - Ww (White Female): 500 + 15*8*4 = 980
-     * - Yw (Yellow Female): 500 + 15*8*5 = 1100
-     * 
-     * Each character has 96 animation frames
+     * Get numeric owner type for C++ compatibility
+     * Based on Game.cpp owner types:
+     * 1 = Black Male, 2 = White Male, 3 = Yellow Male
+     * 4 = Black Female, 5 = White Female, 6 = Yellow Female
      */
-    getBodySpriteId() {
+    getOwnerType() {
+        const skinOffset = this.skin === 'black' ? 0 : (this.skin === 'white' ? 1 : 2);
+        const genderOffset = this.gender === 'male' ? 0 : 3;
+        return 1 + genderOffset + skinOffset;
+    }
+    
+    /**
+     * Get the body sprite ID for a specific pose
+     * Character sprites formula from Game.cpp:
+     * iBodyIndex = 500 + (ownerType-1)*8*15 + (pose * 8)
+     * 
+     * @param {number} pose - Pose index (0-14)
+     * @returns {number} - Base body sprite ID for the pose
+     */
+    getBodySpriteId(pose = null) {
         const BASE_ID = 500;
-        const FRAMES_PER_TYPE = 15 * 8; // 120 frames per character type
+        const FRAMES_PER_TYPE = 15 * 8; // 120 sprites per character type
         
         let typeOffset = 0;
         
@@ -110,7 +131,13 @@ class Character {
             else if (this.skin === 'yellow') typeOffset = 5; // Yw
         }
         
-        return BASE_ID + (FRAMES_PER_TYPE * typeOffset);
+        // Use specified pose or current pose
+        const iAdd = pose !== null ? pose : this.currentPose;
+        
+        // C++ line 8582: iBodyIndex = 500 + (ownerType-1)*8*15 + (iAdd * 8)
+        const poseOffset = iAdd * 8;
+        
+        return BASE_ID + (FRAMES_PER_TYPE * typeOffset) + poseOffset;
     }
     
     /**
@@ -126,15 +153,24 @@ class Character {
     }
     
     /**
-     * Get body sprite for current direction
+     * Get body sprite for current pose and direction
      * C++ code uses: m_pSprite[iBodyIndex + (dir - 1)]
      * @returns {Sprite|null}
      */
     getCurrentBodySprite() {
-        if (!this.bodySprites || this.direction < 0 || this.direction >= 8) {
+        if (!this.bodySprites || !this.bodySprites[this.currentPose]) {
+            console.error(`Pose ${this.currentPose} not loaded! Available poses:`, Object.keys(this.bodySprites || {}));
             return null;
         }
-        return this.bodySprites[this.direction];
+        if (this.direction < 0 || this.direction >= 8) {
+            return null;
+        }
+        const dirSprites = this.bodySprites[this.currentPose];
+        if (!dirSprites || !dirSprites[this.direction]) {
+            console.error(`Direction ${this.direction} not loaded for pose ${this.currentPose}`);
+            return null;
+        }
+        return dirSprites[this.direction];
     }
     
     /**
@@ -146,13 +182,122 @@ class Character {
         
         // Advance animation frame
         if (this.lastFrameTime >= this.animSpeed) {
-            this.frame++;
-            // Loop animation (12 frames per direction for idle/walk animation)
-            const framesPerDirection = 12;
-            if (this.frame >= framesPerDirection) {
-                this.frame = 0;
+            // Special handling for different animation modes
+            if (this.mode === 'dead') {
+                // Dead animation is static (no loop)
+                this.frame = 7;
+            } else if (this.mode === 'dying' && this.frame >= this.maxFrames - 1) {
+                // Dying animation stops at the end and transitions to dead
+                this.mode = 'dead';
+                this.setAnimationMode('dead');
+            } else {
+                // Normal animation loop: increment and wrap using modulo
+                // This ensures frame stays in range [0, maxFrames-1]
+                this.frame = (this.frame + 1) % this.maxFrames;
             }
+            
             this.lastFrameTime = 0;
+        }
+    }
+    
+    /**
+     * Set animation mode and load appropriate pose
+     */
+    setAnimationMode(mode) {
+        this.mode = mode;
+        this.frame = 0;
+        
+        // Determine pose based on mode and weapon
+        const hasWeapon = (this.appr2 & 0xF000) !== 0;
+        const weaponType = (this.appr2 & 0x0FF0) >> 4;
+        const isBow = (weaponType >= 40 && weaponType <= 59);
+        
+        // GROUND TRUTH PAK DATA (Ym.pak, 96 total sprites):
+        // 0-7: Idle peaceful (Pose 0)
+        // 8-15: Idle violent/combat (Pose 1)
+        // 16-23: Walk peaceful (Pose 2)
+        // 24-31: Walk violent (Pose 3)
+        // 32-39: Run (Pose 4)
+        // 40-47: Attack peaceful (Pose 5)
+        // 48-55: Attack violent (Pose 6)
+        // 56-63: Bow shooting (Pose 7)
+        // 64-71: Casting magic (Pose 8)
+        // 72-79: Getting items (Pose 9)
+        // 80-87: Being damaged (Pose 10)
+        // 88-95: Dying (Pose 11)
+        
+        switch(mode) {
+            case 'idle':
+                // PAK 0-7 (peaceful) or 8-15 (violent)
+                this.currentPose = hasWeapon ? 1 : 0;
+                this.maxFrames = 8;
+                this.animSpeed = 100;
+                break;
+                
+            case 'attacking':
+                // PAK 40-47 (peaceful), 48-55 (violent), or 56-63 (bow)
+                if (!hasWeapon) this.currentPose = 5;
+                else if (isBow) this.currentPose = 7;
+                else this.currentPose = 6;
+                this.maxFrames = 8;
+                this.animSpeed = 50;
+                break;
+                
+            case 'walking':
+                // PAK 16-23 (peaceful) or 24-31 (violent)
+                this.currentPose = hasWeapon ? 3 : 2;
+                this.maxFrames = 8;
+                this.animSpeed = 80;
+                break;
+                
+            case 'running':
+                // PAK 32-39
+                this.currentPose = 4;
+                this.maxFrames = 8;
+                this.animSpeed = 60;
+                break;
+                
+            case 'casting':
+                // PAK 64-71
+                this.currentPose = 8;
+                this.maxFrames = 8;
+                this.animSpeed = 70;
+                break;
+                
+            case 'getitem':
+                // PAK 72-79 (8 sprites, one per direction)
+                // But animation only uses 4 frames (user confirmed)
+                this.currentPose = 9;
+                this.maxFrames = 4;  // Only 4 animation frames, not 8!
+                this.animSpeed = 150;
+                break;
+                
+            case 'damaged':
+                // PAK 80-87
+                this.currentPose = 10;
+                this.maxFrames = 8;
+                this.animSpeed = 70;
+                break;
+                
+            case 'dying':
+                // PAK 88-95
+                this.currentPose = 11;
+                this.maxFrames = 8;
+                this.animSpeed = 100;
+                break;
+                
+            case 'dead':
+                // PAK 88-95, last frame (7) as static
+                this.currentPose = 11;
+                this.maxFrames = 8;
+                this.frame = 7;
+                this.animSpeed = 0;
+                break;
+                
+            default:
+                this.currentPose = 0;
+                this.maxFrames = 8;
+                this.animSpeed = 100;
         }
     }
     

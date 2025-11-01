@@ -37,8 +37,9 @@ class Sprite {
         const data = this.imageData.data;
         const { r, g, b } = this.colorKey;
         
+        // C++ Sprite.cpp line 80: m_wColorKey = *wp (first pixel is color key)
+        // Exact match only, as per C++ DirectDraw color key behavior
         for (let i = 0; i < data.length; i += 4) {
-            // If pixel matches color key, make it transparent
             if (data[i] === r && data[i + 1] === g && data[i + 2] === b) {
                 data[i + 3] = 0;
             }
@@ -75,32 +76,42 @@ class Sprite {
             tint = null
         } = options;
         
-        // Validate brush data
-        let sX = brush.sx;
-        let sY = brush.sy;
-        let sW = brush.szx;
-        let sH = brush.szy;
+        // Get brush data (C++ Sprite.cpp lines 98-103)
+        let sx = brush.sx;
+        let sy = brush.sy;
+        let szx = brush.szx;
+        let szy = brush.szy;
         let pvx = brush.pvx;
         let pvy = brush.pvy;
         
-        // If brush dimensions are invalid, use full image
-        if (sW <= 0 || sH <= 0 || sX < 0 || sY < 0 || 
-            sX + sW > this.width || sY + sH > this.height) {
-            sX = 0;
-            sY = 0;
-            sW = this.width;
-            sH = this.height;
-            pvx = 0;
-            pvy = 0;
+        // Calculate destination position with pivot (C++ line 105-106)
+        let dX = x + pvx * scale;
+        let dY = y + pvy * scale;
+        
+        // Handle negative or out-of-bounds values with clipping (C++ lines 108-142)
+        // C++ doesn't reject negative values, it clips them!
+        if (szx < 0) {
+            sx = sx + szx;
+            szx = -szx;
+        }
+        if (szy < 0) {
+            sy = sy + szy;
+            szy = -szy;
         }
         
-        // Calculate destination position with pivot
-        const dX = x + pvx * scale;
-        const dY = y + pvy * scale;
+        // Skip if brush is completely invalid
+        if (szx <= 0 || szy <= 0) {
+            return false;
+        }
+        
+        // Bounds check on sprite sheet
+        if (sx < 0 || sy < 0 || sx + szx > this.width || sy + szy > this.height) {
+            return false;
+        }
         
         // Calculate destination size
-        const dW = sW * scale;
-        const dH = sH * scale;
+        const dW = szx * scale;
+        const dH = szy * scale;
         
         ctx.save();
         
@@ -108,18 +119,19 @@ class Sprite {
         ctx.globalAlpha = alpha;
         
         // If tint is specified, create a tinted version of the sprite
-        if (tint && (tint.r !== 1.0 || tint.g !== 1.0 || tint.b !== 1.0)) {
+        // Tints are RGB OFFSETS (addition), so check if any offset is non-zero
+        if (tint && (tint.r !== 0 || tint.g !== 0 || tint.b !== 0)) {
             // Create temporary canvas for tinted sprite
             const tempCanvas = document.createElement('canvas');
-            tempCanvas.width = sW;
-            tempCanvas.height = sH;
+            tempCanvas.width = szx;
+            tempCanvas.height = szy;
             const tempCtx = tempCanvas.getContext('2d');
             
             // Draw the sprite region
-            tempCtx.drawImage(this.canvas, sX, sY, sW, sH, 0, 0, sW, sH);
+            tempCtx.drawImage(this.canvas, sx, sy, szx, szy, 0, 0, szx, szy);
             
             // Apply color multiplication to non-transparent pixels only
-            const imageData = tempCtx.getImageData(0, 0, sW, sH);
+            const imageData = tempCtx.getImageData(0, 0, szx, szy);
             const pixels = imageData.data;
             
             for (let i = 0; i < pixels.length; i += 4) {
@@ -140,9 +152,9 @@ class Sprite {
                 if (flipX) ctx.scale(-1, 1);
                 if (flipY) ctx.scale(1, -1);
                 ctx.translate(-dW / 2, -dH / 2);
-                ctx.drawImage(tempCanvas, 0, 0, sW, sH, 0, 0, dW, dH);
+                ctx.drawImage(tempCanvas, 0, 0, szx, szy, 0, 0, dW, dH);
             } else {
-                ctx.drawImage(tempCanvas, 0, 0, sW, sH, dX, dY, dW, dH);
+                ctx.drawImage(tempCanvas, 0, 0, szx, szy, dX, dY, dW, dH);
             }
         } else {
             // No tint, draw normally
@@ -152,9 +164,9 @@ class Sprite {
                 if (flipX) ctx.scale(-1, 1);
                 if (flipY) ctx.scale(1, -1);
                 ctx.translate(-dW / 2, -dH / 2);
-                ctx.drawImage(this.canvas, sX, sY, sW, sH, 0, 0, dW, dH);
+                ctx.drawImage(this.canvas, sx, sy, szx, szy, 0, 0, dW, dH);
             } else {
-                ctx.drawImage(this.canvas, sX, sY, sW, sH, dX, dY, dW, dH);
+                ctx.drawImage(this.canvas, sx, sy, szx, szy, dX, dY, dW, dH);
             }
         }
         

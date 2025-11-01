@@ -32,10 +32,25 @@ class ColorMapper {
             { r: 18, g: 26, b: 17 }    // 15: White/Light
         ];
         
-        // Equipment color tables (m_wR, m_wG, m_wB from C++ code)
-        // These are initialized somewhere in C++ but values aren't in the code we can see
-        // For now, use the same as hair colors as they seem to share the palette
-        this.EQUIPMENT_COLOR_OFFSETS = this.HAIR_COLOR_OFFSETS;
+        // Equipment color tables from C++ Game.cpp lines 696-709
+        // These are RGB values, converted to offsets by subtracting m_wR[0], m_wG[0], m_wB[0]
+        const baseR = 200/2, baseG = 200/2, baseB = 200/2;  // m_wR[0], m_wG[0], m_wB[0]
+        
+        this.EQUIPMENT_COLOR_OFFSETS = [
+            { r: 0, g: 0, b: 0 },                                          // 0: No color (base)
+            { r: 0x50/2 - baseR, g: 0x50/2 - baseG, b: 0xC0/2 - baseB },  // 1: Indigo Blue
+            { r: 79 - baseR, g: 79 - baseG, b: 62 - baseB },              // 2: Custom Weapon
+            { r: 135 - baseR, g: 104 - baseG, b: 30 - baseB },            // 3: Gold
+            { r: 255/2 - baseR, g: 36/2 - baseG, b: 0 - baseB },          // 4: Crimson
+            { r: 10 - baseR, g: 60 - baseG, b: 10 - baseB },              // 5: Green
+            { r: 0x50/2 - baseR, g: 0x50/2 - baseG, b: 0x50/2 - baseB },  // 6: Gray
+            { r: 0x5F/2 - baseR, g: 0x9E/2 - baseG, b: 0xA0/2 - baseB },  // 7: Aqua
+            { r: 0xFF/2 - baseR, g: 0x69/2 - baseG, b: 0xB4/2 - baseB },  // 8: Pink
+            { r: 90 - baseR, g: 60 - baseG, b: 90 - baseB },              // 9: Violet
+            { r: 0 - baseR, g: 35 - baseG, b: 60 - baseB },               // 10: Blue
+            { r: 0xD2/2 - baseR, g: 0xB4/2 - baseG, b: 0x8C/2 - baseB },  // 11: Tan
+            { r: 0xBD/2 - baseR, g: 0xB7/2 - baseG, b: 0x6B/2 - baseB }   // 12: Khaki
+        ];
         
         // Weapon-specific color tables (m_wWR, m_wWG, m_wWB)
         // Weapons have a different color system
@@ -76,6 +91,15 @@ class ColorMapper {
             return { r: 0, g: 0, b: 0 };
         }
         return this.WEAPON_COLOR_OFFSETS[colorId];
+    }
+    
+    /**
+     * Get RGB offset for armor color (same as equipment)
+     * @param {number} colorId - Color ID (0-15)
+     * @returns {Object} - {r, g, b} offset values
+     */
+    getArmorColorOffset(colorId) {
+        return this.getEquipmentColorOffset(colorId);
     }
     
     /**
