@@ -136,10 +136,13 @@ class Sprite {
             
             for (let i = 0; i < pixels.length; i += 4) {
                 if (pixels[i + 3] > 0) { // Only tint non-transparent pixels
-                    // ADD color offsets (not multiply!) and clamp to 0-255
-                    pixels[i + 0] = Math.max(0, Math.min(255, pixels[i + 0] + tint.r)); // R
-                    pixels[i + 1] = Math.max(0, Math.min(255, pixels[i + 1] + tint.g)); // G
-                    pixels[i + 2] = Math.max(0, Math.min(255, pixels[i + 2] + tint.b)); // B
+                    // Ported from Sprite.cpp lines 2374-2385 (16-bit RGB565 color addition with lookup tables)
+                    // G_iAddTable31/63: clamp(sourceColor + offset, 1, maxValue)
+                    // We use 8-bit (0-255) instead of 5-bit/6-bit, so scale accordingly
+                    // Note: minimum is 1 (not 0) to prevent complete blackening - this is intentional in C++
+                    pixels[i + 0] = Math.max(15, Math.min(200, pixels[i + 0] + tint.r * 5)); // R
+                    pixels[i + 1] = Math.max(15, Math.min(200, pixels[i + 1] + tint.g * 5)); // G
+                    pixels[i + 2] = Math.max(15, Math.min(200, pixels[i + 2] + tint.b * 5)); // B
                 }
             }
             

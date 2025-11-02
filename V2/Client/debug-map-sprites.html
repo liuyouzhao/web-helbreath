@@ -28,7 +28,7 @@
     <script src="src/core/Constants.js"></script>
     <script src="src/core/Utils.js"></script>
     <script src="src/resources/AMDLoader.js"></script>
-    <script src="src/resources/SpriteMapping.js"></script>
+    <script src="src/resources/GeometryMapping.js"></script>
     
     <script>
         async function analyzeMap() {
@@ -62,13 +62,13 @@
                 const unmappedObjectIds = [];
                 
                 for (const id of sortedTileIds) {
-                    if (!SPRITE_MAPPING.getTilePakInfo(id)) {
+                    if (!GEOMETRY_MAPPING.getTilePakInfo(id)) {
                         unmappedTileIds.push(id);
                     }
                 }
                 
                 for (const id of sortedObjectIds) {
-                    if (!SPRITE_MAPPING.getObjectPakInfo(id)) {
+                    if (!GEOMETRY_MAPPING.getObjectPakInfo(id)) {
                         unmappedObjectIds.push(id);
                     }
                 }
@@ -120,7 +120,7 @@
                 `;
                 
                 for (const id of sortedTileIds) {
-                    const pakInfo = SPRITE_MAPPING.getTilePakInfo(id);
+                    const pakInfo = GEOMETRY_MAPPING.getTilePakInfo(id);
                     if (pakInfo) {
                         html += `<tr class="mapped">
                             <td>${id}</td>
@@ -148,7 +148,7 @@
                 `;
                 
                 for (const id of sortedObjectIds) {
-                    const pakInfo = SPRITE_MAPPING.getObjectPakInfo(id);
+                    const pakInfo = GEOMETRY_MAPPING.getObjectPakInfo(id);
                     if (pakInfo) {
                         html += `<tr class="mapped">
                             <td>${id}</td>

@@ -29,7 +29,7 @@ class ColorMapper {
             { r: 22, g: 24, b: -24 },  // 12: Golden blonde
             { r: 12, g: 12, b: 9 },    // 13: Salt & pepper
             { r: 15, g: 19, b: 13 },   // 14: Light grey
-            { r: 18, g: 26, b: 17 }    // 15: White/Light
+            { r: 27, g: 17, b: 27 }    // 15: White/Light
         ];
         
         // Equipment color tables from C++ Game.cpp lines 696-709
@@ -52,9 +52,26 @@ class ColorMapper {
             { r: 0xBD/2 - baseR, g: 0xB7/2 - baseG, b: 0x6B/2 - baseB }   // 12: Khaki
         ];
         
-        // Weapon-specific color tables (m_wWR, m_wWG, m_wWB)
-        // Weapons have a different color system
-        this.WEAPON_COLOR_OFFSETS = this.HAIR_COLOR_OFFSETS; // Placeholder
+        // Weapon/Equipment color tables (m_wWR, m_wWG, m_wWB)
+        // From Game.cpp lines 679-694, offsets calculated from base RGB(100,100,100)
+        this.WEAPON_COLOR_OFFSETS = [
+            { r: 0, g: 0, b: 0 },         // 0: No color
+            { r: -20, g: -30, b: -30 },   // 1: Light-blue Special agile (80,70,70)
+            { r: -30, g: -30, b: -20 },   // 2: Light-blue (70,70,80)
+            { r: -30, g: -30, b: -20 },   // 3: Light-blue (70,70,80)
+            { r: -30, g: 0, b: -30 },     // 4: Green (70,100,70)
+            { r: 30, g: -10, b: -90 },    // 5: Critical (130,90,10)
+            { r: -58, g: -47, b: 11 },    // 6: Heavy-blue (42,53,111)
+            { r: 45, g: 45, b: 45 },      // 7: White (145,145,145)
+            { r: 20, g: 0, b: 20 },       // 8: Violet (120,100,120)
+            { r: -5, g: -15, b: -15 },   // 9: Heavy-Red (75,10,10)
+            { r: -10, g: -10, b: -10 },// 10: Black (0,0,0)
+            { r: -10, g: -10, b: -4 }, // 11: Knight (0,0,60)
+            { r: -3, g: -10, b: -10 },// 12: Black <-> Red StormBringer (0,0,0)
+            { r: 7, g: 7, b: 7 },      // 13: White <-> Yellow (145,145,145)
+            { r: 0, g: -30, b: 0 },       // 14: Blue <-> Red (70,70,70)
+            { r: 7, g: 7, b: -5 }       // 15: Golden special weapon (135,104,30)
+        ];
     }
     
     /**
@@ -83,6 +100,7 @@ class ColorMapper {
     
     /**
      * Get RGB offset for weapon color
+     * Uses weapon color table (m_wWR, m_wWG, m_wWB)
      * @param {number} colorId - Color ID (0-15)
      * @returns {Object} - {r, g, b} offset values
      */
@@ -91,6 +109,15 @@ class ColorMapper {
             return { r: 0, g: 0, b: 0 };
         }
         return this.WEAPON_COLOR_OFFSETS[colorId];
+    }
+    
+    /**
+     * Alias for getWeaponColorOffset (for equipment that uses the same table)
+     * @param {number} colorId - Color ID (0-15)
+     * @returns {Object} - {r, g, b} offset values
+     */
+    getEquipmentColorRGB(colorId) {
+        return this.getWeaponColorOffset(colorId);
     }
     
     /**

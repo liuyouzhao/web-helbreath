@@ -1,5 +1,7 @@
 /**
- * Complete Sprite ID to PAK file mapping
+ * Geometry/Map Sprite PAK File Mapping for Helbreath Web Client
+ * Contains ONLY map geometry sprites (tiles and objects)
+ * 
  * Extracted from Sources/Client/Game.cpp - MakeTileSpr() calls
  * 
  * Format: MakeTileSpr("pakname", startID, count, alphaEffect)
@@ -7,7 +9,7 @@
  * - PAK index N maps to game sprite ID = startID + N
  */
 
-class SpriteMapping {
+class GeometryMapping {
     constructor() {
         // Complete mapping from C++ Game.cpp lines 3097-3155
         // NOTE: 'both' type means can be used as both tile and object sprites!
@@ -67,20 +69,8 @@ class SpriteMapping {
             { pakName: 'Tile541-545.pak', startId: 541, count: 5, type: 'both' }   // GodH
         ];
         
-        // Character sprite mappings (from Game.cpp lines 3257-3270)
-        // Character sprites: 500 + 15*8*typeOffset, 96 frames each
-        // Formula: baseId = 500 + (120 * characterType)
-        this.characterMapping = [
-            { pakName: 'Bm.pak', startId: 500, count: 96, type: 'character' },   // Black Male
-            { pakName: 'Wm.pak', startId: 620, count: 96, type: 'character' },   // White Male
-            { pakName: 'Ym.pak', startId: 740, count: 96, type: 'character' },   // Yellow Male
-            { pakName: 'Bw.pak', startId: 860, count: 96, type: 'character' },   // Black Female
-            { pakName: 'Ww.pak', startId: 980, count: 96, type: 'character' },   // White Female
-            { pakName: 'Yw.pak', startId: 1100, count: 96, type: 'character' }   // Yellow Female
-        ];
-        
-        // Merge character mappings into main mapping
-        this.mapping = this.mapping.concat(this.characterMapping);
+        // NOTE: Character sprites (bodies, hair) moved to CharacterPakMapping.js
+        // NOTE: Equipment sprites (underwear, armor, weapons) moved to EquipmentPakMapping.js
         
         // Build lookup tables for fast access
         this.tilePaks = new Map();
@@ -165,54 +155,22 @@ class SpriteMapping {
     }
     
     /**
-     * Get PAK info for a character sprite ID
-     * @param {number} spriteId - Game sprite ID
-     * @returns {Object|null} - { pakName, startId, endId, pakIndex }
-     */
-    getCharacterPakInfo(spriteId) {
-        for (const map of this.mapping) {
-            if (map.type === 'character') {
-                const endId = map.startId + map.count - 1;
-                if (spriteId >= map.startId && spriteId <= endId) {
-                    return {
-                        pakName: map.pakName,
-                        startId: map.startId,
-                        endId: endId,
-                        pakIndex: spriteId - map.startId
-                    };
-                }
-            }
-        }
-        return null;
-    }
-    
-    /**
-     * Get all character PAK names
-     * @returns {string[]}
-     */
-    getCharacterPakNames() {
-        return this.mapping
-            .filter(m => m.type === 'character')
-            .map(m => m.pakName);
-    }
-    
-    /**
-     * Get info for any sprite ID (tries tile, object, and character)
+     * Get info for any sprite ID (tries tiles and objects only)
+     * NOTE: Character sprites moved to CharacterPakMapping
+     * NOTE: Equipment sprites moved to EquipmentPakMapping
      * @param {number} spriteId 
      * @returns {Object|null}
      */
     getAnyPakInfo(spriteId) {
-        return this.getTilePakInfo(spriteId) || 
-               this.getObjectPakInfo(spriteId) || 
-               this.getCharacterPakInfo(spriteId);
+        return this.getTilePakInfo(spriteId) || this.getObjectPakInfo(spriteId);
     }
 }
 
 // Create singleton instance
-const SPRITE_MAPPING = new SpriteMapping();
+const GEOMETRY_MAPPING = new GeometryMapping();
 
 // Export for use in other modules
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { SpriteMapping, SPRITE_MAPPING };
+    module.exports = { GeometryMapping, GEOMETRY_MAPPING };
 }
 

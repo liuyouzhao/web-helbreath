@@ -55,8 +55,8 @@ class WorldBuilder {
      * Load all required sprite PAK files using SpriteMapping
      */
     async loadTileSprites() {
-        // Get tile PAK names from sprite mapping
-        const tilePakNames = SPRITE_MAPPING.getTilePakNames();
+        // Get tile PAK names from geometry mapping
+        const tilePakNames = GEOMETRY_MAPPING.getTilePakNames();
         
         HBUtils.log(`Loading ${tilePakNames.length} tile PAK files...`);
         
@@ -71,8 +71,8 @@ class WorldBuilder {
             }
         }
         
-        // Get object PAK names from sprite mapping
-        const objectPakNames = SPRITE_MAPPING.getObjectPakNames();
+        // Get object PAK names from geometry mapping
+        const objectPakNames = GEOMETRY_MAPPING.getObjectPakNames();
         
         HBUtils.log(`Loading ${objectPakNames.length} object PAK files...`);
         
@@ -88,7 +88,7 @@ class WorldBuilder {
         }
         
         // Load character PAK files
-        const characterPakNames = SPRITE_MAPPING.getCharacterPakNames();
+        const characterPakNames = CHARACTER_PAK_MAPPING.getAllPakNames();
         
         HBUtils.log(`Loading ${characterPakNames.length} character PAK files...`);
         
@@ -156,8 +156,8 @@ class WorldBuilder {
             return null;
         }
         
-        // Use SPRITE_MAPPING to find the correct PAK file
-        const pakInfo = SPRITE_MAPPING.getTilePakInfo(spriteId);
+        // Use GEOMETRY_MAPPING to find the correct PAK file
+        const pakInfo = GEOMETRY_MAPPING.getTilePakInfo(spriteId);
         if (!pakInfo) {
             this.failedTileSprites.add(spriteId);
             return null;
@@ -200,8 +200,8 @@ class WorldBuilder {
             return null;
         }
         
-        // Use SPRITE_MAPPING to find the correct PAK file
-        const pakInfo = SPRITE_MAPPING.getObjectPakInfo(spriteId);
+        // Use GEOMETRY_MAPPING to find the correct PAK file
+        const pakInfo = GEOMETRY_MAPPING.getObjectPakInfo(spriteId);
         if (!pakInfo) {
             // Fallback: try as tile sprite (some maps use tile IDs as objects)
             if (spriteId <= 31) {
@@ -330,8 +330,8 @@ class WorldBuilder {
             return null;
         }
         
-        // Use SPRITE_MAPPING to find the correct PAK file
-        const pakInfo = SPRITE_MAPPING.getCharacterPakInfo(spriteId);
+        // Use CHARACTER_PAK_MAPPING to find the correct PAK file
+        const pakInfo = CHARACTER_PAK_MAPPING.getBodyPakInfo(spriteId);
         if (!pakInfo) {
             this.failedCharacterSprites.add(spriteId);
             return null;
@@ -374,26 +374,35 @@ class WorldBuilder {
             if (screenX > -100 && screenX < renderer.canvas.width + 100 &&
                 screenY > -100 && screenY < renderer.canvas.height + 100) {
                 
-                // Get character sprite
-                const spriteId = character.getBodySpriteId();
-                const sprite = await this.getCharacterSprite(spriteId);
+                // Get character sprite from sprite manager
+                const animation = CHARACTER_SYNCHRONIZER.getAnimation(character);
+                const sprite = CHARACTER_SPRITE_MANAGER.getBodySprite(
+                    character.gender,
+                    character.skin,
+                    animation.currentPose,
+                    character.direction
+                );
                 
                 if (sprite) {
-                    const frameNum = character.getAnimationFrame();
+                    const frameNum = animation.getAnimationFrame();
                     if (frameNum < sprite.totalFrames) {
                         sprite.draw(renderer.ctx, screenX, screenY, frameNum);
                     }
                     
+                    // Get character renderer
+                    const charRenderer = CHARACTER_SYNCHRONIZER.getRenderer(character);
+                    
                     // Draw name tag
-                    character.drawNameTag(renderer.ctx, screenX, screenY);
+                    charRenderer.drawNameTag(renderer.ctx, character, screenX, screenY);
                     
                     // Draw HP bar if damaged
                     if (character.hp < character.maxHp) {
-                        character.drawHPBar(renderer.ctx, screenX, screenY - 40);
+                        charRenderer.drawHPBar(renderer.ctx, character, screenX, screenY - 40);
                     }
                 } else {
                     // Draw placeholder
-                    character.drawPlaceholder(renderer.ctx, screenX, screenY);
+                    const charRenderer = CHARACTER_SYNCHRONIZER.getRenderer(character);
+                    charRenderer.drawPlaceholder(renderer.ctx, character, screenX, screenY);
                 }
             }
         }

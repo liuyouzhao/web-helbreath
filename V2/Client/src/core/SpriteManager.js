@@ -32,7 +32,7 @@ class SpriteManager {
      */
     async loadMapSprites(progressCallback = null) {
         // Get all PAK files that contain map sprites (tiles + objects)
-        const allPakNames = SPRITE_MAPPING.getTilePakNames();
+        const allPakNames = GEOMETRY_MAPPING.getTilePakNames();
         
         let loadedCount = 0;
         const totalToLoad = allPakNames.length;
@@ -78,8 +78,8 @@ class SpriteManager {
             return null;
         }
         
-        // Use centralized sprite mapping to find the PAK
-        const pakInfo = SPRITE_MAPPING.getTilePakInfo(spriteId);
+        // Use centralized geometry mapping to find the PAK
+        const pakInfo = GEOMETRY_MAPPING.getTilePakInfo(spriteId);
         if (!pakInfo) {
             console.warn(`No PAK mapping for sprite ID ${spriteId}`);
             this.failedSprites.add(spriteId);

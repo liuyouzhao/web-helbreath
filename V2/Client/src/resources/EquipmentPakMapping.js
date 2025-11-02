@@ -15,27 +15,26 @@
 
 class EquipmentPakMapping {
     constructor() {
+        // ================================================================
+        // UNDERWEAR SPRITES
+        // ================================================================
+        // From Sources/Client/SpriteID.h:
+        // DEF_SPRID_UNDIES_M = 1400
+        // DEF_SPRID_UNDIES_W = 11400
+        // From Sources/Client/Game.cpp lines 3421-3432 and 3602-3613:
+        // Male underwear: Mpt.pak loads 12 sprites × 8 poses = 96 sprites
+        // Female underwear: Wpt.pak loads 12 sprites × 8 poses = 96 sprites
+        this.underwearMapping = [
+            { pakName: 'Mpt.pak', startId: 1400, count: 96, type: 'underwear',
+              gender: 'male', maxStyles: 16, directions: 8, poses: 12 },
+            { pakName: 'Wpt.pak', startId: 11400, count: 96, type: 'underwear',
+              gender: 'female', maxStyles: 16, directions: 8, poses: 12 }
+        ];
+        
         // Equipment PAK files mapped by type
         this.equipment = {
             // MALE EQUIPMENT
             male: {
-                // Hair (Mhr.pak) - 8 hairstyles, 12 frames each
-                hair: {
-                    pakName: 'Mhr.pak',
-                    baseId: 1600,  // DEF_SPRID_HAIR_M
-                    types: 8,
-                    framesPerType: 12,
-                    spacing: 15
-                },
-                
-                // Underwear/Pants (Mpt.pak) - 8 types, 12 frames each
-                underwear: {
-                    pakName: 'Mpt.pak',
-                    baseId: 1400,  // DEF_SPRID_UNDIES_M
-                    types: 8,
-                    framesPerType: 12,
-                    spacing: 15
-                },
                 
                 // Weapons - Swords (Msw.pak) - 12 sword types, 56 frames each
                 weaponsSword: {
@@ -141,24 +140,6 @@ class EquipmentPakMapping {
             
             // FEMALE EQUIPMENT
             female: {
-                // Hair (Whr.pak) - 8 hairstyles, 12 frames each
-                hair: {
-                    pakName: 'Whr.pak',
-                    baseId: 11600,  // DEF_SPRID_HAIR_W
-                    types: 8,
-                    framesPerType: 12,
-                    spacing: 15
-                },
-                
-                // Underwear/Pants (Wpt.pak) - 8 types, 12 frames each
-                underwear: {
-                    pakName: 'Wpt.pak',
-                    baseId: 11400,  // DEF_SPRID_UNDIES_W
-                    types: 8,
-                    framesPerType: 12,
-                    spacing: 15
-                },
-                
                 // Weapons - Swords (Wsw.pak)
                 weaponsSword: {
                     pakName: 'Wsw.pak',
@@ -234,6 +215,64 @@ class EquipmentPakMapping {
         // These will be loaded on-demand
         
         return pakNames;
+    }
+    
+    /**
+     * Get PAK info for an underwear sprite ID
+     * @param {number} spriteId - Game sprite ID
+     * @returns {Object|null} - { pakName, startId, endId, pakIndex, gender, ... }
+     */
+    getUnderwearPakInfo(spriteId) {
+        for (const map of this.underwearMapping) {
+            const endId = map.startId + map.count - 1;
+            if (spriteId >= map.startId && spriteId <= endId) {
+                return {
+                    ...map,
+                    endId: endId,
+                    pakIndex: spriteId - map.startId
+                };
+            }
+        }
+        return null;
+    }
+    
+    /**
+     * Get all underwear PAK names
+     * @returns {string[]}
+     */
+    getUnderwearPakNames() {
+        return this.underwearMapping.map(m => m.pakName);
+    }
+    
+    /**
+     * Get underwear mapping by gender
+     * @param {string} gender - "male" or "female"
+     * @returns {Object|null} - Full mapping object with metadata
+     */
+    getUnderwearMapping(gender) {
+        return this.underwearMapping.find(m => m.gender === gender) || null;
+    }
+    
+    /**
+     * Get weapon PAK names
+     * @returns {Array<string>}
+     */
+    getWeaponPakNames() {
+        return ['Msw.pak', 'Mbo.pak'];  // Male swords and bows (TODO: female weapons)
+    }
+    
+    /**
+     * Get weapon mapping info
+     * @param {number} weaponType - Weapon type ID
+     * @returns {Object|null} - {pakName, startType, framesPerType}
+     */
+    getWeaponMapping(weaponType) {
+        if (weaponType >= 1 && weaponType <= 12) {
+            return { pakName: 'Msw.pak', startType: 1, framesPerType: 56 };
+        } else if (weaponType >= 40 && weaponType <= 41) {
+            return { pakName: 'Mbo.pak', startType: 40, framesPerType: 56 };
+        }
+        return null;
     }
 }
 

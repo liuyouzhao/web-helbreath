@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Weapon Sprite Viewer - Msw.pak</title>
+    <style>
+        body { 
+            font-family: monospace; 
+            background: #000; 
+            color: #0f0; 
+            padding: 20px; 
+            margin: 0;
+        }
+        h1 { color: #0ff; }
+        .info { 
+            background: #111; 
+            border: 2px solid #0f0; 
+            padding: 15px; 
+            margin: 10px 0; 
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        #canvasContainer {
+            overflow: auto;
+            max-height: 80vh;
+            border: 2px solid #0f0;
+            background: #222;
+            position: relative;
+        }
+        canvas { 
+            background: #222; 
+            display: block; 
+            image-rendering: pixelated;
+        }
+        .controls {
+            background: #2a2a2a;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+            border: 1px solid #444;
+        }
+        .stat { 
+            display: inline-block; 
+            margin: 0 15px; 
+            color: #ff0;
+        }
+        button {
+            background: #000;
+            color: #0f0;
+            border: 1px solid #0f0;
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+        }
+        button:hover { background: #003300; }
+        .success { color: #0f0; }
+        .error { color: #f00; }
+    </style>
+</head>
+<body>
+    <h1>⚔️ Weapon Sprite Viewer - Msw.pak Analysis</h1>
+    
+    <div class="info">
+        <h3>Status:</h3>
+        <span id="statusText">Click Load to view all weapon sprites</span>
+        <br><br>
+        <button onclick="loadWeaponSprites()">Load All Msw.pak Sprites</button>
+        <button onclick="exportMapping()">Export Mapping Pattern</button>
+        <button onclick="toggleAnimation()">▶️ Play Animation</button>
+        <span style="margin-left: 20px; color: #ff0;">Frame: <span id="currentFrame">0</span></span>
+    </div>
+    
+    <div id="stats" class="info" style="display:none;">
+        <h3>📊 Statistics:</h3>
+        <div class="stat">Total Sprites: <span id="totalSprites">0</span></div>
+        <div class="stat">Columns: <span id="columns">10</span></div>
+        <div class="stat">Sprite Size: <span id="spriteSize">-</span></div>
+    </div>
+    
+    <div id="canvasContainer">
+        <canvas id="canvas"></canvas>
+    </div>
+    
+    <script src="src/core/Constants.js"></script>
+    <script src="src/core/Utils.js"></script>
+    <script src="src/resources/PakLoader.js"></script>
+    <script src="src/graphics/Sprite.js"></script>
+    
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        
+        let allSprites = [];
+        let pakLoader = null;
+        let isAnimating = false;
+        let currentFrame = 0;
+        let lastFrameTime = 0;
+        let animSpeed = 100; // ms per frame
+        
+        async function loadWeaponSprites() {
+            try {
+                document.getElementById('statusText').textContent = '⏳ Loading Msw.pak...';
+                
+                pakLoader = new PakLoader();
+                const pak = await pakLoader.loadPakFile('resources/SPRITES/Msw.pak');
+                
+                console.log('📦 PAK loaded:', pak);
+                console.log(`   Total entries in directory: ${pak.directory.length}`);
+                
+                allSprites = [];
+                
+                // Load all sprites from the PAK
+                for (let i = 0; i < pak.directory.length; i++) {
+                    if (!pak.directory[i] || pak.directory[i].blockStart === 0) {
+                        console.log(`   Skipping empty index ${i}`);
+                        continue;
+                    }
+                    
+                    try {
+                        const imageData = await pak.loadImage(i);
+                        const sprite = new Sprite(imageData, `Msw.pak[${i}]`);
+                        
+                        allSprites.push({
+                            index: i,
+                            sprite: sprite,
+                            width: sprite.width,
+                            height: sprite.height,
+                            totalFrames: sprite.totalFrames
+                        });
+                        
+                    } catch (error) {
+                        console.error(`❌ Failed to load sprite ${i}:`, error);
+                    }
+                }
+                
+                console.log(`✅ Loaded ${allSprites.length} sprites`);
+                document.getElementById('statusText').textContent = `✅ Loaded ${allSprites.length} sprites from Msw.pak`;
+                document.getElementById('stats').style.display = 'block';
+                document.getElementById('totalSprites').textContent = allSprites.length;
+                
+                if (allSprites.length > 0) {
+                    document.getElementById('spriteSize').textContent = 
+                        `${allSprites[0].width}×${allSprites[0].height} (${allSprites[0].totalFrames} frames)`;
+                }
+                
+                renderAllSprites();
+                
+                // Start animation loop
+                if (!isAnimating) {
+                    isAnimating = true;
+                    lastFrameTime = performance.now();
+                    animate();
+                }
+                
+            } catch (error) {
+                console.error('❌ Failed to load:', error);
+                document.getElementById('statusText').textContent = `❌ Error: ${error.message}`;
+                document.getElementById('statusText').className = 'error';
+            }
+        }
+        
+        function renderAllSprites() {
+            const COLS = 10;
+            const SPRITE_DISPLAY_WIDTH = 120;
+            const SPRITE_DISPLAY_HEIGHT = 150;
+            const PADDING = 10;
+            
+            const rows = Math.ceil(allSprites.length / COLS);
+            
+            canvas.width = COLS * (SPRITE_DISPLAY_WIDTH + PADDING) + PADDING;
+            canvas.height = rows * (SPRITE_DISPLAY_HEIGHT + PADDING) + PADDING;
+            
+            ctx.fillStyle = '#222';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            allSprites.forEach((spriteData, idx) => {
+                const col = idx % COLS;
+                const row = Math.floor(idx / COLS);
+                
+                const x = PADDING + col * (SPRITE_DISPLAY_WIDTH + PADDING);
+                const y = PADDING + row * (SPRITE_DISPLAY_HEIGHT + PADDING);
+                
+                // Draw border
+                ctx.strokeStyle = '#444';
+                ctx.strokeRect(x - 2, y - 2, SPRITE_DISPLAY_WIDTH + 4, SPRITE_DISPLAY_HEIGHT + 4);
+                
+                // Draw sprite with current animation frame
+                const centerX = x + SPRITE_DISPLAY_WIDTH / 2;
+                const centerY = y + 60;
+                
+                // Use currentFrame, but cap it to sprite's total frames
+                const frame = currentFrame % spriteData.totalFrames;
+                spriteData.sprite.draw(ctx, centerX, centerY, frame);
+                
+                // Draw label
+                ctx.fillStyle = '#0f0';
+                ctx.font = '10px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(`Index: ${spriteData.index}`, x + SPRITE_DISPLAY_WIDTH / 2, y + SPRITE_DISPLAY_HEIGHT - 30);
+                ctx.fillText(`Frames: ${spriteData.totalFrames}`, x + SPRITE_DISPLAY_WIDTH / 2, y + SPRITE_DISPLAY_HEIGHT - 15);
+                ctx.fillText(`${spriteData.width}×${spriteData.height}`, x + SPRITE_DISPLAY_WIDTH / 2, y + SPRITE_DISPLAY_HEIGHT - 2);
+                ctx.textAlign = 'left';
+                
+                // Calculate weapon type and position within type
+                const weaponTypeNum = Math.floor(spriteData.index / 56) + 1;
+                const positionInType = spriteData.index % 56;
+                const poseNum = Math.floor(positionInType / 8);
+                const directionInPose = positionInType % 8;
+                
+                ctx.fillStyle = '#ff0';
+                ctx.font = '9px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(`W${weaponTypeNum}`, x + SPRITE_DISPLAY_WIDTH / 2, y + 10);
+                ctx.fillText(`P${poseNum}:D${directionInPose}`, x + SPRITE_DISPLAY_WIDTH / 2, y + 22);
+                ctx.textAlign = 'left';
+            });
+            
+            console.log(`✅ Rendered ${allSprites.length} sprites in ${rows} rows × ${COLS} cols`);
+        }
+        
+        function exportMapping() {
+            if (allSprites.length === 0) {
+                alert('Load sprites first!');
+                return;
+            }
+            
+            console.log('\n=== WEAPON SPRITE MAPPING ANALYSIS ===\n');
+            
+            // Analyze by weapon type
+            const weaponTypes = {};
+            allSprites.forEach(spriteData => {
+                const weaponTypeNum = Math.floor(spriteData.index / 56) + 1;
+                const positionInType = spriteData.index % 56;
+                
+                if (!weaponTypes[weaponTypeNum]) {
+                    weaponTypes[weaponTypeNum] = [];
+                }
+                
+                weaponTypes[weaponTypeNum].push({
+                    pakIndex: spriteData.index,
+                    position: positionInType,
+                    totalFrames: spriteData.totalFrames,
+                    width: spriteData.width,
+                    height: spriteData.height
+                });
+            });
+            
+            Object.keys(weaponTypes).forEach(weaponType => {
+                console.log(`\nWeapon Type ${weaponType}:`);
+                console.log(`  PAK Indices: ${weaponTypes[weaponType][0].pakIndex} - ${weaponTypes[weaponType][weaponTypes[weaponType].length - 1].pakIndex}`);
+                console.log(`  Total Sprites: ${weaponTypes[weaponType].length}`);
+                console.log(`  First sprite: ${weaponTypes[weaponType][0].totalFrames} frames, ${weaponTypes[weaponType][0].width}×${weaponTypes[weaponType][0].height}`);
+                
+                // Group by frame count to detect pattern
+                const frameGroups = {};
+                weaponTypes[weaponType].forEach((sprite, idx) => {
+                    const frames = sprite.totalFrames;
+                    if (!frameGroups[frames]) {
+                        frameGroups[frames] = [];
+                    }
+                    frameGroups[frames].push(idx);
+                });
+                
+                console.log(`  Frame count distribution:`);
+                Object.keys(frameGroups).forEach(frameCount => {
+                    console.log(`    ${frameCount} frames: ${frameGroups[frameCount].length} sprites at positions ${frameGroups[frameCount].slice(0, 5).join(', ')}${frameGroups[frameCount].length > 5 ? '...' : ''}`);
+                });
+            });
+            
+            console.log('\n=== END ANALYSIS ===\n');
+            alert('Mapping exported to console! Press F12 to view.');
+        }
+        
+        function toggleAnimation() {
+            isAnimating = !isAnimating;
+            const btn = event.target;
+            btn.textContent = isAnimating ? '⏸️ Pause Animation' : '▶️ Play Animation';
+            
+            if (isAnimating) {
+                lastFrameTime = performance.now();
+                animate();
+            }
+        }
+        
+        function animate() {
+            if (!isAnimating) return;
+            
+            const now = performance.now();
+            const deltaTime = now - lastFrameTime;
+            
+            if (deltaTime >= animSpeed) {
+                currentFrame = (currentFrame + 1) % 8; // Cycle through 8 frames max
+                document.getElementById('currentFrame').textContent = currentFrame;
+                
+                if (allSprites.length > 0) {
+                    renderAllSprites();
+                }
+                
+                lastFrameTime = now;
+            }
+            
+            requestAnimationFrame(animate);
+        }
+    </script>
+</body>
+</html>
+
