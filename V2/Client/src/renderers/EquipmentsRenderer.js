@@ -11,10 +11,6 @@ class EquipmentsRenderer {
         this.colorMapper = new ColorMapper();
         this.equipmentPakNames = new EquipmentPakNames();
         this.frameMapper = new EquipmentsFrameMapper();
-        
-        // Drawing order tables (C++ Game.cpp line 19-20)
-        this.weaponDrawOrder = [0, 1, 0, 0, 0, 0, 0, 1, 1];  // When to draw weapon (0=after, 1=before)
-        this.mantleDrawOrder = [1, 1, 1, 0, 0, 0, 2, 2];     // Mantle layer order
     }
     
     /**
@@ -43,7 +39,6 @@ class EquipmentsRenderer {
         const appr2 = character.appr2 || 0;
         
         // Extract weapon type from bits 4-11 (Game.cpp line 8599-8601)
-        // C++ only checks: if (((_tmp_sAppr2 & 0x0FF0) >> 4) == 0) iWeaponIndex = -1;
         const weaponType = (appr2 & 0x0FF0) >> 4;
         
         if (weaponType === 0) {
@@ -56,7 +51,7 @@ class EquipmentsRenderer {
             return null;  // This character pose doesn't use weapons
         }
         
-        return EQUIPMENTS_SPRITE_MANAGER.getWeaponSprite(weaponType, weaponPose, character.direction);
+        return EQUIPMENTS_SPRITE_MANAGER.getWeaponSprite(character.gender, weaponType, weaponPose, character.direction);
     }
     
     /**
@@ -95,7 +90,7 @@ class EquipmentsRenderer {
     /**
      * Get weapon color from appr-color
      * @param {Character} character
-     * @returns {Object} - RGB offset {r, g, b}
+     * @returns {Object|null} - RGB offset {r, g, b} or null if no color
      */
     getWeaponColor(character) {
         const apprColor = character.apprColor || 0;
@@ -103,67 +98,33 @@ class EquipmentsRenderer {
         // Weapon color from bits 28-31 (Game.cpp line 8550)
         const colorIndex = (apprColor & 0xF0000000) >>> 28;
         
+        if (colorIndex === 0) {
+            return null;  // No color tint
+        }
+        
         return this.colorMapper.getEquipmentColorRGB(colorIndex);
     }
     
     /**
-     * Render equipment layers
-     * @param {CanvasRenderingContext2D} ctx - Canvas context
-     * @param {number} x - X position
-     * @param {number} y - Y position
-     * @param {Character} character - Character object
-     * @param {EquipmentsAnimation} animation - Animation state object
-     * @param {number} scale - Rendering scale (default 1.0)
+     * Render underwear layer
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {number} x
+     * @param {number} y
+     * @param {Character} character
+     * @param {EquipmentsAnimation} animation
      */
-    render(ctx, x, y, character, animation, scale = 1.0) {
+    renderUnderwear(ctx, x, y, character, animation) {
+        const pose = animation.currentPose;
+        const underwearSprite = this.getUnderwearSprite(character, pose);
+        if (!underwearSprite) return;
+        
         const frame = animation.getCurrentFrame();
-        
-        // TODO: Full C++ draw order (Game.cpp line 8741-8879):
-        // Note: Weapons with drawOrder==1 should be drawn BEFORE body!
-        // This is handled in CharacterVisualization if needed
-        
-        // 1. Mantle (if draw order == 0)
-        // TODO: Implement mantle rendering
-        
-        // 2. Underwear
-        const underwearSprite = this.getUnderwearSprite(character, animation.currentPose);
-        if (underwearSprite) {
-            const underwearFrame = this.frameMapper.getMaterializedUnderwearFrame(
-                character.direction,
-                frame,
-                underwearSprite.totalFrames
-            );
-            underwearSprite.draw(ctx, x, y, underwearFrame);
-        }
-        
-        // 3. Boots (if skirt draw == 1)
-        // 4. Pants
-        // 5. Arm Armor
-        // 6. Boots (if skirt draw == 0)
-        // 7. Body Armor
-        // 8. Helmet
-        // 9. Mantle (if draw order == 2)
-        // 10. Shield
-        
-        // 11. Weapon (if drawOrder[dir] == 0)
-        // Note: Weapons with drawOrder==1 are drawn in renderWeaponFirst()
-        if (this.weaponDrawOrder[character.direction] === 0) {
-            this.renderWeapon(ctx, x, y, character, animation);
-        }
-        
-        // 12. Mantle (if draw order == 1)
-        
-        return true;
-    }
-    
-    /**
-     * Render weapons that should be drawn BEFORE body (drawOrder == 1)
-     * Called separately by CharacterVisualization before body rendering
-     */
-    renderWeaponFirst(ctx, x, y, character, animation) {
-        if (this.weaponDrawOrder[character.direction] === 1) {
-            this.renderWeapon(ctx, x, y, character, animation);
-        }
+        const underwearFrame = this.frameMapper.getMaterializedUnderwearFrame(
+            character.direction,
+            frame,
+            underwearSprite.totalFrames
+        );
+        underwearSprite.draw(ctx, x, y, underwearFrame);
     }
     
     /**
@@ -177,33 +138,114 @@ class EquipmentsRenderer {
     renderWeapon(ctx, x, y, character, animation) {
         const pose = animation.currentPose;
         const weaponSprite = this.getWeaponSprite(character, pose);
-        if (!weaponSprite) {
-            const appr2 = character.appr2 || 0;
-            const weaponType = (appr2 & 0x0FF0) >> 4;
-            if (weaponType > 0) {
-                const weaponPose = this.mapCharacterPoseToWeaponPose(pose);
-                if (weaponPose !== -1) {
-                    console.warn(`⚠️ Weapon sprite not found: type=${weaponType}, charPose=${pose}, weaponPose=${weaponPose}, dir=${character.direction}`);
-                }
-            }
-            return;
-        }
+        if (!weaponSprite) return;
         
         const weaponColor = this.getWeaponColor(character);
         const frame = animation.getCurrentFrame();
         const weaponFrame = this.frameMapper.getMaterializedWeaponFrame(character.direction, frame, weaponSprite.totalFrames);
         
-        // Draw weapon with color tint if color is not 0
-        const apprColor = character.apprColor || 0;
-        const colorIndex = (apprColor & 0xF0000000) >>> 28;
- 
-        if (colorIndex === 0) {
-            weaponSprite.draw(ctx, x, y, weaponFrame);
-        } else {
-            weaponSprite.draw(ctx, x, y, weaponFrame, { tint: weaponColor });
+        // Draw weapon with optional color tint
+        const options = weaponColor ? { tint: weaponColor } : {};
+        weaponSprite.draw(ctx, x, y, weaponFrame, options);
+    }
+    
+    /**
+     * Render armor piece
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {number} x
+     * @param {number} y
+     * @param {Character} character
+     * @param {number} pose - Current pose
+     * @param {string} category - Armor category ('body', 'helmet', 'mantle', 'legs', 'boots')
+     */
+    renderArmor(ctx, x, y, character, pose, category, animation) {
+        const armorId = this.getArmorIdFromCharacter(character, category);
+        if (!armorId) return;
+        
+        const armorSprite = EQUIPMENTS_SPRITE_MANAGER.getArmorSprite(character.gender, category, armorId, pose);
+        if (!armorSprite) {
+            console.warn(`⚠️ Armor sprite not found: gender=${character.gender}, category=${category}, id=${armorId}, pose=${pose}`);
+            return;
         }
+        
+        // Armor sprites are structured like body/hair sprites:
+        // One sprite per pose, containing all 8 directions × N animation frames
+        // Frame calculation: direction * framesPerDirection + currentAnimationFrame
+        const currentFrame = animation.getCurrentFrame();
+        const armorFrame = this.frameMapper.getMaterializedArmorFrame(
+            character.direction,
+            currentFrame,
+            armorSprite.totalFrames
+        );
+        
+        // Get armor color if applicable
+        const armorColor = this.getArmorColor(character, category);
+        const options = armorColor ? { tint: armorColor } : {};
+        
+        armorSprite.draw(ctx, x, y, armorFrame, options);
+    }
+    
+    /**
+     * Get armor ID from character based on category
+     * From Game.cpp lines 8586-8598:
+     * appr3:
+     *   - Bits 0-3 (0x000F): Shirt/Under-Armor (Hauberks/Berks)
+     *   - Bits 4-7 (0x00F0) >> 4: Helmet
+     *   - Bits 8-11 (0x0F00) >> 8: Pants/Leggings
+     *   - Bits 12-15 (0xF000) >> 12: Body Armor
+     * appr4:
+     *   - Bits 8-11 (0x0F00) >> 8: Mantle
+     *   - Bits 12-15 (0xF000) >> 12: Boots
+     * 
+     * @param {Character} character
+     * @param {string} category - 'body', 'helmet', 'mantle', 'legs', 'boots', 'shirt'
+     * @returns {number|null} - Armor ID or null
+     */
+    getArmorIdFromCharacter(character, category) {
+        const appr3 = character.appr3 || 0;
+        const appr4 = character.appr4 || 0;
+        
+        let armorId = 0;
+        
+        switch (category) {
+            case 'helmet':
+                armorId = (appr3 & 0x00F0) >> 4;  // Bits 4-7
+                break;
+            case 'body':
+                armorId = (appr3 & 0xF000) >> 12;  // Bits 12-15
+                break;
+            case 'legs':
+                armorId = (appr3 & 0x0F00) >> 8;  // Bits 8-11
+                break;
+            case 'boots':
+                armorId = (appr4 & 0xF000) >> 12;  // Bits 12-15
+                break;
+            case 'mantle':
+                armorId = (appr4 & 0x0F00) >> 8;  // Bits 8-11
+                break;
+            case 'shirt':  // Under-armor (Hauberks/Berks/Shirts)
+                armorId = (appr3 & 0x000F);  // Bits 0-3
+                break;
+            default:
+                return null;
+        }
+        
+        return armorId === 0 ? null : armorId;
+    }
+    
+    /**
+     * Get armor color from character
+     * @param {Character} character
+     * @param {string} category - Armor category
+     * @returns {Object|null} - RGB offset or null
+     */
+    getArmorColor(character, category) {
+        // TODO: Implement armor color system
+        // Armor colors are stored in apprColor similar to weapons
+        return null;
     }
 }
+
 
 // Export for use in other modules
 if (typeof module !== 'undefined' && module.exports) {

@@ -15,6 +15,12 @@ class CharacterVisualization {
         this.equipmentsAnimation = new EquipmentsAnimation();
         this.equipmentsFrameMapper = new EquipmentsFrameMapper();
         this.equipmentsRenderer = new EquipmentsRenderer();
+        
+        // Draw order tables (from Game.cpp)
+        // When to draw weapon: 0=after body, 1=before body
+        this.weaponDrawOrder = [0, 1, 0, 0, 0, 0, 0, 1, 1];  
+        // When to draw mantle: 0=middle layer, 1=on top, 2=behind everything
+        this.mantleDrawOrder = [0, 0, 0, 1, 1, 1, 0, 0];
     }
     
     /**
@@ -45,14 +51,50 @@ class CharacterVisualization {
      * @param {number} scale - Rendering scale (default 1.0)
      */
     render(ctx, x, y, character, scale = 1.0) {
-        // Some weapons need to be drawn BEFORE body (based on direction)
-        this.equipmentsRenderer.renderWeaponFirst(ctx, x, y, character, this.equipmentsAnimation);
+        const pose = this.equipmentsAnimation.currentPose;
         
-        // Render body and hair
+        // ========== FULL DRAW ORDER (Game.cpp lines 8741-8879) ==========
+        
+        // 1. Mantle (if draw order == 1 - behind body)
+        if (this.mantleDrawOrder[character.direction] === 1) {
+            this.equipmentsRenderer.renderArmor(ctx, x, y, character, pose, 'mantle', this.equipmentsAnimation);
+        }
+        // 7. Weapon (if drawOrder == 1 - BEFORE body)
+        if (this.weaponDrawOrder[character.direction] === 1) {
+            this.equipmentsRenderer.renderWeapon(ctx, x, y, character, this.equipmentsAnimation);
+        
+        }
+        // 8. Body and Hair
         this.bodyRenderer.render(ctx, x, y, character, this.bodyAnimation, scale);
+
+        // 2. Underwear
+        this.equipmentsRenderer.renderUnderwear(ctx, x, y, character, this.equipmentsAnimation);
         
-        // Render equipment (includes weapons drawn AFTER body, underwear, armor, etc.)
-        this.equipmentsRenderer.render(ctx, x, y, character, this.equipmentsAnimation, scale);
+        // 4. Leggings (pants/skirt)
+        this.equipmentsRenderer.renderArmor(ctx, x, y, character, pose, 'legs', this.equipmentsAnimation);
+
+        // 3. Shirt / Under-Armor (Hauberks, Berks)
+        this.equipmentsRenderer.renderArmor(ctx, x, y, character, pose, 'shirt', this.equipmentsAnimation);
+        
+        // 5. Boots
+        this.equipmentsRenderer.renderArmor(ctx, x, y, character, pose, 'boots', this.equipmentsAnimation);
+        
+        // 6. Body Armor
+        this.equipmentsRenderer.renderArmor(ctx, x, y, character, pose, 'body', this.equipmentsAnimation);
+        
+        
+        // 9. Weapon (if drawOrder == 0 - AFTER body)
+        if (this.weaponDrawOrder[character.direction] === 0) {
+            this.equipmentsRenderer.renderWeapon(ctx, x, y, character, this.equipmentsAnimation);
+        }
+        
+        // 10. Helmet
+        this.equipmentsRenderer.renderArmor(ctx, x, y, character, pose, 'helmet', this.equipmentsAnimation);
+        
+        // 11. Mantle (if draw order == 0 - after helmet on top)
+        if (this.mantleDrawOrder[character.direction] === 0) {
+            this.equipmentsRenderer.renderArmor(ctx, x, y, character, pose, 'mantle', this.equipmentsAnimation);
+        }
         
         return true;
     }

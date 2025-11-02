@@ -68,7 +68,9 @@ class BodyAnimation {
         // Determine pose based on mode and weapon
         const hasWeapon = (appr2 & 0xF000) !== 0;
         const weaponType = (appr2 & 0x0FF0) >> 4;
-        const isBow = (weaponType >= 40 && weaponType <= 59);
+        // Only types 40-43 are actual bows (40-41: regular, 42: Fire Bow, 43: Direct Bow)
+        // 44: Storm Bringer is a sword-like weapon, 45-48: Kloness weapons are NOT bows
+        const isBow = (weaponType >= 40 && weaponType <= 43);
         
         // GROUND TRUTH PAK DATA (Ym.pak, 96 total sprites):
         // 0-7: Idle peaceful (Pose 0)

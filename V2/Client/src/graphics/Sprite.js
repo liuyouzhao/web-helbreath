@@ -4,13 +4,14 @@
  */
 
 class Sprite {
-    constructor(imageData, name) {
+    constructor(imageData, name, options = {}) {
         this.name = name;
         this.imageData = imageData.imageData;
         this.brushes = imageData.brushes || [];
         this.width = imageData.width;
         this.height = imageData.height;
         this.totalFrames = this.brushes.length;
+        this.options = options;
         
         // Create canvas for rendering
         this.canvas = HBUtils.createCanvasFromImageData(this.imageData);
@@ -42,6 +43,17 @@ class Sprite {
         for (let i = 0; i < data.length; i += 4) {
             if (data[i] === r && data[i + 1] === g && data[i + 2] === b) {
                 data[i + 3] = 0;
+            }
+        }
+        
+        // Additional filtering: Remove pure black pixels if enabled
+        // This fixes buggy weapon sprites (Axes, PickAxe) that have black masks
+        if (this.options.filterBlackPixels) {
+            for (let i = 0; i < data.length; i += 4) {
+                // Check if pixel is pure black (0,0,0) and not already transparent
+                if (data[i] <= 7 && data[i + 1] === 0 && data[i + 2] === 0 && data[i + 3] > 0) {
+                    data[i + 3] = 0; // Make it transparent
+                }
             }
         }
         

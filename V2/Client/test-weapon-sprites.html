@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Weapon Sprite Viewer - Msw.pak</title>
+    <title>Equipment Sprite Viewer</title>
     <style>
         body { 
             font-family: monospace; 
@@ -54,18 +54,188 @@
             cursor: pointer;
         }
         button:hover { background: #003300; }
+        select {
+            background: #000;
+            color: #0f0;
+            border: 1px solid #0f0;
+            padding: 8px;
+            font-family: monospace;
+            font-size: 14px;
+            margin: 5px;
+        }
+        select option {
+            background: #000;
+            color: #0f0;
+        }
         .success { color: #0f0; }
         .error { color: #f00; }
     </style>
 </head>
 <body>
-    <h1>⚔️ Weapon Sprite Viewer - Msw.pak Analysis</h1>
+    <h1>⚔️ Equipment Sprite Viewer</h1>
     
     <div class="info">
+        <h3>📦 Select PAK File:</h3>
+        <select id="pakSelector" onchange="onPakChange()">
+            <optgroup label="Male Weapons - Swords">
+                <option value="Msw.pak" selected>Msw.pak - Male Swords 1-12</option>
+                <option value="Msw2.pak">Msw2.pak - Male Swords (alt)</option>
+                <option value="Msw3.pak">Msw3.pak - Male Swords (alt)</option>
+                <option value="Mswx.pak">Mswx.pak - Male Swords (special)</option>
+            </optgroup>
+            <optgroup label="Male Weapons - Axes">
+                <option value="MAxe1.pak">MAxe1.pak - Male Axe 1</option>
+                <option value="MAxe2.pak">MAxe2.pak - Male Axe 2</option>
+                <option value="MAxe3.pak">MAxe3.pak - Male Axe 3</option>
+                <option value="MAxe4.pak">MAxe4.pak - Male Axe 4</option>
+                <option value="MAxe5.pak">MAxe5.pak - Male Axe 5</option>
+                <option value="MAxe6.pak">MAxe6.pak - Male Axe 6</option>
+                <option value="MPickAxe1.pak">MPickAxe1.pak - Male Pick Axe</option>
+            </optgroup>
+            <optgroup label="Male Weapons - Hammers">
+                <option value="MHammer.pak">MHammer.pak - Male Hammer</option>
+                <option value="MBHammer.pak">MBHammer.pak - Male Battle Hammer</option>
+                <option value="MBabHammer.pak">MBabHammer.pak - Male Barbarian Hammer</option>
+            </optgroup>
+            <optgroup label="Male Weapons - Wands/Staves">
+                <option value="MBerserkWand.pak">MBerserkWand.pak - Male Berserk Wand</option>
+                <option value="MStaff1.pak">MStaff1.pak - Male Staff 1</option>
+                <option value="MStaff2.pak">MStaff2.pak - Male Staff 2</option>
+                <option value="MStaff3.pak">MStaff3.pak - Male Staff 3</option>
+                <option value="MReMagicWand.pak">MReMagicWand.pak - Male Magic Wand</option>
+            </optgroup>
+            <optgroup label="Male Weapons - Bows & Special">
+                <option value="Mbo.pak">Mbo.pak - Male Bows 40-41</option>
+                <option value="MFireBow.pak">MFireBow.pak - Male Fire Bow</option>
+                <option value="MDirectBow.pak">MDirectBow.pak - Male Direct Bow</option>
+                <option value="MStormBringer.pak">MStormBringer.pak - Male Storm Bringer</option>
+                <option value="MBShadowSword.pak">MBShadowSword.pak - Male Shadow Sword</option>
+                <option value="MLightBlade.pak">MLightBlade.pak - Male Light Blade</option>
+            </optgroup>
+            <optgroup label="Male Weapons - Kloness">
+                <option value="MKlonessAxe.pak">MKlonessAxe.pak - Kloness Axe</option>
+                <option value="MKlonessBlade.pak">MKlonessBlade.pak - Kloness Blade</option>
+                <option value="MKlonessWand.pak">MKlonessWand.pak - Kloness Wand</option>
+                <option value="MKlonessAstock.pak">MKlonessAstock.pak - Kloness Astock</option>
+            </optgroup>
+            <optgroup label="Female Weapons - Swords">
+                <option value="Wsw.pak">Wsw.pak - Female Swords 1-12</option>
+                <option value="Wsw2.pak">Wsw2.pak - Female Swords (alt)</option>
+                <option value="Wsw3.pak">Wsw3.pak - Female Swords (alt)</option>
+                <option value="Wswx.pak">Wswx.pak - Female Swords (special)</option>
+            </optgroup>
+            <optgroup label="Female Weapons - Axes">
+                <option value="WAxe1.pak">WAxe1.pak - Female Axe 1</option>
+                <option value="WAxe2.pak">WAxe2.pak - Female Axe 2</option>
+                <option value="WAxe3.pak">WAxe3.pak - Female Axe 3</option>
+                <option value="WAxe4.pak">WAxe4.pak - Female Axe 4</option>
+                <option value="WAxe5.pak">WAxe5.pak - Female Axe 5</option>
+                <option value="WAxe6.pak">WAxe6.pak - Female Axe 6</option>
+                <option value="WPickAxe1.pak">WPickAxe1.pak - Female Pick Axe</option>
+            </optgroup>
+            <optgroup label="Female Weapons - Hammers">
+                <option value="WHammer.pak">WHammer.pak - Female Hammer</option>
+                <option value="WBHammer.pak">WBHammer.pak - Female Battle Hammer</option>
+                <option value="WBabHammer.pak">WBabHammer.pak - Female Barbarian Hammer</option>
+            </optgroup>
+            <optgroup label="Female Weapons - Wands/Staves">
+                <option value="WBerserkWand.pak">WBerserkWand.pak - Female Berserk Wand</option>
+                <option value="WStaff1.pak">WStaff1.pak - Female Staff 1</option>
+                <option value="WStaff2.pak">WStaff2.pak - Female Staff 2</option>
+                <option value="WStaff3.pak">WStaff3.pak - Female Staff 3</option>
+                <option value="WReMagicWand.pak">WReMagicWand.pak - Female Magic Wand</option>
+            </optgroup>
+            <optgroup label="Female Weapons - Bows & Special">
+                <option value="Wbo.pak">Wbo.pak - Female Bows 40-41</option>
+                <option value="WFireBow.pak">WFireBow.pak - Female Fire Bow</option>
+                <option value="WDirectBow.pak">WDirectBow.pak - Female Direct Bow</option>
+                <option value="WStormbringer.pak">WStormbringer.pak - Female Storm Bringer</option>
+                <option value="WBShadowSword.pak">WBShadowSword.pak - Female Shadow Sword</option>
+                <option value="WLightBlade.pak">WLightBlade.pak - Female Light Blade</option>
+            </optgroup>
+            <optgroup label="Female Weapons - Kloness">
+                <option value="WKlonessAxe.pak">WKlonessAxe.pak - Kloness Axe</option>
+                <option value="WKlonessBlade.pak">WKlonessBlade.pak - Kloness Blade</option>
+                <option value="WKlonessWand.pak">WKlonessWand.pak - Kloness Wand</option>
+                <option value="WKlonessAstock.pak">WKlonessAstock.pak - Kloness Astock</option>
+            </optgroup>
+            <optgroup label="Shields">
+                <option value="Msh.pak">Msh.pak - Male Shields</option>
+                <option value="Wsh.pak">Wsh.pak - Female Shields</option>
+            </optgroup>
+            <optgroup label="Male Armor - Body">
+                <option value="MCMail.pak">MCMail.pak - Male Chain Mail</option>
+                <option value="MPMail.pak">MPMail.pak - Male Plate Mail</option>
+                <option value="MSMail.pak">MSMail.pak - Male Scale Mail</option>
+                <option value="MLarmor.pak">MLarmor.pak - Male Leather Armor</option>
+                <option value="MHauberk.pak">MHauberk.pak - Male Hauberk</option>
+            </optgroup>
+            <optgroup label="Male Armor - Helmets">
+                <option value="MHelm1.pak">MHelm1.pak - Male Helmet 1</option>
+                <option value="MHelm2.pak">MHelm2.pak - Male Helmet 2</option>
+                <option value="MHelm3.pak">MHelm3.pak - Male Helmet 3</option>
+                <option value="MHelm4.pak">MHelm4.pak - Male Helmet 4</option>
+                <option value="MHCap1.pak">MHCap1.pak - Male Heavy Cap 1</option>
+                <option value="MHCap2.pak">MHCap2.pak - Male Heavy Cap 2</option>
+            </optgroup>
+            <optgroup label="Male Armor - Legs & Boots">
+                <option value="MLeggings.pak">MLeggings.pak - Male Leggings</option>
+                <option value="MTrouser.pak">MTrouser.pak - Male Trousers</option>
+                <option value="MLBoots.pak">MLBoots.pak - Male Leather Boots</option>
+            </optgroup>
+            <optgroup label="Male Armor - Robes & Mantles">
+                <option value="Mrobe1.pak">Mrobe1.pak - Male Robe 1</option>
+                <option value="Mmantle01.pak">Mmantle01.pak - Male Mantle 1</option>
+                <option value="Mmantle02.pak">Mmantle02.pak - Male Mantle 2</option>
+                <option value="Mmantle03.pak">Mmantle03.pak - Male Mantle 3</option>
+                <option value="Mmantle04.pak">Mmantle04.pak - Male Mantle 4</option>
+                <option value="Mmantle05.pak">Mmantle05.pak - Male Mantle 5</option>
+                <option value="Mmantle06.pak">Mmantle06.pak - Male Mantle 6</option>
+            </optgroup>
+            <optgroup label="Female Armor - Body">
+                <option value="WCMail.pak">WCMail.pak - Female Chain Mail</option>
+                <option value="WPMail.pak">WPMail.pak - Female Plate Mail</option>
+                <option value="WSMail.pak">WSMail.pak - Female Scale Mail</option>
+                <option value="WLarmor.pak">WLarmor.pak - Female Leather Armor</option>
+                <option value="WHauberk.pak">WHauberk.pak - Female Hauberk</option>
+                <option value="WBodice1.pak">WBodice1.pak - Female Bodice 1</option>
+                <option value="WBodice2.pak">WBodice2.pak - Female Bodice 2</option>
+            </optgroup>
+            <optgroup label="Female Armor - Helmets">
+                <option value="WHelm1.pak">WHelm1.pak - Female Helmet 1</option>
+                <option value="WHelm4.pak">WHelm4.pak - Female Helmet 4</option>
+                <option value="WHCap1.pak">WHCap1.pak - Female Heavy Cap 1</option>
+                <option value="WHCap2.pak">WHCap2.pak - Female Heavy Cap 2</option>
+            </optgroup>
+            <optgroup label="Female Armor - Legs & Boots">
+                <option value="WLeggings.pak">WLeggings.pak - Female Leggings</option>
+                <option value="WTrouser.pak">WTrouser.pak - Female Trousers</option>
+                <option value="WSkirt.pak">WSkirt.pak - Female Skirt</option>
+                <option value="WLBoots.pak">WLBoots.pak - Female Leather Boots</option>
+            </optgroup>
+            <optgroup label="Female Armor - Robes & Mantles">
+                <option value="Wrobe1.pak">Wrobe1.pak - Female Robe 1</option>
+                <option value="Wmantle01.pak">Wmantle01.pak - Female Mantle 1</option>
+                <option value="Wmantle02.pak">Wmantle02.pak - Female Mantle 2</option>
+                <option value="Wmantle03.pak">Wmantle03.pak - Female Mantle 3</option>
+                <option value="Wmantle04.pak">Wmantle04.pak - Female Mantle 4</option>
+                <option value="Wmantle05.pak">Wmantle05.pak - Female Mantle 5</option>
+                <option value="Wmantle06.pak">Wmantle06.pak - Female Mantle 6</option>
+            </optgroup>
+            <optgroup label="Underwear">
+                <option value="Mpt.pak">Mpt.pak - Male Underwear</option>
+                <option value="Wpt.pak">Wpt.pak - Female Underwear</option>
+            </optgroup>
+            <optgroup label="Male Body - Hair">
+                <option value="Mhr.pak">Mhr.pak - Male Hair</option>
+                <option value="Whr.pak">Whr.pak - Female Hair</option>
+            </optgroup>
+        </select>
+        <br>
         <h3>Status:</h3>
-        <span id="statusText">Click Load to view all weapon sprites</span>
+        <span id="statusText">Select a PAK file and click Load</span>
         <br><br>
-        <button onclick="loadWeaponSprites()">Load All Msw.pak Sprites</button>
+        <button onclick="loadSelectedPak()">Load Selected PAK</button>
         <button onclick="exportMapping()">Export Mapping Pattern</button>
         <button onclick="toggleAnimation()">▶️ Play Animation</button>
         <span style="margin-left: 20px; color: #ff0;">Frame: <span id="currentFrame">0</span></span>
@@ -98,15 +268,29 @@
         let currentFrame = 0;
         let lastFrameTime = 0;
         let animSpeed = 100; // ms per frame
+        let currentPakName = '';
         
-        async function loadWeaponSprites() {
+        function onPakChange() {
+            const selector = document.getElementById('pakSelector');
+            currentPakName = selector.value;
+            document.getElementById('statusText').textContent = `Selected: ${currentPakName} - Click Load to view`;
+        }
+        
+        async function loadSelectedPak() {
+            const selector = document.getElementById('pakSelector');
+            const pakName = selector.value;
+            currentPakName = pakName;
+            
             try {
-                document.getElementById('statusText').textContent = '⏳ Loading Msw.pak...';
+                document.getElementById('statusText').textContent = `⏳ Loading ${pakName}...`;
                 
-                pakLoader = new PakLoader();
-                const pak = await pakLoader.loadPakFile('resources/SPRITES/Msw.pak');
+                if (!pakLoader) {
+                    pakLoader = new PakLoader();
+                }
                 
-                console.log('📦 PAK loaded:', pak);
+                const pak = await pakLoader.loadPakFile(`resources/SPRITES/${pakName}`);
+                
+                console.log(`📦 PAK loaded: ${pakName}`);
                 console.log(`   Total entries in directory: ${pak.directory.length}`);
                 
                 allSprites = [];
@@ -120,7 +304,19 @@
                     
                     try {
                         const imageData = await pak.loadImage(i);
-                        const sprite = new Sprite(imageData, `Msw.pak[${i}]`);
+                        
+                        // Enable black pixel filtering for weapon PAKs
+                        // This fixes buggy weapon sprites (Axes, PickAxe) that have black body masks
+                        const isWeaponPak = pakName.includes('Axe') || pakName.includes('sw') || 
+                                           pakName.includes('bo') || pakName.includes('Hammer') || 
+                                           pakName.includes('Staff') || pakName.includes('Wand') ||
+                                           pakName.includes('Blade') || pakName.includes('Bow') ||
+                                           pakName.includes('Kloness') || pakName.includes('Storm') ||
+                                           pakName.includes('Shadow');
+                        
+                        const sprite = new Sprite(imageData, `${pakName}[${i}]`, {
+                            filterBlackPixels: isWeaponPak
+                        });
                         
                         allSprites.push({
                             index: i,
@@ -136,7 +332,7 @@
                 }
                 
                 console.log(`✅ Loaded ${allSprites.length} sprites`);
-                document.getElementById('statusText').textContent = `✅ Loaded ${allSprites.length} sprites from Msw.pak`;
+                document.getElementById('statusText').textContent = `✅ Loaded ${allSprites.length} sprites from ${pakName}`;
                 document.getElementById('stats').style.display = 'block';
                 document.getElementById('totalSprites').textContent = allSprites.length;
                 
@@ -159,6 +355,11 @@
                 document.getElementById('statusText').textContent = `❌ Error: ${error.message}`;
                 document.getElementById('statusText').className = 'error';
             }
+        }
+        
+        // Legacy function for backwards compatibility
+        async function loadWeaponSprites() {
+            await loadSelectedPak();
         }
         
         function renderAllSprites() {
@@ -203,17 +404,39 @@
                 ctx.fillText(`${spriteData.width}×${spriteData.height}`, x + SPRITE_DISPLAY_WIDTH / 2, y + SPRITE_DISPLAY_HEIGHT - 2);
                 ctx.textAlign = 'left';
                 
-                // Calculate weapon type and position within type
-                const weaponTypeNum = Math.floor(spriteData.index / 56) + 1;
-                const positionInType = spriteData.index % 56;
-                const poseNum = Math.floor(positionInType / 8);
-                const directionInPose = positionInType % 8;
+                // Try to calculate weapon/equipment type and position
+                // Weapons: 56 sprites per type (7 poses × 8 directions), 8 animation frames per sprite
+                // Armor: 12 sprites total (1 per pose), 8 direction frames per sprite
+                let typeInfo = '';
+                
+                if (allSprites.length >= 56 && spriteData.totalFrames === 8) {
+                    // Likely weapon PAK (56+ sprites, 8 animation frames each)
+                    const weaponTypeNum = Math.floor(spriteData.index / 56) + 1;
+                    const positionInType = spriteData.index % 56;
+                    const poseNum = Math.floor(positionInType / 8);
+                    const directionInPose = positionInType % 8;
+                    typeInfo = `W${weaponTypeNum} P${poseNum}:D${directionInPose}`;
+                } else if (allSprites.length <= 12 && spriteData.totalFrames >= 32) {
+                    // Likely armor PAK (12 sprites, 64/32/128 frames each)
+                    // Structure: 8 directions × N animation frames per direction
+                    const poseNum = spriteData.index;
+                    const framesPerDir = spriteData.totalFrames / 8;
+                    typeInfo = `Pose:${poseNum} (8dir×${framesPerDir}f)`;
+                } else if (spriteData.totalFrames >= 32 && allSprites.length > 12) {
+                    // Likely underwear (96 sprites, 32+ frames each)
+                    const style = Math.floor(spriteData.index / 12);
+                    const pose = spriteData.index % 12;
+                    const framesPerDir = spriteData.totalFrames / 8;
+                    typeInfo = `S:${style} P:${pose} (${framesPerDir}f/dir)`;
+                } else {
+                    // Unknown or other equipment
+                    typeInfo = `Idx:${spriteData.index} (${spriteData.totalFrames}f)`;
+                }
                 
                 ctx.fillStyle = '#ff0';
                 ctx.font = '9px monospace';
                 ctx.textAlign = 'center';
-                ctx.fillText(`W${weaponTypeNum}`, x + SPRITE_DISPLAY_WIDTH / 2, y + 10);
-                ctx.fillText(`P${poseNum}:D${directionInPose}`, x + SPRITE_DISPLAY_WIDTH / 2, y + 22);
+                ctx.fillText(typeInfo, x + SPRITE_DISPLAY_WIDTH / 2, y + 10);
                 ctx.textAlign = 'left';
             });
             

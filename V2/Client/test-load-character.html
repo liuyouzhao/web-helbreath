@@ -260,7 +260,7 @@
             // Check weapon sprite
             if (weaponType > 0) {
                 const currentPose = characterVisualization.getCurrentPose();
-                const weaponSprite = EQUIPMENTS_SPRITE_MANAGER.getWeaponSprite(weaponType, currentPose, character.direction);
+                const weaponSprite = EQUIPMENTS_SPRITE_MANAGER.getWeaponSprite(character.gender, weaponType, currentPose, character.direction);
                 document.getElementById('weaponSpriteFound').textContent = weaponSprite ? `YES (${weaponSprite.totalFrames} frames)` : 'NO - MISSING!';
             } else {
                 document.getElementById('weaponSpriteFound').textContent = 'N/A (no weapon type)';
@@ -369,14 +369,14 @@
                 if (weaponType > 0) {
                     const currentPose = characterVisualization.getCurrentPose();
                     // Try to get weapon sprite for current pose and direction
-                    const weaponSprite = EQUIPMENTS_SPRITE_MANAGER.getWeaponSprite(weaponType, currentPose, character.direction);
+                    const weaponSprite = EQUIPMENTS_SPRITE_MANAGER.getWeaponSprite(character.gender, weaponType, currentPose, character.direction);
                     document.getElementById('weaponSpriteFound').textContent = weaponSprite ? `YES (${weaponSprite.totalFrames} frames)` : 'NO - MISSING!';
                     
                     if (!weaponSprite) {
-                        console.error(`❌ Weapon sprite not found: type=${weaponType}, pose=${currentPose}, dir=${character.direction}`);
+                        console.error(`❌ Weapon sprite not found: gender=${character.gender}, type=${weaponType}, pose=${currentPose}, dir=${character.direction}`);
                         console.error(`   Check if EQUIPMENTS_SPRITE_MANAGER.loadAll() included weapons!`);
                     } else {
-                        console.log(`✅ Weapon sprite found: type=${weaponType}, pose=${currentPose}, dir=${character.direction}, frames=${weaponSprite.totalFrames}`);
+                        console.log(`✅ Weapon sprite found: gender=${character.gender}, type=${weaponType}, pose=${currentPose}, dir=${character.direction}, frames=${weaponSprite.totalFrames}`);
                     }
                 } else {
                     document.getElementById('weaponSpriteFound').textContent = 'N/A (no weapon type)';

@@ -140,8 +140,8 @@ class EquipmentPakMapping {
             
             // FEMALE EQUIPMENT
             female: {
-                // Weapons - Swords (Wsw.pak)
-                weaponsSword: {
+                // Weapons - Female Swords (Wsw.pak) - Types 1-12
+                weaponsSwordFemale: {
                     pakName: 'Wsw.pak',
                     baseId: 13000,  // DEF_SPRID_WEAPON_W
                     startType: 1,
@@ -150,8 +150,32 @@ class EquipmentPakMapping {
                     spacing: 64
                 },
                 
-                // Weapons - Bows (Wbo.pak)
-                weaponsBow: {
+                // Weapons - Female Axes (WAxe1-6.pak) - Types 20-26
+                weaponsAxeFemale: [
+                    { pakName: 'WAxe1.pak', type: 20, framesPerType: 56 },
+                    { pakName: 'WAxe2.pak', type: 21, framesPerType: 56 },
+                    { pakName: 'WAxe3.pak', type: 22, framesPerType: 56 },
+                    { pakName: 'WAxe4.pak', type: 23, framesPerType: 56 },
+                    { pakName: 'WAxe5.pak', type: 24, framesPerType: 56 },
+                    { pakName: 'WAxe6.pak', type: 26, framesPerType: 56 }
+                ],
+                
+                // Weapons - Female Hammers (WHammer.pak, etc.) - Types 30-32
+                weaponsHammerFemale: [
+                    { pakName: 'WHammer.pak', type: 30, framesPerType: 56 },
+                    { pakName: 'WBHammer.pak', type: 31, framesPerType: 56 },
+                    { pakName: 'WBabHammer.pak', type: 32, framesPerType: 56 }
+                ],
+                
+                // Weapons - Female Wands/Staves - Types 34-37
+                weaponsWandFemale: [
+                    { pakName: 'WBerserkWand.pak', type: 34, framesPerType: 56 },
+                    { pakName: 'WStaff1.pak', type: 35, framesPerType: 56 },
+                    { pakName: 'WStaff3.pak', type: 37, framesPerType: 56 }
+                ],
+                
+                // Weapons - Female Bows (Wbo.pak) - Types 40-41
+                weaponsBowFemale: {
                     pakName: 'Wbo.pak',
                     baseId: 13000 + (64 * 40),
                     startType: 40,
@@ -257,21 +281,75 @@ class EquipmentPakMapping {
      * Get weapon PAK names
      * @returns {Array<string>}
      */
+    /**
+     * Get all weapon PAK names
+     * @returns {Array<string>} - Array of PAK file names
+     */
     getWeaponPakNames() {
-        return ['Msw.pak', 'Mbo.pak'];  // Male swords and bows (TODO: female weapons)
+        return [
+            // Male weapons
+            'Msw.pak', 'MAxe1.pak', 'MAxe2.pak', 'MAxe3.pak', 'MAxe4.pak', 'MAxe5.pak', 'MAxe6.pak',
+            'MHammer.pak', 'MBHammer.pak', 'MBabHammer.pak',
+            'MBerserkWand.pak', 'MStaff1.pak', 'MStaff3.pak',
+            'Mbo.pak',
+            // Female weapons
+            'Wsw.pak', 'WAxe1.pak', 'WAxe2.pak', 'WAxe3.pak', 'WAxe4.pak', 'WAxe5.pak', 'WAxe6.pak',
+            'WHammer.pak', 'WBHammer.pak', 'WBabHammer.pak',
+            'WBerserkWand.pak', 'WStaff1.pak', 'WStaff3.pak',
+            'Wbo.pak'
+        ];
     }
     
     /**
      * Get weapon mapping info
+     * @param {string} gender - "male" or "female"
      * @param {number} weaponType - Weapon type ID
      * @returns {Object|null} - {pakName, startType, framesPerType}
      */
-    getWeaponMapping(weaponType) {
+    getWeaponMapping(gender, weaponType) {
+        const prefix = gender === 'male' ? 'M' : 'W';
+        
+        // Swords (1-15)
         if (weaponType >= 1 && weaponType <= 12) {
-            return { pakName: 'Msw.pak', startType: 1, framesPerType: 56 };
-        } else if (weaponType >= 40 && weaponType <= 41) {
-            return { pakName: 'Mbo.pak', startType: 40, framesPerType: 56 };
+            return { pakName: `${prefix}sw.pak`, startType: 1, framesPerType: 56 };
         }
+        else if (weaponType === 13) return { pakName: `${prefix}sw2.pak`, startType: 13, framesPerType: 56 };
+        else if (weaponType === 14) return { pakName: `${prefix}sw3.pak`, startType: 14, framesPerType: 56 };
+        else if (weaponType === 15) return { pakName: `${prefix}swx.pak`, startType: 15, framesPerType: 56 };
+        // Axes (20-26)
+        else if (weaponType === 20) return { pakName: `${prefix}Axe1.pak`, startType: 20, framesPerType: 56 };
+        else if (weaponType === 21) return { pakName: `${prefix}Axe2.pak`, startType: 21, framesPerType: 56 };
+        else if (weaponType === 22) return { pakName: `${prefix}Axe3.pak`, startType: 22, framesPerType: 56 };
+        else if (weaponType === 23) return { pakName: `${prefix}Axe4.pak`, startType: 23, framesPerType: 56 };
+        else if (weaponType === 24) return { pakName: `${prefix}Axe5.pak`, startType: 24, framesPerType: 56 };
+        else if (weaponType === 25) return { pakName: `${prefix}PickAxe1.pak`, startType: 25, framesPerType: 56 };
+        else if (weaponType === 26) return { pakName: `${prefix}Axe6.pak`, startType: 26, framesPerType: 56 };
+        // Hammers (30-32)
+        else if (weaponType === 30) return { pakName: `${prefix}Hammer.pak`, startType: 30, framesPerType: 56 };
+        else if (weaponType === 31) return { pakName: `${prefix}BHammer.pak`, startType: 31, framesPerType: 56 };
+        else if (weaponType === 32) return { pakName: `${prefix}BabHammer.pak`, startType: 32, framesPerType: 56 };
+        // Special Weapons (33-39)
+        else if (weaponType === 33) return { pakName: `${prefix}BShadowSword.pak`, startType: 33, framesPerType: 56 };
+        else if (weaponType === 39) return { pakName: `${prefix}LightBlade.pak`, startType: 39, framesPerType: 56 };
+        // Wands/Staves (34-38)
+        else if (weaponType === 34) return { pakName: `${prefix}BerserkWand.pak`, startType: 34, framesPerType: 56 };
+        else if (weaponType === 35) return { pakName: `${prefix}Staff1.pak`, startType: 35, framesPerType: 56 };
+        else if (weaponType === 36) return { pakName: `${prefix}Staff2.pak`, startType: 36, framesPerType: 56 };
+        else if (weaponType === 37) return { pakName: `${prefix}Staff3.pak`, startType: 37, framesPerType: 56 };
+        else if (weaponType === 38) return { pakName: `${prefix}ReMagicWand.pak`, startType: 38, framesPerType: 56 };
+        // Bows (40-44)
+        else if (weaponType >= 40 && weaponType <= 41) {
+            return { pakName: `${prefix}bo.pak`, startType: 40, framesPerType: 56 };
+        }
+        else if (weaponType === 42) return { pakName: `${prefix}FireBow.pak`, startType: 42, framesPerType: 56 };
+        else if (weaponType === 43) return { pakName: `${prefix}DirectBow.pak`, startType: 43, framesPerType: 56 };
+        else if (weaponType === 44) return { pakName: `${prefix}StormBringer.pak`, startType: 44, framesPerType: 56 };
+        // Kloness Weapons (45-48)
+        else if (weaponType === 45) return { pakName: `${prefix}KlonessAxe.pak`, startType: 45, framesPerType: 56 };
+        else if (weaponType === 46) return { pakName: `${prefix}KlonessBlade.pak`, startType: 46, framesPerType: 56 };
+        else if (weaponType === 47) return { pakName: `${prefix}KlonessWand.pak`, startType: 47, framesPerType: 56 };
+        else if (weaponType === 48) return { pakName: `${prefix}KlonessAstock.pak`, startType: 48, framesPerType: 56 };
+        
         return null;
     }
 }

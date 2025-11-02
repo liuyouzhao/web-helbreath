@@ -134,7 +134,7 @@
             <label>⚔️ Weapon Type</label>
             <select id="weaponType" onchange="updateCharacter()">
                 <option value="0">None</option>
-                <optgroup label="Swords">
+                <optgroup label="Swords (1-15)">
                     <option value="1">Sword 1</option>
                     <option value="2">Sword 2</option>
                     <option value="3">Sword 3</option>
@@ -147,10 +147,47 @@
                     <option value="10">Sword 10</option>
                     <option value="11" selected>Sword 11</option>
                     <option value="12">Sword 12</option>
+                    <option value="13">Sword 13 (Msw2)</option>
+                    <option value="14">Sword 14 (Msw3)</option>
+                    <option value="15">Sword 15 (Mswx)</option>
                 </optgroup>
-                <optgroup label="Bows">
-                    <option value="40">Bow 40</option>
-                    <option value="41">Bow 41</option>
+                <optgroup label="Axes (20-26)">
+                    <option value="20">Axe 1</option>
+                    <option value="21">Axe 2</option>
+                    <option value="22">Axe 3</option>
+                    <option value="23">Axe 4</option>
+                    <option value="24">Axe 5</option>
+                    <option value="25">Pick Axe</option>
+                    <option value="26">Axe 6</option>
+                </optgroup>
+                <optgroup label="Hammers (30-32)">
+                    <option value="30">Hammer</option>
+                    <option value="31">Battle Hammer</option>
+                    <option value="32">Barbarian Hammer</option>
+                </optgroup>
+                <optgroup label="Special Weapons (33, 39, 44)">
+                    <option value="33">Shadow Sword</option>
+                    <option value="39">Light Blade</option>
+                    <option value="44">Storm Bringer</option>
+                </optgroup>
+                <optgroup label="Wands/Staves (34-38)">
+                    <option value="34">Berserk Wand</option>
+                    <option value="35">Staff 1</option>
+                    <option value="36">Staff 2</option>
+                    <option value="37">Staff 3</option>
+                    <option value="38">Magic Wand</option>
+                </optgroup>
+                <optgroup label="Bows (40-43)">
+                    <option value="40">Bow 1</option>
+                    <option value="41">Bow 2</option>
+                    <option value="42">Fire Bow</option>
+                    <option value="43">Direct Bow</option>
+                </optgroup>
+                <optgroup label="Kloness Weapons (45-48)">
+                    <option value="45">Kloness Axe</option>
+                    <option value="46">Kloness Blade</option>
+                    <option value="47">Kloness Wand</option>
+                    <option value="48">Kloness Astock</option>
                 </optgroup>
             </select>
         </div>
@@ -183,6 +220,91 @@
             <select id="combatMode" onchange="updateCharacter()">
                 <option value="peaceful" selected>Peaceful</option>
                 <option value="violent">Violent (Combat)</option>
+            </select>
+        </div>
+        
+        <!-- Armor Settings -->
+        <h3 style="color: #00ff00; margin-top: 20px;">🛡️ Armor & Clothing</h3>
+        
+        <div class="control-group">
+            <label>👕 Body Armor</label>
+            <select id="bodyArmor" onchange="updateCharacter()">
+                <option value="0" selected>None</option>
+                <option value="1">1 - Leather Armor</option>
+                <option value="2">2 - Chain Mail</option>
+                <option value="3">3 - Scale Mail</option>
+                <option value="4">4 - Plate Mail</option>
+                <option value="5">5 - Hauberk</option>
+                <option value="6">6 - Bodice/Advanced (gender specific)</option>
+                <option value="7">7 - Special Armor</option>
+            </select>
+        </div>
+        
+        <div class="control-group">
+            <label>⛑️ Helmet</label>
+            <select id="helmet" onchange="updateCharacter()">
+                <option value="0" selected>None</option>
+                <option value="1">1 - Helm 1</option>
+                <option value="2">2 - Helm 2</option>
+                <option value="3">3 - Helm 3</option>
+                <option value="4">4 - Helm 4</option>
+                <option value="5">5 - Horn/Wing Helm 1</option>
+                <option value="6">6 - Horn/Wing Helm 2</option>
+                <option value="7">7 - Horn/Wing Helm 3</option>
+                <option value="8">8 - Horn/Wing Helm 4</option>
+                <option value="9">9 - Heavy Helm 1</option>
+                <option value="10">10 - Heavy Helm 2</option>
+                <option value="11">11 - Heavy Cap 1</option>
+                <option value="12">12 - Heavy Cap 2</option>
+                <option value="13">13 - Executor Helm</option>
+            </select>
+        </div>
+        
+        <div class="control-group">
+            <label>👔 Shirt / Under-Armor</label>
+            <select id="shirt" onchange="updateCharacter()">
+                <option value="0" selected>None</option>
+                <option value="1">1 - Shirt</option>
+                <option value="2">2 - Hauberk</option>
+                <option value="3">3 - Heavy Hauberk 1</option>
+                <option value="4">4 - Heavy Hauberk 2</option>
+                <option value="6">6 - Heavy Hauberk 3</option>
+            </select>
+        </div>
+        
+        <div class="control-group">
+            <label>👖 Leggings</label>
+            <select id="leggings" onchange="updateCharacter()">
+                <option value="0" selected>None</option>
+                <option value="1">1 - Trousers</option>
+                <option value="2">2 - Heavy Trousers</option>
+                <option value="3">3 - Chain Hoses / Skirt</option>
+                <option value="4">4 - Leggings</option>
+                <option value="5">5 - Heavy Leggings 1</option>
+                <option value="6">6 - Heavy Leggings 2</option>
+                <option value="8">8 - Heavy Leggings 3</option>
+            </select>
+        </div>
+        
+        <div class="control-group">
+            <label>👢 Boots</label>
+            <select id="boots" onchange="updateCharacter()">
+                <option value="0" selected>None</option>
+                <option value="1">1 - Shoes</option>
+                <option value="2">2 - Leather Boots</option>
+            </select>
+        </div>
+        
+        <div class="control-group">
+            <label>🧥 Mantle (Cape)</label>
+            <select id="mantle" onchange="updateCharacter()">
+                <option value="0" selected>None</option>
+                <option value="1">1 - Mantle 1</option>
+                <option value="2">2 - Mantle 2</option>
+                <option value="3">3 - Mantle 3</option>
+                <option value="4">4 - Mantle 4</option>
+                <option value="5">5 - Mantle 5</option>
+                <option value="6">6 - Mantle 6</option>
             </select>
         </div>
         
@@ -226,6 +348,7 @@
         <div class="stat">Hair: <span id="displayHair">-</span></div>
         <div class="stat">Underwear: <span id="displayUnderwear">-</span></div>
         <div class="stat">Weapon: <span id="displayWeapon">-</span></div>
+        <div class="stat">Armor: <span id="displayArmor">-</span></div>
         <br><br>
         <div class="stat">Pose: <span id="displayPose">-</span></div>
         <div class="stat">Frame: <span id="displayFrame">-</span></div>
@@ -233,6 +356,8 @@
         <br><br>
         <strong>appr1:</strong> <span id="appr1Value">-</span> |
         <strong>appr2:</strong> <span id="appr2Value">-</span> |
+        <strong>appr3:</strong> <span id="appr3Value">-</span> |
+        <strong>appr4:</strong> <span id="appr4Value">-</span> |
         <strong>apprColor:</strong> <span id="apprColorValue">-</span>
     </div>
     
@@ -341,6 +466,14 @@
             const animation = document.getElementById('animationSelect').value;
             const direction = parseInt(document.getElementById('directionSelect').value);
             
+            // Armor selections
+            const bodyArmor = parseInt(document.getElementById('bodyArmor').value);
+            const helmet = parseInt(document.getElementById('helmet').value);
+            const shirt = parseInt(document.getElementById('shirt').value);
+            const leggings = parseInt(document.getElementById('leggings').value);
+            const boots = parseInt(document.getElementById('boots').value);
+            const mantle = parseInt(document.getElementById('mantle').value);
+            
             // Create character object with required constructor parameters
             character = new Character('custom-1', 'Custom Character', 'player', gender, skin);
             character.x = 400;
@@ -375,6 +508,18 @@
                 character.appr2 = (weaponType << 4);
             }
             
+            // appr3: Equipment IDs (from Game.cpp lines 8586-8595)
+            //   - Bits 0-3 (0x000F): Shirt/Under-Armor (Hauberks/Berks)
+            //   - Bits 4-7 (0x00F0): Helmet
+            //   - Bits 8-11 (0x0F00): Pants/Leggings
+            //   - Bits 12-15 (0xF000): Body Armor
+            character.appr3 = (bodyArmor << 12) | (leggings << 8) | (helmet << 4) | shirt;
+            
+            // appr4: More equipment IDs
+            //   - Bits 8-11 (0x0F00): Mantle
+            //   - Bits 12-15 (0xF000): Boots
+            character.appr4 = (boots << 12) | (mantle << 8);
+            
             // apprColor: bits 28-31 = weapon color
             character.apprColor = (weaponColor << 28);
             
@@ -384,7 +529,12 @@
             
             console.log('✅ Character created:', {
                 gender, skin, hairStyle, hairColor, underwearStyle, weaponType, weaponColor, combatMode,
-                appr1: character.appr1, appr2: character.appr2, apprColor: character.apprColor,
+                bodyArmor, helmet, shirt, leggings, boots, mantle,
+                appr1: '0x' + character.appr1.toString(16), 
+                appr2: '0x' + character.appr2.toString(16), 
+                appr3: '0x' + character.appr3.toString(16),
+                appr4: '0x' + character.appr4.toString(16),
+                apprColor: '0x' + character.apprColor.toString(16),
                 hasWeapon: (character.appr2 & 0xF000) !== 0
             });
             
@@ -407,6 +557,14 @@
             const weaponType = (character.appr2 >> 4) & 0x0FF;
             const weaponColor = (character.apprColor >>> 28) & 0x0F;
             
+            // Parse armor from appr3/appr4
+            const shirt = character.appr3 & 0x000F;
+            const helmet = (character.appr3 >> 4) & 0x000F;
+            const bodyArmor = (character.appr3 >> 12) & 0x000F;
+            const leggings = (character.appr3 >> 8) & 0x000F;
+            const boots = (character.appr4 >> 12) & 0x000F;
+            const mantle = (character.appr4 >> 8) & 0x000F;
+            
             const combatMode = (character.appr2 & 0xF000) !== 0 ? 'Violent' : 'Peaceful';
             
             document.getElementById('displayGender').textContent = character.gender;
@@ -418,9 +576,21 @@
             document.getElementById('displayFrame').textContent = characterVisualization.getCurrentFrame();
             document.getElementById('displayDirection').textContent = character.direction;
             
-            document.getElementById('appr1Value').textContent = character.appr1;
-            document.getElementById('appr2Value').textContent = character.appr2;
-            document.getElementById('apprColorValue').textContent = character.apprColor;
+            // Display armor info
+            const armorInfo = [];
+            if (shirt > 0) armorInfo.push(`Shirt:${shirt}`);
+            if (bodyArmor > 0) armorInfo.push(`Body:${bodyArmor}`);
+            if (helmet > 0) armorInfo.push(`Helm:${helmet}`);
+            if (leggings > 0) armorInfo.push(`Legs:${leggings}`);
+            if (boots > 0) armorInfo.push(`Boots:${boots}`);
+            if (mantle > 0) armorInfo.push(`Mantle:${mantle}`);
+            document.getElementById('displayArmor').textContent = armorInfo.length > 0 ? armorInfo.join(', ') : 'None';
+            
+            document.getElementById('appr1Value').textContent = '0x' + character.appr1.toString(16).toUpperCase();
+            document.getElementById('appr2Value').textContent = '0x' + character.appr2.toString(16).toUpperCase();
+            document.getElementById('appr3Value').textContent = '0x' + (character.appr3 || 0).toString(16).toUpperCase();
+            document.getElementById('appr4Value').textContent = '0x' + (character.appr4 || 0).toString(16).toUpperCase();
+            document.getElementById('apprColorValue').textContent = '0x' + character.apprColor.toString(16).toUpperCase();
         }
         
         // Animation control

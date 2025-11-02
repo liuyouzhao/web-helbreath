@@ -69,18 +69,26 @@ class EquipmentsFrameMapper {
     }
     
     /**
-     * Get materialized frame for BODY ARMOR sprites
-     * Body armor uses standard equipment frame mapping
-     * C++ reference: line 8846
+     * Get materialized frame for armor sprites (body, helmet, mantle, legs, boots)
+     * Armor structure: Same as body/hair - 8 directions × N animation frames per direction
+     * totalFrames can be 32 (4 frames/dir), 64 (8 frames/dir), or 128 (16 frames/dir)
      * 
-     * @param {number} direction - Character direction (0-7 or 1-8)
-     * @param {number} currentFrame - Animation frame (0-based)
-     * @param {number} framesPerDir - Frames per direction (4, 8, or 16). Defaults to 8.
-     * @returns {number} - Real sprite frame index
+     * @param {number} direction - Character direction (0-7)
+     * @param {number} currentFrame - Current animation frame (0-N)
+     * @param {number} totalFrames - Total frames in sprite (32, 64, or 128)
+     * @returns {number} - Actual frame index to render
      */
-    getMaterializedArmorFrame(direction, currentFrame, framesPerDir = 8) {
-        // TODO: Implement
-        return 0;
+    getMaterializedArmorFrame(direction, currentFrame, totalFrames) {
+        const framesPerDirection = this.frameWidthMap[totalFrames];
+        
+        if (!framesPerDirection) {
+            console.warn(`⚠️ Unknown armor frame count: ${totalFrames}. Expected 32, 64, or 128.`);
+            return 0;
+        }
+        
+        // Same calculation as underwear/body/hair
+        // Frame = direction * framesPerDirection + currentAnimationFrame
+        return direction * framesPerDirection + currentFrame;
     }
     
     /**
