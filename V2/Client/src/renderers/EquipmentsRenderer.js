@@ -112,7 +112,7 @@ class EquipmentsRenderer {
      * @param {Character} character
      * @param {EquipmentsAnimation} animation
      */
-    renderUnderwear(ctx, x, y, character, animation) {
+    renderUnderwear(ctx, x, y, character, animation, zIndex = 0) {
         const pose = animation.currentPose;
         const underwearSprite = this.getUnderwearSprite(character, pose);
         if (!underwearSprite) return;
@@ -123,7 +123,7 @@ class EquipmentsRenderer {
             frame,
             underwearSprite.totalFrames
         );
-        underwearSprite.draw(ctx, x, y, underwearFrame);
+        underwearSprite.draw(ctx, x, y, underwearFrame, { zIndex });
     }
     
     /**
@@ -134,7 +134,7 @@ class EquipmentsRenderer {
      * @param {Character} character
      * @param {number} frame - Animation frame
      */
-    renderWeapon(ctx, x, y, character, animation) {
+    renderWeapon(ctx, x, y, character, animation, zIndex = 0) {
         const pose = animation.currentPose;
         const weaponSprite = this.getWeaponSprite(character, pose);
         if (!weaponSprite) return;
@@ -143,8 +143,10 @@ class EquipmentsRenderer {
         const frame = animation.getCurrentFrame();
         const weaponFrame = this.frameMapper.getMaterializedWeaponFrame(character.direction, frame, weaponSprite.totalFrames);
         
-        // Draw weapon with optional color tint
-        const options = weaponColor ? { tint: ColorMapper.WEAPON_COLOR_OFFSETS[weaponColor] } : {};
+        // Draw weapon with optional color tint and zIndex
+        const options = weaponColor ? 
+            { tint: ColorMapper.WEAPON_COLOR_OFFSETS[weaponColor], zIndex } : 
+            { zIndex };
         weaponSprite.draw(ctx, x, y, weaponFrame, options);
     }
     
@@ -157,7 +159,7 @@ class EquipmentsRenderer {
      * @param {number} pose - Current pose
      * @param {string} category - Armor category ('body', 'helmet', 'mantle', 'legs', 'boots')
      */
-    renderArmor(ctx, x, y, character, pose, category, animation) {
+    renderArmor(ctx, x, y, character, pose, category, animation, zIndex = 0) {
         const armorId = this.getArmorIdFromCharacter(character, category);
         if (!armorId) return;
         
@@ -179,7 +181,9 @@ class EquipmentsRenderer {
         
         // Get armor color if applicable
         const armorColorIndex = this.getArmorColorIndex(character, category);
-        const options = armorColorIndex ? { tint: ColorMapper.EQUIPMENT_COLOR_OFFSETS[armorColorIndex] } : {};
+        const options = armorColorIndex ? 
+            { tint: ColorMapper.EQUIPMENT_COLOR_OFFSETS[armorColorIndex], zIndex } : 
+            { zIndex };
         
         armorSprite.draw(ctx, x, y, armorFrame, options);
     }

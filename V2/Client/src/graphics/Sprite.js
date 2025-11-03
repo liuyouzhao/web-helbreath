@@ -148,6 +148,7 @@ class Sprite {
         const alpha = options.alpha !== undefined ? options.alpha : 1.0;
         const scale = options.scale !== undefined ? options.scale : 1.0;
         const tint = options.tint;
+        const zIndex = options.zIndex !== undefined ? options.zIndex : 0;
         
         // Get sprite from pool (reuse instead of creating new!)
         const sprite = window.PIXI_SPRITE_POOL.get();
@@ -161,8 +162,9 @@ class Sprite {
         sprite.scale.y = scale;
         sprite.alpha = alpha;
         sprite.visible = true;
+        sprite.zIndex = zIndex;  // Set z-index for automatic PixiJS sorting
         
-        if (window.ENABLE_COLOR_TINTING && tint && (tint.r !== 0 || tint.g !== 0 || tint.b !== 0)) {
+        if (tint && (tint.r !== 0 || tint.g !== 0 || tint.b !== 0)) {
             sprite.tint = this.rgbOffsetToPixiTint(tint);
         } else {
             sprite.tint = 0xFFFFFF;  // Reset to white

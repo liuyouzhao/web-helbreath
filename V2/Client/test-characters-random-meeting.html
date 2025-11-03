@@ -7,35 +7,40 @@
     <style>
         body {
             margin: 0;
-            padding: 20px;
+            padding: 0;
             font-family: Arial, sans-serif;
             background: #1a1a1a;
             color: #fff;
+            overflow: hidden;
         }
         
-        #canvas-container {
-            position: relative;
-            display: inline-block;
-            background: #2a2a2a;
-            border: 2px solid #444;
+        #gameCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
         }
         
         canvas {
             display: block;
+            width: 100% !important;
+            height: 100% !important;
             image-rendering: pixelated;
             image-rendering: crisp-edges;
         }
         
         #info-panel {
-            position: absolute;
+            position: fixed;
             top: 10px;
-            left: 10px;
-            background: rgba(0, 0, 0, 0.7);
+            right: 10px;
+            background: rgba(0, 0, 0, 0.8);
             padding: 10px;
             border-radius: 5px;
             font-size: 12px;
             font-family: 'Courier New', monospace;
             max-width: 300px;
+            z-index: 1000;
         }
         
         .performance-mode {
@@ -49,12 +54,15 @@
         }
         
         #controls {
-            margin-top: 20px;
+            position: fixed;
+            top: 10px;
+            left: 10px;
             padding: 15px;
-            background: #2a2a2a;
+            background: rgba(42, 42, 42, 0.9);
             border: 2px solid #444;
             border-radius: 5px;
-            display: inline-block;
+            z-index: 1000;
+            max-width: 600px;
         }
         
         button {
@@ -95,11 +103,11 @@
     </style>
 </head>
 <body>
-    <h1>🎮 Helbreath - Random Characters Meeting Test</h1>
+    <!-- Full-screen canvas container -->
+    <div id="gameCanvas"></div>
     
-    <div id="canvas-container">
-        <div id="gameCanvas"></div>
-        <div id="info-panel">
+    <!-- Floating info panel -->
+    <div id="info-panel">
             <div class="stat-line">Color Tinting: <span id="color-tinting" class="legacy-mode">OFF (⚡ Faster)</span></div>
             <div class="stat-line">FPS: <span id="fps">0</span></div>
             <div class="stat-line">Active Characters: <span id="char-count">0</span></div>
@@ -107,20 +115,11 @@
             <div class="stat-line">Grids: <span id="grid-stats">-</span></div>
             <div class="stat-line">Cache: <span id="cache-stats">-</span></div>
             <div class="character-list" id="character-list"></div>
-        </div>
     </div>
     
+    <!-- Floating controls panel -->
     <div id="controls">
-        <button id="startBtn">Start Spawning</button>
-        <button id="stopBtn" disabled>Stop Spawning</button>
-        <button id="clearBtn">Clear All</button>
-        <br>
-        <button id="spawnOneBtn">Spawn One Now</button>
-        <button id="spawn10Btn" style="background: #FF9800;">⚡ Spawn 10 Characters</button>
-        <button id="spawn50Btn" style="background: #F44336;">🔥 Spawn 50 Characters</button>
-        <button id="spawn100Btn" style="background: #9C27B0;">💥 Spawn 100 (No Return!)</button>
-        <br><br>
-        <button id="toggleColorTinting" style="background: #FF5722;">🎨 Enable Color Tinting</button>
+        <button id="spawn100Btn" style="background: #9C27B0; font-size: 16px;">🚀 Add 100 Characters</button>
     </div>
 
     <!-- PixiJS Library -->
@@ -202,13 +201,13 @@
             }
             
             initializeGrids() {
-                // Calculate grid dimensions dynamically
-                const width = 2400;  // Match canvas width
-                const height = 1600;  // Match canvas height
+                // Calculate grid dimensions dynamically from window size
+                const width = window.innerWidth;
+                const height = window.innerHeight;
                 this.gridCols = Math.floor(width / this.gridSize);
                 this.gridRows = Math.floor(height / this.gridSize);
                 
-                //console.log(`📐 Grid system: ${this.gridCols} cols × ${this.gridRows} rows = ${this.gridCols * this.gridRows} grids`);
+                console.log(`📐 Grid system: ${this.gridCols} cols × ${this.gridRows} rows = ${this.gridCols * this.gridRows} grids (screen: ${width}×${height})`);
                 
                 // Initialize grid occupancy
                 for (let row = 0; row < this.gridRows; row++) {
@@ -279,13 +278,14 @@
             async init() {
                 console.log('🎮 Initializing PixiJS...');
                 
-                // Initialize PixiJS with larger canvas for more characters
+                // Initialize PixiJS with full-screen canvas
                 await this.app.init({
-                    width: 2400,
-                    height: 1600,
+                    width: window.innerWidth,
+                    height: window.innerHeight,
                     backgroundColor: 0x2a2a2a,
                     antialias: false,
-                    resolution: 1
+                    resolution: window.devicePixelRatio || 1,
+                    autoDensity: true
                 });
                 
                 document.getElementById('gameCanvas').appendChild(this.app.canvas);
@@ -320,19 +320,30 @@
                 
                 // Start render loop
                 this.app.ticker.add(() => this.render());
+                
+                // Handle window resize
+                window.addEventListener('resize', () => this.handleResize());
+            }
+            
+            handleResize() {
+                if (!this.app) return;
+                
+                // Resize canvas
+                this.app.renderer.resize(window.innerWidth, window.innerHeight);
+                
+                // Update center coordinates
+                this.centerX = this.app.screen.width / 2;
+                this.centerY = this.app.screen.height / 2;
+                
+                // Reinitialize grids for new dimensions
+                this.grids = [];
+                this.initializeGrids();
+                
+                console.log(`📐 Resized: ${window.innerWidth}×${window.innerHeight}`);
             }
             
             setupControls() {
-                document.getElementById('startBtn').addEventListener('click', () => this.startSpawning());
-                document.getElementById('stopBtn').addEventListener('click', () => this.stopSpawning());
-                document.getElementById('clearBtn').addEventListener('click', () => this.clearAll());
-                document.getElementById('spawnOneBtn').addEventListener('click', () => this.spawnOneCharacter());
-                document.getElementById('spawn10Btn').addEventListener('click', () => this.spawnMultiple(10));
-                document.getElementById('spawn50Btn').addEventListener('click', () => this.spawnMultiple(50));
                 document.getElementById('spawn100Btn').addEventListener('click', () => this.spawnMultiplePermanent(100));
-                document.getElementById('toggleColorTinting').addEventListener('click', () => this.toggleColorTinting());
-                
-                this.updateColorTintingDisplay();
             }
             
             spawnMultiple(count) {
@@ -354,6 +365,23 @@
                 
                 const occupiedGrids = this.grids.filter(g => g.occupied).length;
                 console.log(`📊 Grid occupancy: ${occupiedGrids}/${this.grids.length}`);
+                
+                // Update UI stats immediately
+                this.updateStatsUI();
+            }
+            
+            updateStatsUI() {
+                const charCount = this.characters.length;
+                const occupiedGrids = this.grids.filter(g => g.occupied).length;
+                
+                document.getElementById('char-count').textContent = charCount;
+                document.getElementById('total-generated').textContent = this.totalGenerated;
+                document.getElementById('grid-stats').textContent = `${occupiedGrids}/${this.grids.length} occupied`;
+                
+                // Debug: Log if mismatch
+                if (charCount !== occupiedGrids) {
+                    console.warn(`⚠️ Character/Grid mismatch: ${charCount} characters, ${occupiedGrids} grids occupied`);
+                }
             }
             
             spawnPermanentCharacter() {
@@ -521,6 +549,7 @@
             clearAll() {
                 this.characters = [];
                 this.spawnPositions = [];
+                this.updateStatsUI();
                 this.updateCharacterList();
                 console.log('🗑️ Cleared all characters');
             }
@@ -735,18 +764,9 @@
                 const deltaTime = now - this.lastTime;
                 this.lastTime = now;
                 
-                // Update FPS
+                // Update FPS counter
                 this.frameCount++;
                 this.fpsTime += deltaTime;
-                if (this.fpsTime >= 1000) {
-                    this.fps = Math.round(this.frameCount * 1000 / this.fpsTime);
-                    document.getElementById('fps').textContent = this.fps;
-                    this.frameCount = 0;
-                    this.fpsTime = 0;
-                    
-                    // Update cache stats
-                    document.getElementById('cache-stats').textContent = 'N/A';
-                }
                 
                 // Update game state
                 this.update(deltaTime);
@@ -763,39 +783,45 @@
                 // Clear container each frame
                 this.mainContainer.removeChildren();
                 
-                // Update grid graphics only when needed (optimize: only every 10 frames or when grids change)
-                if (!this.gridUpdateCounter) this.gridUpdateCounter = 0;
-                this.gridUpdateCounter++;
-                if (this.gridUpdateCounter >= 10) {
-                    this.updateGridGraphics();
-                    this.gridUpdateCounter = 0;
-                }
+                // Disable z-index sorting for maximum performance
+                this.mainContainer.sortableChildren = false;
                 
-                // Sort characters by draw order (back to front, right to left on same row)
-                // Avoid array spread (faster to sort in place)
+                // Sort characters manually (faster than PixiJS z-index sorting)
                 this.characters.sort((a, b) => {
                     const dy = a.character.y - b.character.y;
-                    // Sort by Y position first (back to front)
-                    if (dy > 1 || dy < -1) {
-                        return dy;
-                    }
-                    // Same Y, sort by X (right to left - higher X draws first)
-                    return b.character.x - a.character.x;
+                    if (dy > 1 || dy < -1) return dy;
+                    return b.character.x - a.character.x;  // Right to left
                 });
                 
-                // Render characters in sorted order (sprites recreated and added each frame)
+                // Render in sorted order
                 for (let i = 0; i < this.characters.length; i++) {
                     const charData = this.characters[i];
                     const char = charData.character;
                     charData.visualization.render(this.mainContainer, char.x, char.y, char);
                 }
                 
-                // Update stats
-                document.getElementById('char-count').textContent = this.characters.length;
-                document.getElementById('total-generated').textContent = this.totalGenerated;
+                // Update UI stats only once per second (not every frame!)
+                if (this.fpsTime >= 1000) {
+                    this.fps = Math.round(this.frameCount * 1000 / this.fpsTime);
+                    document.getElementById('fps').textContent = this.fps;
+                    document.getElementById('char-count').textContent = this.characters.length;
+                    document.getElementById('total-generated').textContent = this.totalGenerated;
+                    document.getElementById('cache-stats').textContent = 'N/A';
+                    
+                    const occupiedGrids = this.grids.filter(g => g.occupied).length;
+                    document.getElementById('grid-stats').textContent = `${occupiedGrids}/${this.grids.length} occupied`;
+                    
+                    this.frameCount = 0;
+                    this.fpsTime = 0;
+                }
                 
-                const occupiedGrids = this.grids.filter(g => g.occupied).length;
-                document.getElementById('grid-stats').textContent = `${occupiedGrids}/${this.grids.length} occupied`;
+                // Update grid graphics only occasionally (very expensive!)
+                // if (!this.gridUpdateCounter) this.gridUpdateCounter = 0;
+                // this.gridUpdateCounter++;
+                // if (this.gridUpdateCounter >= 60) {  // Once per second at 60fps
+                //     this.updateGridGraphics();
+                //     this.gridUpdateCounter = 0;
+                // }
             }
             
             updateCharacterList() {
