@@ -3,19 +3,46 @@
  * Ported from Sprite.cpp
  */
 
+// Global performance flag: Set to false to disable color tinting (improves performance)
+window.ENABLE_COLOR_TINTING = window.ENABLE_COLOR_TINTING !== undefined ? window.ENABLE_COLOR_TINTING : true;
+
+// Global PixiJS sprite pool for extreme performance (reuse sprites instead of creating new ones)
+if (typeof window !== 'undefined' && !window.PIXI_SPRITE_POOL) {
+    window.PIXI_SPRITE_POOL = {
+        pool: [],
+        get() {
+            return this.pool.length > 0 ? this.pool.pop() : (typeof PIXI !== 'undefined' ? new PIXI.Sprite() : null);
+        },
+        release(sprite) {
+            if (sprite) {
+                sprite.parent = null;  // Detach from parent
+                this.pool.push(sprite);
+            }
+        },
+        releaseAll(sprites) {
+            for (let i = 0; i < sprites.length; i++) {
+                this.release(sprites[i]);
+            }
+        }
+    };
+}
+
 class Sprite {
-    constructor(imageData, name, options = {}) {
+    constructor(image, name, options = {}) {
         this.name = name;
-        this.imageData = imageData.imageData;
-        this.brushes = imageData.brushes || [];
-        this.width = imageData.width;
-        this.height = imageData.height;
+        this.imageData = image.imageData;
+        this.bitmap = null;
+        this.brushes = image.brushes || [];
+        this.width = image.width;
+        this.height = image.height;
         this.totalFrames = this.brushes.length;
         this.options = options;
         
-        // Create canvas for rendering
-        this.canvas = HBUtils.createCanvasFromImageData(this.imageData);
-        this.ctx = this.canvas.getContext('2d');
+        // PixiJS resources (spritesheet manages all frames efficiently)
+        this.pixiTexture = null;
+        this.pixiSpritesheet = null;
+        this.pixiFrameRects = [];
+        this.pixiFrameTextures = [];  // Frame textures from spritesheet
         
         // Extract color key (transparency) from first pixel
         const data = this.imageData.data;
@@ -24,11 +51,9 @@ class Sprite {
             g: data[1],
             b: data[2]
         };
-        
-        // Pre-process for transparency
+        // Pre-process for transparency (modifies imageData in place)
         this.processTransparency();
-        
-        this.refTime = 0;
+        this.processOriginal();
     }
     
     /**
@@ -56,19 +81,128 @@ class Sprite {
                 }
             }
         }
-        
-        // Update canvas with transparent image
-        this.ctx.putImageData(this.imageData, 0, 0);
     }
-    
+
+    async processOriginal() {
+        // Create ImageBitmap from processed imageData
+        this.bitmap = await createImageBitmap(this.imageData);
+        
+        // Pre-initialize PixiJS resources (only if PixiJS is available)
+        if (typeof PIXI !== 'undefined') {
+            // Create ONE texture for entire sprite sheet
+            this.pixiTexture = PIXI.Texture.from(this.bitmap);
+            
+            // Build spritesheet data (PixiJS format)
+            const frames = {};
+            for (let i = 0; i < this.brushes.length; i++) {
+                const brush = this.brushes[i];
+                this.pixiFrameRects[i] = new PIXI.Rectangle(brush.sx, brush.sy, brush.szx, brush.szy);
+                
+                // Add frame to spritesheet data
+                frames[`frame_${i}`] = {
+                    frame: { x: brush.sx, y: brush.sy, w: brush.szx, h: brush.szy },
+                    sourceSize: { w: brush.szx, h: brush.szy },
+                    spriteSourceSize: { x: 0, y: 0, w: brush.szx, h: brush.szy }
+                };
+            }
+            
+            // Create PIXI.Spritesheet
+            this.pixiSpritesheet = new PIXI.Spritesheet(this.pixiTexture, {
+                frames: frames,
+                meta: {
+                    scale: 1
+                }
+            });
+            
+            // Parse spritesheet (async)
+            await this.pixiSpritesheet.parse();
+            
+            // Cache frame textures from spritesheet
+            for (let i = 0; i < this.brushes.length; i++) {
+                this.pixiFrameTextures[i] = this.pixiSpritesheet.textures[`frame_${i}`];
+            }
+        }
+    }
+
+
     /**
-     * Draw sprite frame at position
-     * @param {CanvasRenderingContext2D} ctx - Target canvas context
+     * Draw using PixiJS (WebGL-based rendering with GPU-accelerated color tinting)
+     * Uses ONE persistent PIXI.Sprite that is reused across all frames
+     * @param {PIXI.Container} container - PixiJS container
      * @param {number} x - X position
-     * @param {number} y - Y position
+     * @param {number} y - Y position  
      * @param {number} frame - Frame number
      * @param {Object} options - Rendering options
      */
+    drawPixi(container, x, y, frame, options = {}) {
+        const brush = this.brushes[frame];
+        if (!brush) return false;
+        
+        const frameTexture = this.pixiFrameTextures[frame];
+        if (!frameTexture) {
+            console.warn('PixiJS frame texture not ready for rendering');
+            return false;
+        }
+        
+        // Avoid destructuring (faster property access)
+        const alpha = options.alpha !== undefined ? options.alpha : 1.0;
+        const scale = options.scale !== undefined ? options.scale : 1.0;
+        const tint = options.tint;
+        
+        // Get sprite from pool (reuse instead of creating new!)
+        const sprite = window.PIXI_SPRITE_POOL.get();
+        if (!sprite) return false;
+        
+        // Set texture and properties (avoid method calls where possible)
+        sprite.texture = frameTexture;
+        sprite.x = x + brush.pvx * scale;
+        sprite.y = y + brush.pvy * scale;
+        sprite.scale.x = scale;  // Direct property (faster than .set())
+        sprite.scale.y = scale;
+        sprite.alpha = alpha;
+        sprite.visible = true;
+        
+        if (window.ENABLE_COLOR_TINTING && tint && (tint.r !== 0 || tint.g !== 0 || tint.b !== 0)) {
+            sprite.tint = this.rgbOffsetToPixiTint(tint);
+        } else {
+            sprite.tint = 0xFFFFFF;  // Reset to white
+        }
+        
+        // Add to container
+        container.addChild(sprite);
+        
+        return true;
+    }
+    
+    /**
+     * Convert RGB offset to PixiJS tint color (0xRRGGBB format)
+     */
+    rgbOffsetToPixiTint(tint) {
+        // Base color is white (0xFFFFFF)
+        // Apply offset (simplified - PixiJS uses multiplication, not addition)
+        const r = Math.max(0, Math.min(255, 128 + tint.r * 5));
+        const g = Math.max(0, Math.min(255, 128 + tint.g * 5));
+        const b = Math.max(0, Math.min(255, 128 + tint.b * 5));
+        
+        return (r << 16) | (g << 8) | b;
+    }
+    
+    /**
+     * Destroy PixiJS resources (call when sprite sheet is no longer needed)
+     */
+    destroyPixiResources() {
+        if (this.pixiSpritesheet) {
+            this.pixiSpritesheet.destroy(true);
+            this.pixiSpritesheet = null;
+        }
+        if (this.pixiTexture) {
+            this.pixiTexture.destroy();
+            this.pixiTexture = null;
+        }
+        this.pixiFrameRects = [];
+        this.pixiFrameTextures = [];
+    }
+    
     draw(ctx, x, y, frame, options = {}) {
         if (frame < 0 || frame >= this.totalFrames) {
             return false;
@@ -81,13 +215,16 @@ class Sprite {
         
         const {
             alpha = 1.0,
-            flipX = false,
-            flipY = false,
             scale = 1.0,
-            rotation = 0,
             tint = null
         } = options;
         
+        // Detect if ctx is a PixiJS container
+        if (ctx && ctx.isPixiContainer) {
+            return this.drawPixi(ctx, x, y, frame, options);
+        }
+        
+        // Canvas 2D rendering (original path)
         // Get brush data (C++ Sprite.cpp lines 98-103)
         let sx = brush.sx;
         let sy = brush.sy;
@@ -129,164 +266,22 @@ class Sprite {
         
         // Set alpha
         ctx.globalAlpha = alpha;
-        
-        // If tint is specified, create a tinted version of the sprite
-        // Tints are RGB OFFSETS (addition), so check if any offset is non-zero
-        if (tint && (tint.r !== 0 || tint.g !== 0 || tint.b !== 0)) {
-            // Create temporary canvas for tinted sprite
-            const tempCanvas = document.createElement('canvas');
-            tempCanvas.width = szx;
-            tempCanvas.height = szy;
-            const tempCtx = tempCanvas.getContext('2d');
-            
-            // Draw the sprite region
-            tempCtx.drawImage(this.canvas, sx, sy, szx, szy, 0, 0, szx, szy);
-            
-            // Apply color multiplication to non-transparent pixels only
-            const imageData = tempCtx.getImageData(0, 0, szx, szy);
-            const pixels = imageData.data;
-            
-            for (let i = 0; i < pixels.length; i += 4) {
-                if (pixels[i + 3] > 0) { // Only tint non-transparent pixels
-                    // Ported from Sprite.cpp lines 2374-2385 (16-bit RGB565 color addition with lookup tables)
-                    // G_iAddTable31/63: clamp(sourceColor + offset, 1, maxValue)
-                    // We use 8-bit (0-255) instead of 5-bit/6-bit, so scale accordingly
-                    // Note: minimum is 1 (not 0) to prevent complete blackening - this is intentional in C++
-                    pixels[i + 0] = Math.max(15, Math.min(200, pixels[i + 0] + tint.r * 5)); // R
-                    pixels[i + 1] = Math.max(15, Math.min(200, pixels[i + 1] + tint.g * 5)); // G
-                    pixels[i + 2] = Math.max(15, Math.min(200, pixels[i + 2] + tint.b * 5)); // B
-                }
-            }
-            
-            tempCtx.putImageData(imageData, 0, 0);
-            
-            // Draw the tinted sprite
-            if (rotation !== 0 || flipX || flipY) {
-                ctx.translate(dX + dW / 2, dY + dH / 2);
-                if (rotation !== 0) ctx.rotate(rotation * Math.PI / 180);
-                if (flipX) ctx.scale(-1, 1);
-                if (flipY) ctx.scale(1, -1);
-                ctx.translate(-dW / 2, -dH / 2);
-                ctx.drawImage(tempCanvas, 0, 0, szx, szy, 0, 0, dW, dH);
-            } else {
-                ctx.drawImage(tempCanvas, 0, 0, szx, szy, dX, dY, dW, dH);
-            }
-        } else {
-            // No tint, draw normally
-            if (rotation !== 0 || flipX || flipY) {
-                ctx.translate(dX + dW / 2, dY + dH / 2);
-                if (rotation !== 0) ctx.rotate(rotation * Math.PI / 180);
-                if (flipX) ctx.scale(-1, 1);
-                if (flipY) ctx.scale(1, -1);
-                ctx.translate(-dW / 2, -dH / 2);
-                ctx.drawImage(this.canvas, sx, sy, szx, szy, 0, 0, dW, dH);
-            } else {
-                ctx.drawImage(this.canvas, sx, sy, szx, szy, dX, dY, dW, dH);
-            }
-        }
-        
-        ctx.restore();
-        
-        return true;
-    }
-    
-    /**
-     * Draw sprite with transparency effect
-     * @param {CanvasRenderingContext2D} ctx 
-     * @param {number} x 
-     * @param {number} y 
-     * @param {number} frame 
-     * @param {number} alphaPercent - 0-100
-     */
-    drawTransparent(ctx, x, y, frame, alphaPercent = 50) {
-        return this.draw(ctx, x, y, frame, { alpha: alphaPercent / 100 });
-    }
-    
-    /**
-     * Draw sprite with RGB tint
-     * @param {CanvasRenderingContext2D} ctx 
-     * @param {number} x 
-     * @param {number} y 
-     * @param {number} frame 
-     * @param {number} r - Red (0-255)
-     * @param {number} g - Green (0-255)
-     * @param {number} b - Blue (0-255)
-     */
-    drawWithTint(ctx, x, y, frame, r, g, b) {
-        return this.draw(ctx, x, y, frame, { tint: { r, g, b } });
-    }
-    
-    /**
-     * Draw sprite as shadow
-     * @param {CanvasRenderingContext2D} ctx 
-     * @param {number} x 
-     * @param {number} y 
-     * @param {number} frame 
-     */
-    drawShadow(ctx, x, y, frame) {
-        return this.draw(ctx, x, y, frame, { 
-            alpha: 0.3,
-            tint: { r: 0, g: 0, b: 0 }
-        });
-    }
-    
-    /**
-     * Check if point collides with sprite
-     * @param {number} x - Sprite X position
-     * @param {number} y - Sprite Y position
-     * @param {number} frame - Frame number
-     * @param {number} pointX - Point X
-     * @param {number} pointY - Point Y
-     */
-    checkCollision(x, y, frame, pointX, pointY) {
-        if (frame < 0 || frame >= this.totalFrames) {
+
+        // Canvas 2D: Use original bitmap (no color tinting support)
+        // For color tinting, use PixiJS mode instead
+        if (!this.bitmap) {
+            console.warn('Bitmap not ready for Canvas 2D rendering');
             return false;
         }
         
-        const brush = this.brushes[frame];
-        const dX = x + brush.pvx;
-        const dY = y + brush.pvy;
+        // Draw directly from bitmap
+        ctx.drawImage(this.bitmap, sx, sy, szx, szy, dX, dY, dW, dH);
+
         
-        // Simple bounding box collision
-        if (pointX >= dX && pointX < dX + brush.szx &&
-            pointY >= dY && pointY < dY + brush.szy) {
-            
-            // Check pixel-perfect collision
-            const localX = Math.floor(pointX - dX + brush.sx);
-            const localY = Math.floor(pointY - dY + brush.sy);
-            
-            if (localX >= 0 && localX < this.width && 
-                localY >= 0 && localY < this.height) {
-                
-                const idx = (localY * this.width + localX) * 4;
-                const alpha = this.imageData.data[idx + 3];
-                
-                return alpha > 0;
-            }
-        }
-        
-        return false;
+        ctx.restore();
+        return true;
     }
-    
-    /**
-     * Get bounding rectangle for frame
-     * @param {number} x 
-     * @param {number} y 
-     * @param {number} frame 
-     */
-    getBounds(x, y, frame) {
-        if (frame < 0 || frame >= this.totalFrames) {
-            return null;
-        }
-        
-        const brush = this.brushes[frame];
-        return {
-            x: x + brush.pvx,
-            y: y + brush.pvy,
-            width: brush.szx,
-            height: brush.szy
-        };
-    }
+
 }
 
 // Export for use in other modules

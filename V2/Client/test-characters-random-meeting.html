@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Helbreath - Random Characters Meeting Test</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: #1a1a1a;
+            color: #fff;
+        }
+        
+        #canvas-container {
+            position: relative;
+            display: inline-block;
+            background: #2a2a2a;
+            border: 2px solid #444;
+        }
+        
+        canvas {
+            display: block;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+        
+        #info-panel {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-family: 'Courier New', monospace;
+            max-width: 300px;
+        }
+        
+        .performance-mode {
+            color: #00ff00;
+            font-weight: bold;
+        }
+        
+        .legacy-mode {
+            color: #ff9900;
+            font-weight: bold;
+        }
+        
+        #controls {
+            margin-top: 20px;
+            padding: 15px;
+            background: #2a2a2a;
+            border: 2px solid #444;
+            border-radius: 5px;
+            display: inline-block;
+        }
+        
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        button:hover {
+            background: #45a049;
+        }
+        
+        button:disabled {
+            background: #666;
+            cursor: not-allowed;
+        }
+        
+        .stat-line {
+            margin: 5px 0;
+        }
+        
+        .character-list {
+            margin-top: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .character-item {
+            padding: 3px;
+            border-bottom: 1px solid #333;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎮 Helbreath - Random Characters Meeting Test</h1>
+    
+    <div id="canvas-container">
+        <div id="gameCanvas"></div>
+        <div id="info-panel">
+            <div class="stat-line">Color Tinting: <span id="color-tinting" class="legacy-mode">OFF (⚡ Faster)</span></div>
+            <div class="stat-line">FPS: <span id="fps">0</span></div>
+            <div class="stat-line">Active Characters: <span id="char-count">0</span></div>
+            <div class="stat-line">Total Generated: <span id="total-generated">0</span></div>
+            <div class="stat-line">Grids: <span id="grid-stats">-</span></div>
+            <div class="stat-line">Cache: <span id="cache-stats">-</span></div>
+            <div class="character-list" id="character-list"></div>
+        </div>
+    </div>
+    
+    <div id="controls">
+        <button id="startBtn">Start Spawning</button>
+        <button id="stopBtn" disabled>Stop Spawning</button>
+        <button id="clearBtn">Clear All</button>
+        <br>
+        <button id="spawnOneBtn">Spawn One Now</button>
+        <button id="spawn10Btn" style="background: #FF9800;">⚡ Spawn 10 Characters</button>
+        <button id="spawn50Btn" style="background: #F44336;">🔥 Spawn 50 Characters</button>
+        <button id="spawn100Btn" style="background: #9C27B0;">💥 Spawn 100 (No Return!)</button>
+        <br><br>
+        <button id="toggleColorTinting" style="background: #FF5722;">🎨 Enable Color Tinting</button>
+    </div>
+
+    <!-- PixiJS Library -->
+    <script src="https://cdn.jsdelivr.net/npm/pixi.js@8/dist/pixi.min.js"></script>
+    
+    <!-- Core Systems -->
+    <script src="src/core/Constants.js"></script>
+    <script src="src/core/Utils.js"></script>
+    <script src="src/resources/PakLoader.js"></script>
+    <script src="src/graphics/Sprite.js"></script>
+    
+    <!-- Graphics Systems -->
+    <script src="src/graphics/ColorMapper.js"></script>
+    
+    <!-- Resource Mappings -->
+    <script src="src/resources/CharacterPakMapping.js"></script>
+    <script src="src/resources/EquipmentPakMapping.js"></script>
+    <script src="src/resources/EquipmentPakNames.js"></script>
+    
+    <!-- Sprite Managers -->
+    <script src="src/resources/CharacterImagePool.js"></script>
+    <script src="src/resources/EquipmentsImagePool.js"></script>
+    
+    <!-- Character Entity (must load before systems that use it) -->
+    <script src="src/entities/Character.js"></script>
+    
+    <!-- Systems -->
+    <script src="src/entities/EquipmentSystem.js"></script>
+    <script src="src/systems/CharacterRandomGenerator.js"></script>
+    
+    <!-- Animation Systems (in renderers folder) -->
+    <script src="src/renderers/BodyAnimation.js"></script>
+    <script src="src/renderers/EquipmentsAnimation.js"></script>
+    <script src="src/renderers/BodyFrameMapper.js"></script>
+    <script src="src/renderers/EquipmentsFrameMapper.js"></script>
+    
+    <!-- Renderers -->
+    <script src="src/renderers/BodyRenderer.js"></script>
+    <script src="src/renderers/EquipmentsRenderer.js"></script>
+    <script src="src/renderers/CharacterVisualization.js"></script>
+    
+
+    <script>
+        // Initialize global sprite managers
+        const CHARACTER_SPRITE_MANAGER = new CharacterSpriteManager();
+        const EQUIPMENTS_SPRITE_MANAGER = new EquipmentsSpriteManager();
+        
+        // Test app
+        class RandomMeetingTest {
+            constructor() {
+                // Create PixiJS Application
+                this.app = new PIXI.Application();
+                this.pixiReady = false;
+                
+                this.randomGenerator = new CharacterRandomGenerator();
+                this.characters = [];
+                this.spawnPositions = [];
+                this.totalGenerated = 0;
+                
+                this.spawnInterval = 1000; // 1 second
+                this.spawnTimer = null;
+                this.isSpawning = false;
+                
+                // Will be set after PixiJS initializes
+                this.centerX = 800;
+                this.centerY = 600;
+                
+                this.lastTime = performance.now();
+                this.fps = 0;
+                this.frameCount = 0;
+                this.fpsTime = 0;
+                
+                // Grid system - smaller grid = more characters!
+                this.gridSize = 28;  // Smaller grids for more characters
+                this.grids = [];
+                this.initializeGrids();
+                
+                this.setupControls();
+            }
+            
+            initializeGrids() {
+                // Calculate grid dimensions dynamically
+                const width = 2400;  // Match canvas width
+                const height = 1600;  // Match canvas height
+                this.gridCols = Math.floor(width / this.gridSize);
+                this.gridRows = Math.floor(height / this.gridSize);
+                
+                //console.log(`📐 Grid system: ${this.gridCols} cols × ${this.gridRows} rows = ${this.gridCols * this.gridRows} grids`);
+                
+                // Initialize grid occupancy
+                for (let row = 0; row < this.gridRows; row++) {
+                    for (let col = 0; col < this.gridCols; col++) {
+                        this.grids.push({
+                            row,
+                            col,
+                            x: col * this.gridSize + this.gridSize / 2,
+                            y: row * this.gridSize + this.gridSize / 2,
+                            occupied: false,
+                            character: null
+                        });
+                    }
+                }
+            }
+            
+            getNextAvailableGrid() {
+                // Find first unoccupied grid
+                for (const grid of this.grids) {
+                    if (!grid.occupied) {
+                        return grid;
+                    }
+                }
+                return null;
+            }
+            
+            markGridOccupied(grid, character) {
+                grid.occupied = true;
+                grid.character = character;
+            }
+            
+            markGridFree(grid) {
+                grid.occupied = false;
+                grid.character = null;
+            }
+            
+            updateGridGraphics() {
+                if (!this.gridGraphics) return;
+                
+                // this.gridGraphics.clear();
+                
+                // // Grid lines
+                // this.gridGraphics.lineStyle(1, 0x333333, 1);
+                // for (let col = 0; col <= this.gridCols; col++) {
+                //     this.gridGraphics.moveTo(col * this.gridSize, 0);
+                //     this.gridGraphics.lineTo(col * this.gridSize, this.app.screen.height);
+                // }
+                // for (let row = 0; row <= this.gridRows; row++) {
+                //     this.gridGraphics.moveTo(0, row * this.gridSize);
+                //     this.gridGraphics.lineTo(this.app.screen.width, row * this.gridSize);
+                // }
+                
+                // // Occupied grids
+                // for (const grid of this.grids) {
+                //     if (grid.occupied) {
+                //         this.gridGraphics.beginFill(0x00ff00, 0.1);
+                //         this.gridGraphics.drawRect(
+                //             grid.col * this.gridSize,
+                //             grid.row * this.gridSize,
+                //             this.gridSize,
+                //             this.gridSize
+                //         );
+                //         this.gridGraphics.endFill();
+                //     }
+                // }
+            }
+            
+            async init() {
+                console.log('🎮 Initializing PixiJS...');
+                
+                // Initialize PixiJS with larger canvas for more characters
+                await this.app.init({
+                    width: 2400,
+                    height: 1600,
+                    backgroundColor: 0x2a2a2a,
+                    antialias: false,
+                    resolution: 1
+                });
+                
+                document.getElementById('gameCanvas').appendChild(this.app.canvas);
+                
+                // Update center coordinates
+                this.centerX = this.app.screen.width / 2;
+                this.centerY = this.app.screen.height / 2;
+                
+                console.log(`📐 Canvas: ${this.app.screen.width}×${this.app.screen.height}, Center: (${this.centerX}, ${this.centerY})`);
+                
+                // Create persistent grid graphics (drawn once, updated only when grids change)
+                this.gridGraphics = new PIXI.Graphics();
+                this.app.stage.addChild(this.gridGraphics);
+                
+                // Create main container for all characters
+                this.mainContainer = new PIXI.Container();
+                this.mainContainer.isPixiContainer = true;  // Mark for Sprite detection
+                this.app.stage.addChild(this.mainContainer);
+                
+                // Draw initial grid
+                this.updateGridGraphics();
+                
+                this.pixiReady = true;
+                
+                console.log('🎮 Loading sprites...');
+                
+                // Load all sprites
+                await CHARACTER_SPRITE_MANAGER.loadAll();
+                await EQUIPMENTS_SPRITE_MANAGER.loadAll();
+                
+                console.log('✅ All sprites loaded!');
+                
+                // Start render loop
+                this.app.ticker.add(() => this.render());
+            }
+            
+            setupControls() {
+                document.getElementById('startBtn').addEventListener('click', () => this.startSpawning());
+                document.getElementById('stopBtn').addEventListener('click', () => this.stopSpawning());
+                document.getElementById('clearBtn').addEventListener('click', () => this.clearAll());
+                document.getElementById('spawnOneBtn').addEventListener('click', () => this.spawnOneCharacter());
+                document.getElementById('spawn10Btn').addEventListener('click', () => this.spawnMultiple(10));
+                document.getElementById('spawn50Btn').addEventListener('click', () => this.spawnMultiple(50));
+                document.getElementById('spawn100Btn').addEventListener('click', () => this.spawnMultiplePermanent(100));
+                document.getElementById('toggleColorTinting').addEventListener('click', () => this.toggleColorTinting());
+                
+                this.updateColorTintingDisplay();
+            }
+            
+            spawnMultiple(count) {
+                console.log(`⚡ Spawning ${count} characters...`);
+                for (let i = 0; i < count; i++) {
+                    this.spawnOneCharacter();
+                }
+                console.log(`✅ Spawned ${count} characters!`);
+            }
+            
+            spawnMultiplePermanent(count) {
+                console.log(`💥 Spawning ${count} characters to grids...`);
+                let spawned = 0;
+                for (let i = 0; i < count; i++) {
+                    const result = this.spawnPermanentCharacter();
+                    if (result) spawned++;
+                }
+                console.log(`✅ Spawned ${spawned}/${count} characters to grids`);
+                
+                const occupiedGrids = this.grids.filter(g => g.occupied).length;
+                console.log(`📊 Grid occupancy: ${occupiedGrids}/${this.grids.length}`);
+            }
+            
+            spawnPermanentCharacter() {
+                // Get next available grid
+                const targetGrid = this.getNextAvailableGrid();
+                if (!targetGrid) {
+                    console.warn('⚠️ No available grid slots!');
+                    return false;
+                }
+                
+                // Generate random character configuration
+                const config = this.randomGenerator.generateRandomCharacter();
+                
+                // Create character
+                const charName = `Char_${this.totalGenerated + 1}`;
+                const character = this.randomGenerator.createCharacterFromConfig(charName, config);
+                
+                // Spawn outside canvas (random edge)
+                const width = this.app?.screen?.width || 1600;
+                const height = this.app?.screen?.height || 1200;
+                const spawnPos = this.randomGenerator.generateOffScreenPosition(
+                    width,
+                    height,
+                    50
+                );
+                character.x = spawnPos.x;
+                character.y = spawnPos.y;
+                character.direction = this.getDirectionToPoint(spawnPos.x, spawnPos.y, targetGrid.x, targetGrid.y);
+                
+                // Create visualization
+                const visualization = new CharacterVisualization();
+                
+                visualization.setMode('running', character.appr2);
+                
+                // Random direction rotation (either +1 or -1, consistent for this character)
+                const directionRotation = Math.random() > 0.5 ? 1 : -1;
+                
+                // Store character
+                const charData = {
+                    character,
+                    visualization,
+                    targetGrid,
+                    state: 'running-to-grid',
+                    speed: 3,  // Running speed
+                    isRunning: true,
+                    config,
+                    directionRotation,  // +1 or -1
+                    currentPose: null,
+                    poseStartTime: 0
+                };
+                
+                // Mark grid as occupied
+                this.markGridOccupied(targetGrid, character);
+                
+                this.characters.push(charData);
+                this.totalGenerated++;
+                this.updateCharacterList();
+                
+                if (this.totalGenerated % 25 === 0) {
+                    console.log(`✨ Spawned ${charName} → Grid (${targetGrid.col}, ${targetGrid.row})`);
+                }
+                
+                return true;
+            }
+            
+            getDirectionToPoint(x1, y1, x2, y2) {
+                const dx = x2 - x1;
+                const dy = y2 - y1;
+                const angle = Math.atan2(dy, dx);
+                
+                // Convert to 8-direction
+                let dir = Math.round((angle + Math.PI) / (Math.PI / 4)) % 8;
+                if (dir < 0) dir += 8;
+                
+                // Map to Helbreath direction system
+                const dirMap = [6, 7, 0, 1, 2, 3, 4, 5];
+                return dirMap[dir];
+            }
+            
+            updateGridCharacter(charData, animUpdate, deltaTime) {
+                const char = charData.character;
+                
+                // If no current pose, pick a random one
+                if (!charData.currentPose) {
+                    const staticPoses = ['attacking', 'casting', 'getting-item', 'damaged'];
+                    charData.currentPose = staticPoses[Math.floor(Math.random() * staticPoses.length)];
+                    charData.visualization.setMode(charData.currentPose, char.appr2);
+                    charData.poseStartTime = performance.now();
+                    //console.log(`🎭 ${char.name} started pose: ${charData.currentPose}`);
+                }
+                
+                // Check if pose animation completed a full cycle
+                if (animUpdate && animUpdate.cycleComplete) {
+                    // Rotate direction
+                    char.direction = (char.direction + charData.directionRotation + 8) % 8;
+                    
+                    // Pick new random pose
+                    const staticPoses = ['attacking', 'casting', 'getting-item', 'damaged'];
+                    charData.currentPose = staticPoses[Math.floor(Math.random() * staticPoses.length)];
+                    charData.visualization.setMode(charData.currentPose, char.appr2);
+                    
+                    //console.log(`🔄 ${char.name} rotated to dir ${char.direction}, new pose: ${charData.currentPose}`);
+                }
+            }
+            
+            toggleColorTinting() {
+                window.ENABLE_COLOR_TINTING = !window.ENABLE_COLOR_TINTING;
+                this.updateColorTintingDisplay();
+                
+                // Update button text
+                const btn = document.getElementById('toggleColorTinting');
+                if (window.ENABLE_COLOR_TINTING) {
+                    btn.textContent = '🎨 Disable Color Tinting (Boost FPS)';
+                } else {
+                    btn.textContent = '🎨 Enable Color Tinting';
+                }
+                
+                //console.log(`🎨 Color tinting: ${window.ENABLE_COLOR_TINTING ? 'ENABLED' : 'DISABLED'}`);
+            }
+            
+            updateColorTintingDisplay() {
+                const tintEl = document.getElementById('color-tinting');
+                if (window.ENABLE_COLOR_TINTING) {
+                    tintEl.textContent = 'ON';
+                    tintEl.className = 'performance-mode';
+                } else {
+                    tintEl.textContent = 'OFF (⚡ Faster)';
+                    tintEl.className = 'legacy-mode';
+                }
+            }
+            
+            startSpawning() {
+                if (this.isSpawning) return;
+                
+                this.isSpawning = true;
+                document.getElementById('startBtn').disabled = true;
+                document.getElementById('stopBtn').disabled = false;
+                
+                // Spawn first character immediately
+                this.spawnOneCharacter();
+                
+                // Then spawn one per interval
+                this.spawnTimer = setInterval(() => {
+                    this.spawnOneCharacter();
+                }, this.spawnInterval);
+                
+                //console.log('▶️ Started spawning characters every', this.spawnInterval, 'ms');
+            }
+            
+            stopSpawning() {
+                if (!this.isSpawning) return;
+                
+                this.isSpawning = false;
+                document.getElementById('startBtn').disabled = false;
+                document.getElementById('stopBtn').disabled = true;
+                
+                if (this.spawnTimer) {
+                    clearInterval(this.spawnTimer);
+                    this.spawnTimer = null;
+                }
+                
+                console.log('⏸️ Stopped spawning characters');
+            }
+            
+            clearAll() {
+                this.characters = [];
+                this.spawnPositions = [];
+                this.updateCharacterList();
+                console.log('🗑️ Cleared all characters');
+            }
+            
+            spawnOneCharacter() {
+                // Generate random character configuration
+                const config = this.randomGenerator.generateRandomCharacter();
+                
+                // Find valid spawn position
+                const width = this.app?.screen?.width || 1600;
+                const height = this.app?.screen?.height || 1200;
+                const spawnPos = this.randomGenerator.generateValidOffScreenPosition(
+                    width,
+                    height,
+                    this.spawnPositions,
+                    10
+                );
+                
+                if (!spawnPos) {
+                    console.warn('⚠️ Could not find valid spawn position');
+                    return;
+                }
+                
+                // Create character
+                const charName = `Char_${this.totalGenerated + 1}`;
+                const character = this.randomGenerator.createCharacterFromConfig(charName, config);
+                
+                // Set position
+                character.x = spawnPos.x;
+                character.y = spawnPos.y;
+                character.direction = this.getDirectionToCenter(spawnPos.x, spawnPos.y);
+                
+                // Decide if running or walking
+                const isRunning = Math.random() > 0.5;
+                const speed = isRunning ? 3 : 1.5;
+                
+                // Create visualization based on performance mode
+                const visualization = this.useOptimizedRenderer ? 
+                    new OptimizedCharacterVisualization() : 
+                    new CharacterVisualization();
+                    
+                const animationMode = isRunning ? 'running' : 'walking';
+                
+                // Set mode based on combat mode and weapon
+                if (config.combatMode === 'violent' && config.equipment.weapon > 0) {
+                    visualization.setMode(animationMode === 'running' ? 'running-violent' : 'walking-violent', character.appr2);
+                } else {
+                    visualization.setMode(animationMode === 'running' ? 'running' : 'walking', character.appr2);
+                }
+                
+                // Store character data
+                const charData = {
+                    character,
+                    visualization,
+                    spawnPos: { ...spawnPos },
+                    state: 'moving-to-center',
+                    speed,
+                    isRunning,
+                    config
+                };
+                
+                this.characters.push(charData);
+                this.spawnPositions.push(spawnPos);
+                this.totalGenerated++;
+                
+                this.updateCharacterList();
+                
+                console.log(`✨ Spawned ${charName} (${config.gender}, ${config.skin}) at (${Math.floor(spawnPos.x)}, ${Math.floor(spawnPos.y)})`);
+            }
+            
+            getDirectionToCenter(x, y) {
+                const dx = this.centerX - x;
+                const dy = this.centerY - y;
+                const angle = Math.atan2(dy, dx);
+                
+                // Convert angle to 8-direction index (0-7)
+                // 0=N, 1=NE, 2=E, 3=SE, 4=S, 5=SW, 6=W, 7=NW
+                let dir = Math.round((angle + Math.PI) / (Math.PI / 4)) % 8;
+                if (dir < 0) dir += 8;
+                
+                // Map to Helbreath direction system
+                // Helbreath: 0=S, 1=SW, 2=W, 3=NW, 4=N, 5=NE, 6=E, 7=SE
+                const dirMap = [6, 7, 0, 1, 2, 3, 4, 5]; // Convert from standard to HB
+                return dirMap[dir];
+            }
+            
+            update(deltaTime) {
+                const dt = deltaTime / 1000; // Convert to seconds
+                
+                for (let i = this.characters.length - 1; i >= 0; i--) {
+                    const charData = this.characters[i];
+                    const char = charData.character;
+                    
+                    // Update animation
+                    const animUpdate = charData.visualization.update(deltaTime);
+                    
+                    if (charData.state === 'running-to-grid') {
+                        // Move towards target grid
+                        const dx = charData.targetGrid.x - char.x;
+                        const dy = charData.targetGrid.y - char.y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+                        
+                        // Check if close enough to start walking (3-4 grids away)
+                        const walkDistance = this.gridSize * 3.5;
+                        
+                        if (distance <= walkDistance && charData.state === 'running-to-grid') {
+                            // Switch to walking
+                            charData.state = 'walking-to-grid';
+                            charData.speed = 1.5;
+                            charData.visualization.setMode('walking', char.appr2);
+                        }
+                        
+                        if (distance > 5) {
+                            const moveX = (dx / distance) * charData.speed;
+                            const moveY = (dy / distance) * charData.speed;
+                            char.x += moveX;
+                            char.y += moveY;
+                            char.direction = this.getDirectionToPoint(char.x, char.y, charData.targetGrid.x, charData.targetGrid.y);
+                        } else {
+                            // Reached grid
+                            char.x = charData.targetGrid.x;
+                            char.y = charData.targetGrid.y;
+                            char.direction = 4; // Turn to North
+                            charData.state = 'in-grid';
+                            charData.visualization.setMode('idle', char.appr2);
+                            charData.poseStartTime = performance.now();
+                            //console.log(`✅ ${char.name} reached grid`);
+                        }
+                    } else if (charData.state === 'walking-to-grid') {
+                        // Continue walking to grid
+                        const dx = charData.targetGrid.x - char.x;
+                        const dy = charData.targetGrid.y - char.y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+                        
+                        if (distance > 5) {
+                            const moveX = (dx / distance) * charData.speed;
+                            const moveY = (dy / distance) * charData.speed;
+                            char.x += moveX;
+                            char.y += moveY;
+                            char.direction = this.getDirectionToPoint(char.x, char.y, charData.targetGrid.x, charData.targetGrid.y);
+                        } else {
+                            // Reached grid
+                            char.x = charData.targetGrid.x;
+                            char.y = charData.targetGrid.y;
+                            char.direction = 4; // Turn to North
+                            charData.state = 'in-grid';
+                            charData.visualization.setMode('idle', char.appr2);
+                            charData.poseStartTime = performance.now();
+                        }
+                    } else if (charData.state === 'in-grid') {
+                        // Character is in grid - cycle poses
+                        this.updateGridCharacter(charData, animUpdate, deltaTime);
+                    } else if (charData.state === 'moving-to-center') {
+                        // Move towards center
+                        const dx = this.centerX - char.x;
+                        const dy = this.centerY - char.y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+                        
+                        if (distance > 5) {
+                            const moveX = (dx / distance) * charData.speed;
+                            const moveY = (dy / distance) * charData.speed;
+                            
+                            char.x += moveX;
+                            char.y += moveY;
+                            
+                            // Update direction
+                            char.direction = this.getDirectionToCenter(char.x, char.y);
+                        } else {
+                            // Reached center, start moving back
+                            charData.state = 'moving-back';
+                            char.direction = this.getDirectionToCenter(this.centerX, this.centerY);
+                            
+                            // Flip direction (opposite)
+                            char.direction = (char.direction + 4) % 8;
+                        }
+                    } else if (charData.state === 'moving-back') {
+                        // Move back to spawn position
+                        const dx = charData.spawnPos.x - char.x;
+                        const dy = charData.spawnPos.y - char.y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+                        
+                        if (distance > 5) {
+                            const moveX = (dx / distance) * charData.speed;
+                            const moveY = (dy / distance) * charData.speed;
+                            
+                            char.x += moveX;
+                            char.y += moveY;
+                        } else {
+                            // Reached spawn position, remove character
+                            this.characters.splice(i, 1);
+                            
+                            // Remove from spawn positions after a delay to allow new spawns
+                            setTimeout(() => {
+                                const idx = this.spawnPositions.findIndex(
+                                    p => p.x === charData.spawnPos.x && p.y === charData.spawnPos.y
+                                );
+                                if (idx !== -1) {
+                                    this.spawnPositions.splice(idx, 1);
+                                }
+                            }, 2000);
+                            
+                            this.updateCharacterList();
+                        }
+                    }
+                }
+            }
+            
+            render() {
+                if (!this.pixiReady) return;
+                
+                const now = performance.now();
+                const deltaTime = now - this.lastTime;
+                this.lastTime = now;
+                
+                // Update FPS
+                this.frameCount++;
+                this.fpsTime += deltaTime;
+                if (this.fpsTime >= 1000) {
+                    this.fps = Math.round(this.frameCount * 1000 / this.fpsTime);
+                    document.getElementById('fps').textContent = this.fps;
+                    this.frameCount = 0;
+                    this.fpsTime = 0;
+                    
+                    // Update cache stats
+                    document.getElementById('cache-stats').textContent = 'N/A';
+                }
+                
+                // Update game state
+                this.update(deltaTime);
+                
+                // Return sprites to pool before clearing
+                const children = this.mainContainer.children;
+                for (let i = children.length - 1; i >= 0; i--) {
+                    const child = children[i];
+                    if (child instanceof PIXI.Sprite) {
+                        window.PIXI_SPRITE_POOL.release(child);
+                    }
+                }
+                
+                // Clear container each frame
+                this.mainContainer.removeChildren();
+                
+                // Update grid graphics only when needed (optimize: only every 10 frames or when grids change)
+                if (!this.gridUpdateCounter) this.gridUpdateCounter = 0;
+                this.gridUpdateCounter++;
+                if (this.gridUpdateCounter >= 10) {
+                    this.updateGridGraphics();
+                    this.gridUpdateCounter = 0;
+                }
+                
+                // Sort characters by draw order (back to front, right to left on same row)
+                // Avoid array spread (faster to sort in place)
+                this.characters.sort((a, b) => {
+                    const dy = a.character.y - b.character.y;
+                    // Sort by Y position first (back to front)
+                    if (dy > 1 || dy < -1) {
+                        return dy;
+                    }
+                    // Same Y, sort by X (right to left - higher X draws first)
+                    return b.character.x - a.character.x;
+                });
+                
+                // Render characters in sorted order (sprites recreated and added each frame)
+                for (let i = 0; i < this.characters.length; i++) {
+                    const charData = this.characters[i];
+                    const char = charData.character;
+                    charData.visualization.render(this.mainContainer, char.x, char.y, char);
+                }
+                
+                // Update stats
+                document.getElementById('char-count').textContent = this.characters.length;
+                document.getElementById('total-generated').textContent = this.totalGenerated;
+                
+                const occupiedGrids = this.grids.filter(g => g.occupied).length;
+                document.getElementById('grid-stats').textContent = `${occupiedGrids}/${this.grids.length} occupied`;
+            }
+            
+            updateCharacterList() {
+                const listEl = document.getElementById('character-list');
+                listEl.innerHTML = '';
+                
+                for (const charData of this.characters) {
+                    const char = charData.character;
+                    const config = charData.config;
+                    
+                    const item = document.createElement('div');
+                    item.className = 'character-item';
+                    item.innerHTML = `
+                        <strong>${char.name}</strong>: 
+                        ${config.gender} ${config.skin}, 
+                        Weapon:${config.equipment.weapon}, 
+                        State:${charData.state}
+                    `;
+                    listEl.appendChild(item);
+                }
+            }
+        }
+        
+        // Initialize and run test
+        const test = new RandomMeetingTest();
+        test.init().catch(err => {
+            console.error('❌ Failed to initialize test:', err);
+        });
+    </script>
+</body>
+</html>
+

@@ -5,7 +5,6 @@
  * Loads equipment sprites (underwear, armor, weapons, etc.) at initialization
  * Provides efficient sprite lookup by metadata
  */
-
 class EquipmentsSpriteManager {
     constructor() {
         this.pakLoader = new PakLoader();
@@ -274,7 +273,8 @@ class EquipmentsSpriteManager {
                             // Create sprite with black pixel filtering enabled
                             // This fixes buggy weapon sprites (Axes, PickAxe) that have black body masks
                             const spriteObj = new Sprite(imageData, `${pakInfo.pakName}[${pakIndex}]`, {
-                                filterBlackPixels: true
+                                filterBlackPixels: true,
+                                colorMapper: ColorMapper.WEAPON_COLOR_OFFSETS
                             });
                             
                             // Store with composite key: "weapon:gender:weaponType:pose:direction"
@@ -433,7 +433,8 @@ class EquipmentsSpriteManager {
                     try {
                         // Load sprite image (contains 8 direction frames)
                         const imageData = await pak.loadImage(pakIndex);
-                        const spriteObj = new Sprite(imageData, `${pakInfo.pakName}[${pakIndex}]`);
+                        const spriteObj = new Sprite(imageData, `${pakInfo.pakName}[${pakIndex}]`, 
+                            {colorMapper: ColorMapper.EQUIPMENT_COLOR_OFFSETS});
                         
                         // Store with composite key: "armor:gender:category:armorId:pose"
                         const key = this._makeKey('armor', pakInfo.gender, pakInfo.category, pakInfo.id, pose);

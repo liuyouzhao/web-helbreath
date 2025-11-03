@@ -5,7 +5,6 @@
  * Loads all character sprites (bodies and hair) at initialization
  * Provides efficient sprite lookup by metadata (type, gender, skin, pose, direction)
  */
-
 class CharacterSpriteManager {
     constructor() {
         this.pakLoader = new PakLoader();
@@ -146,7 +145,7 @@ class CharacterSpriteManager {
                     try {
                         // Load sprite image - ONE image = ONE hair style at ONE pose
                         const imageData = await pak.loadImage(pakIndex);
-                        const sprite = new Sprite(imageData, mapping.pakName);
+                        const sprite = new Sprite(imageData, mapping.pakName, {tint: ColorMapper.HAIR_COLOR_OFFSETS});
                         
                         // Store with composite key: "hair:gender:hairStyle:pose"
                         const key = this._makeKey('hair', mapping.gender, hairStyle, pose);

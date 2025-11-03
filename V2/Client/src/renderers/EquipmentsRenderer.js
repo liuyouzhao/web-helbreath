@@ -8,7 +8,6 @@ class EquipmentsRenderer {
     constructor() {
         // Systems for rendering calculations (no sprite loading)
         this.equipmentSystem = new EquipmentSystem();
-        this.colorMapper = new ColorMapper();
         this.equipmentPakNames = new EquipmentPakNames();
         this.frameMapper = new EquipmentsFrameMapper();
     }
@@ -102,7 +101,7 @@ class EquipmentsRenderer {
             return null;  // No color tint
         }
         
-        return this.colorMapper.getEquipmentColorRGB(colorIndex);
+        return colorIndex;
     }
     
     /**
@@ -145,7 +144,7 @@ class EquipmentsRenderer {
         const weaponFrame = this.frameMapper.getMaterializedWeaponFrame(character.direction, frame, weaponSprite.totalFrames);
         
         // Draw weapon with optional color tint
-        const options = weaponColor ? { tint: weaponColor } : {};
+        const options = weaponColor ? { tint: ColorMapper.WEAPON_COLOR_OFFSETS[weaponColor] } : {};
         weaponSprite.draw(ctx, x, y, weaponFrame, options);
     }
     
@@ -179,8 +178,8 @@ class EquipmentsRenderer {
         );
         
         // Get armor color if applicable
-        const armorColor = this.getArmorColor(character, category);
-        const options = armorColor ? { tint: armorColor } : {};
+        const armorColorIndex = this.getArmorColorIndex(character, category);
+        const options = armorColorIndex ? { tint: ColorMapper.EQUIPMENT_COLOR_OFFSETS[armorColorIndex] } : {};
         
         armorSprite.draw(ctx, x, y, armorFrame, options);
     }
@@ -235,14 +234,53 @@ class EquipmentsRenderer {
     
     /**
      * Get armor color from character
+     * From Game.cpp and EquipmentSystem.decodeApprColor():
+     * apprColor bit structure:
+     *   - Bits 0-3: helmet color
+     *   - Bits 4-7: boots color
+     *   - Bits 8-11: leggings color
+     *   - Bits 12-15: arms/shirt color
+     *   - Bits 16-19: mantle color
+     *   - Bits 20-23: armor/body color
+     *   - Bits 24-27: shield color
+     *   - Bits 28-31: weapon color
+     * 
      * @param {Character} character
      * @param {string} category - Armor category
      * @returns {Object|null} - RGB offset or null
      */
-    getArmorColor(character, category) {
-        // TODO: Implement armor color system
-        // Armor colors are stored in apprColor similar to weapons
-        return null;
+    getArmorColorIndex(character, category) {
+        const apprColor = character.apprColor || 0;
+        let colorIndex = 0;
+        
+        switch (category) {
+            case 'helmet':
+                colorIndex = (apprColor) & 0x0F;  // Bits 0-3
+                break;
+            case 'boots':
+                colorIndex = (apprColor >> 4) & 0x0F;  // Bits 4-7
+                break;
+            case 'legs':
+                colorIndex = (apprColor >> 8) & 0x0F;  // Bits 8-11
+                break;
+            case 'shirt':
+                colorIndex = (apprColor >> 12) & 0x0F;  // Bits 12-15
+                break;
+            case 'mantle':
+                colorIndex = (apprColor >> 16) & 0x0F;  // Bits 16-19
+                break;
+            case 'body':
+                colorIndex = (apprColor >> 20) & 0x0F;  // Bits 20-23
+                break;
+            default:
+                return null;
+        }
+        
+        if (colorIndex === 0) {
+            return null;  // No color tint
+        }
+        
+        return colorIndex;
     }
 }
 

@@ -26,10 +26,16 @@ class CharacterVisualization {
     /**
      * Update animation state
      * @param {number} deltaTime - Time since last update in ms
+     * @returns {Object} - { currentFrame: number, cycleComplete: boolean }
      */
     update(deltaTime) {
-        this.bodyAnimation.update(deltaTime);
-        this.equipmentsAnimation.update(deltaTime);
+        const bodyUpdate = this.bodyAnimation.update(deltaTime);
+        const equipUpdate = this.equipmentsAnimation.update(deltaTime);
+        
+        return {
+            currentFrame: this.bodyAnimation.getCurrentFrame(),
+            cycleComplete: bodyUpdate.cycleComplete && equipUpdate.cycleComplete
+        };
     }
     
     /**

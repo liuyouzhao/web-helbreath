@@ -226,6 +226,125 @@
         <!-- Armor Settings -->
         <h3 style="color: #00ff00; margin-top: 20px;">🛡️ Armor & Clothing</h3>
         
+        <!-- Armor Colors Section -->
+        <div style="background: rgba(0,255,0,0.1); padding: 10px; margin: 10px 0; border-radius: 5px;">
+            <h4 style="color: #00ff00; margin: 0 0 10px 0;">🎨 Armor Colors</h4>
+            
+            <div class="control-group">
+                <label>Body Armor Color</label>
+                <select id="bodyArmorColor" onchange="updateCharacter()">
+                    <option value="0" selected>0 - No Color</option>
+                    <option value="1">1 - Indigo Blue</option>
+                    <option value="2">2 - Custom</option>
+                    <option value="3">3 - Gold</option>
+                    <option value="4">4 - Crimson</option>
+                    <option value="5">5 - Green</option>
+                    <option value="6">6 - Gray</option>
+                    <option value="7">7 - Aqua</option>
+                    <option value="8">8 - Pink</option>
+                    <option value="9">9 - Violet</option>
+                    <option value="10">10 - Blue</option>
+                    <option value="11">11 - Tan</option>
+                    <option value="12">12 - Khaki</option>
+                </select>
+            </div>
+            
+            <div class="control-group">
+                <label>Helmet Color</label>
+                <select id="helmetColor" onchange="updateCharacter()">
+                    <option value="0" selected>0 - No Color</option>
+                    <option value="1">1 - Indigo Blue</option>
+                    <option value="2">2 - Custom</option>
+                    <option value="3">3 - Gold</option>
+                    <option value="4">4 - Crimson</option>
+                    <option value="5">5 - Green</option>
+                    <option value="6">6 - Gray</option>
+                    <option value="7">7 - Aqua</option>
+                    <option value="8">8 - Pink</option>
+                    <option value="9">9 - Violet</option>
+                    <option value="10">10 - Blue</option>
+                    <option value="11">11 - Tan</option>
+                    <option value="12">12 - Khaki</option>
+                </select>
+            </div>
+            
+            <div class="control-group">
+                <label>Mantle Color</label>
+                <select id="mantleColor" onchange="updateCharacter()">
+                    <option value="0" selected>0 - No Color</option>
+                    <option value="1">1 - Indigo Blue</option>
+                    <option value="2">2 - Custom</option>
+                    <option value="3">3 - Gold</option>
+                    <option value="4">4 - Crimson</option>
+                    <option value="5">5 - Green</option>
+                    <option value="6">6 - Gray</option>
+                    <option value="7">7 - Aqua</option>
+                    <option value="8">8 - Pink</option>
+                    <option value="9">9 - Violet</option>
+                    <option value="10">10 - Blue</option>
+                    <option value="11">11 - Tan</option>
+                    <option value="12">12 - Khaki</option>
+                </select>
+            </div>
+            
+            <div class="control-group">
+                <label>Leggings Color</label>
+                <select id="leggingsColor" onchange="updateCharacter()">
+                    <option value="0" selected>0 - No Color</option>
+                    <option value="1">1 - Indigo Blue</option>
+                    <option value="2">2 - Custom</option>
+                    <option value="3">3 - Gold</option>
+                    <option value="4">4 - Crimson</option>
+                    <option value="5">5 - Green</option>
+                    <option value="6">6 - Gray</option>
+                    <option value="7">7 - Aqua</option>
+                    <option value="8">8 - Pink</option>
+                    <option value="9">9 - Violet</option>
+                    <option value="10">10 - Blue</option>
+                    <option value="11">11 - Tan</option>
+                    <option value="12">12 - Khaki</option>
+                </select>
+            </div>
+            
+            <div class="control-group">
+                <label>Boots Color</label>
+                <select id="bootsColor" onchange="updateCharacter()">
+                    <option value="0" selected>0 - No Color</option>
+                    <option value="1">1 - Indigo Blue</option>
+                    <option value="2">2 - Custom</option>
+                    <option value="3">3 - Gold</option>
+                    <option value="4">4 - Crimson</option>
+                    <option value="5">5 - Green</option>
+                    <option value="6">6 - Gray</option>
+                    <option value="7">7 - Aqua</option>
+                    <option value="8">8 - Pink</option>
+                    <option value="9">9 - Violet</option>
+                    <option value="10">10 - Blue</option>
+                    <option value="11">11 - Tan</option>
+                    <option value="12">12 - Khaki</option>
+                </select>
+            </div>
+            
+            <div class="control-group">
+                <label>Shirt/Arms Color</label>
+                <select id="shirtColor" onchange="updateCharacter()">
+                    <option value="0" selected>0 - No Color</option>
+                    <option value="1">1 - Indigo Blue</option>
+                    <option value="2">2 - Custom</option>
+                    <option value="3">3 - Gold</option>
+                    <option value="4">4 - Crimson</option>
+                    <option value="5">5 - Green</option>
+                    <option value="6">6 - Gray</option>
+                    <option value="7">7 - Aqua</option>
+                    <option value="8">8 - Pink</option>
+                    <option value="9">9 - Violet</option>
+                    <option value="10">10 - Blue</option>
+                    <option value="11">11 - Tan</option>
+                    <option value="12">12 - Khaki</option>
+                </select>
+            </div>
+        </div>
+        
         <div class="control-group">
             <label>👕 Body Armor</label>
             <select id="bodyArmor" onchange="updateCharacter()">
@@ -474,6 +593,14 @@
             const boots = parseInt(document.getElementById('boots').value);
             const mantle = parseInt(document.getElementById('mantle').value);
             
+            // Armor color selections
+            const bodyArmorColor = parseInt(document.getElementById('bodyArmorColor').value);
+            const helmetColor = parseInt(document.getElementById('helmetColor').value);
+            const mantleColor = parseInt(document.getElementById('mantleColor').value);
+            const leggingsColor = parseInt(document.getElementById('leggingsColor').value);
+            const bootsColor = parseInt(document.getElementById('bootsColor').value);
+            const shirtColor = parseInt(document.getElementById('shirtColor').value);
+            
             // Create character object with required constructor parameters
             character = new Character('custom-1', 'Custom Character', 'player', gender, skin);
             character.x = 400;
@@ -520,8 +647,17 @@
             //   - Bits 12-15 (0xF000): Boots
             character.appr4 = (boots << 12) | (mantle << 8);
             
-            // apprColor: bits 28-31 = weapon color
-            character.apprColor = (weaponColor << 28);
+            // apprColor: All equipment colors
+            // Bits 0-3: helmet color
+            // Bits 4-7: boots color
+            // Bits 8-11: leggings color
+            // Bits 12-15: arms/shirt color
+            // Bits 16-19: mantle color
+            // Bits 20-23: armor/body color
+            // Bits 24-27: shield color (not used here)
+            // Bits 28-31: weapon color
+            character.apprColor = (weaponColor << 28) | (bodyArmorColor << 20) | (mantleColor << 16) | 
+                                  (shirtColor << 12) | (leggingsColor << 8) | (bootsColor << 4) | helmetColor;
             
             // Set initial animation mode
             character.setMode(animation);
@@ -530,6 +666,7 @@
             console.log('✅ Character created:', {
                 gender, skin, hairStyle, hairColor, underwearStyle, weaponType, weaponColor, combatMode,
                 bodyArmor, helmet, shirt, leggings, boots, mantle,
+                colors: { bodyArmorColor, helmetColor, mantleColor, leggingsColor, bootsColor, shirtColor, weaponColor },
                 appr1: '0x' + character.appr1.toString(16), 
                 appr2: '0x' + character.appr2.toString(16), 
                 appr3: '0x' + character.appr3.toString(16),
@@ -565,6 +702,14 @@
             const boots = (character.appr4 >> 12) & 0x000F;
             const mantle = (character.appr4 >> 8) & 0x000F;
             
+            // Parse armor colors from apprColor
+            const helmetColor = (character.apprColor) & 0x0F;
+            const bootsColor = (character.apprColor >> 4) & 0x0F;
+            const leggingsColor = (character.apprColor >> 8) & 0x0F;
+            const shirtColor = (character.apprColor >> 12) & 0x0F;
+            const mantleColor = (character.apprColor >> 16) & 0x0F;
+            const bodyArmorColor = (character.apprColor >> 20) & 0x0F;
+            
             const combatMode = (character.appr2 & 0xF000) !== 0 ? 'Violent' : 'Peaceful';
             
             document.getElementById('displayGender').textContent = character.gender;
@@ -576,14 +721,14 @@
             document.getElementById('displayFrame').textContent = characterVisualization.getCurrentFrame();
             document.getElementById('displayDirection').textContent = character.direction;
             
-            // Display armor info
+            // Display armor info with colors
             const armorInfo = [];
-            if (shirt > 0) armorInfo.push(`Shirt:${shirt}`);
-            if (bodyArmor > 0) armorInfo.push(`Body:${bodyArmor}`);
-            if (helmet > 0) armorInfo.push(`Helm:${helmet}`);
-            if (leggings > 0) armorInfo.push(`Legs:${leggings}`);
-            if (boots > 0) armorInfo.push(`Boots:${boots}`);
-            if (mantle > 0) armorInfo.push(`Mantle:${mantle}`);
+            if (shirt > 0) armorInfo.push(`Shirt:${shirt}(C${shirtColor})`);
+            if (bodyArmor > 0) armorInfo.push(`Body:${bodyArmor}(C${bodyArmorColor})`);
+            if (helmet > 0) armorInfo.push(`Helm:${helmet}(C${helmetColor})`);
+            if (leggings > 0) armorInfo.push(`Legs:${leggings}(C${leggingsColor})`);
+            if (boots > 0) armorInfo.push(`Boots:${boots}(C${bootsColor})`);
+            if (mantle > 0) armorInfo.push(`Mantle:${mantle}(C${mantleColor})`);
             document.getElementById('displayArmor').textContent = armorInfo.length > 0 ? armorInfo.join(', ') : 'None';
             
             document.getElementById('appr1Value').textContent = '0x' + character.appr1.toString(16).toUpperCase();

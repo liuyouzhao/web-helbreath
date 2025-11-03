@@ -32,12 +32,18 @@ class BodyAnimation {
     /**
      * Update animation frame based on elapsed time
      * @param {number} deltaTime - Time since last update in ms
+     * @returns {Object} - { frameChanged: boolean, cycleComplete: boolean }
      */
     update(deltaTime) {
         this.lastFrameTime += deltaTime;
         
+        let frameChanged = false;
+        let cycleComplete = false;
+        
         // Advance animation frame
         if (this.lastFrameTime >= this.animSpeed) {
+            frameChanged = true;
+            
             // Special handling for different animation modes
             if (this.mode === 'dead') {
                 // Dead animation is static (no loop)
@@ -49,12 +55,19 @@ class BodyAnimation {
                 this.frame = 7;
             } else {
                 // Normal animation loop: increment and wrap using modulo
-                // This ensures frame stays in range [0, maxFrames-1]
+                const oldFrame = this.frame;
                 this.frame = (this.frame + 1) % this.maxFrames;
+                
+                // Cycle complete when wrapping back to 0
+                if (oldFrame > 0 && this.frame === 0) {
+                    cycleComplete = true;
+                }
             }
             
             this.lastFrameTime = 0;
         }
+        
+        return { frameChanged, cycleComplete };
     }
     
     /**

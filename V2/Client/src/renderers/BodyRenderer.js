@@ -3,7 +3,6 @@
  * Renders character body and hair only (no equipment)
  * Sprites managed by CHARACTER_SPRITE_MANAGER
  */
-
 class BodyRenderer {
     constructor() {
         // Systems for rendering calculations (no sprite loading)
@@ -63,9 +62,9 @@ class BodyRenderer {
         
         // Get hair color from appr1 (bits 4-7) - Game.cpp line 8818: ((_tmp_sAppr1 & 0x00F0) >> 4)
         const hairColor = ((character.appr1) & 0x00F0) >> 4;
-        const hairTint = this.colorMapper.getHairColorOffset(hairColor);
         hairSprite.draw(ctx, x, y, 
-            this.frameMapper.getMaterializedHairFrame(character.direction, frame, hairSprite.totalFrames), { tint: hairTint });
+            this.frameMapper.getMaterializedHairFrame(character.direction, frame, hairSprite.totalFrames), 
+            { tint: ColorMapper.HAIR_COLOR_OFFSETS[hairColor] });
         
         return true;
     }
