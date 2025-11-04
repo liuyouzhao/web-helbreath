@@ -186,10 +186,10 @@ class EquipmentsRenderer {
         const frame = animation.getCurrentFrame();
         const weaponFrame = this.frameMapper.getMaterializedWeaponFrame(character.direction, frame, weaponSprite.totalFrames);
         
-        // Draw weapon with optional color tint and zIndex
+        // Draw weapon with optional color tint, zIndex, and shadow
         const options = weaponColor ? 
-            { tint: ColorMapper.WEAPON_COLOR_OFFSETS[weaponColor], zIndex } : 
-            { zIndex };
+            { tint: ColorMapper.WEAPON_COLOR_OFFSETS[weaponColor], zIndex, renderShadow: true } : 
+            { zIndex, renderShadow: true };
         weaponSprite.draw(ctx, x, y, weaponFrame, options);
     }
     
@@ -234,10 +234,10 @@ class EquipmentsRenderer {
             shieldSprite.totalFrames
         );
         
-        // Draw shield with optional color tint and zIndex
+        // Draw shield with optional color tint, zIndex, and shadow
         const options = shieldColor ? 
-            { tint: ColorMapper.EQUIPMENT_COLOR_OFFSETS[shieldColor], zIndex } : 
-            { zIndex };
+            { tint: ColorMapper.EQUIPMENT_COLOR_OFFSETS[shieldColor], zIndex, renderShadow: true } : 
+            { zIndex, renderShadow: true };
         
         shieldSprite.draw(ctx, x, y, shieldFrame, options);
     }
@@ -273,10 +273,13 @@ class EquipmentsRenderer {
         
         // Get armor color if applicable
         const armorColorIndex = this.getArmorColorIndex(character, category);
-        const options = armorColorIndex ? 
-            { tint: ColorMapper.EQUIPMENT_COLOR_OFFSETS[armorColorIndex], zIndex } : 
-            { zIndex };
         
+        // Only render shadow for mantle
+        const renderShadow = (category === 'mantle');
+        
+        const options = armorColorIndex ? 
+            { tint: ColorMapper.EQUIPMENT_COLOR_OFFSETS[armorColorIndex], zIndex, renderShadow } : 
+            { zIndex, renderShadow };
         armorSprite.draw(ctx, x, y, armorFrame, options);
     }
     

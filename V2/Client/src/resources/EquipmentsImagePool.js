@@ -436,8 +436,17 @@ class EquipmentsSpriteManager {
                     try {
                         // Load sprite image (contains 8 direction frames)
                         const imageData = await pak.loadImage(pakIndex);
-                        const spriteObj = new Sprite(imageData, `${pakInfo.pakName}[${pakIndex}]`, 
-                            {colorMapper: ColorMapper.EQUIPMENT_COLOR_OFFSETS});
+                        
+                        // Mantles have 1-pixel dirty borders on some frames - crop them out
+                        const options = {
+                            colorMapper: ColorMapper.EQUIPMENT_COLOR_OFFSETS
+                        };
+                        
+                        if (pakInfo.category === 'mantle') {
+                            options.cropBorder = 1;  // Crop 1 pixel from each side
+                        }
+                        
+                        const spriteObj = new Sprite(imageData, `${pakInfo.pakName}[${pakIndex}]`, options);
                         
                         // Store with composite key: "armor:gender:category:armorId:pose"
                         const key = this._makeKey('armor', pakInfo.gender, pakInfo.category, pakInfo.id, pose);

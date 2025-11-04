@@ -119,6 +119,7 @@
     <script src="src/graphics/Sprite.js"></script>
     
     <!-- Graphics Systems -->
+    <script src="src/graphics/Shadow.js"></script>
     <script src="src/graphics/ColorMapper.js"></script>
     
     <!-- Resource Mappings -->
@@ -201,6 +202,15 @@
                 
                 document.getElementById('canvasContainer').appendChild(this.app.canvas);
                 this.pixiReady = true;
+                
+                // Create shadow container (rendered separately to prevent overlap darkening)
+                this.shadowContainer = new PIXI.Container();
+                this.shadowContainer.isPixiContainer = true;
+                this.shadowContainer.alpha = 0.5;  // Apply alpha to entire shadow layer
+                this.app.stage.addChild(this.shadowContainer);
+                
+                // Set global shadow container reference for Shadow.js
+                window.PIXI_SHADOW_CONTAINER = this.shadowContainer;
                 
                 // Create main container
                 this.mainContainer = new PIXI.Container();
@@ -462,7 +472,14 @@
             }
             
             render() {
-                // Clear container
+                // Clear shadow container
+                while (this.shadowContainer.children.length > 0) {
+                    const child = this.shadowContainer.children[0];
+                    this.shadowContainer.removeChild(child);
+                    window.PIXI_SHADOW_SPRITE_POOL.release(child);
+                }
+                
+                // Clear main container
                 while (this.mainContainer.children.length > 0) {
                     const child = this.mainContainer.children[0];
                     this.mainContainer.removeChild(child);

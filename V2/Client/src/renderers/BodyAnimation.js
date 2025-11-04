@@ -13,7 +13,7 @@ class BodyAnimation {
         
         // Frame management
         this.frame = 0;        // Current frame within animation
-        this.lastFrameTime = 0; // Time accumulator for frame updates
+        this.totalElapsed = 0; // Total time elapsed in current animation cycle
         this.mode = 'idle';    // Current animation mode
     }
     
@@ -31,40 +31,53 @@ class BodyAnimation {
     
     /**
      * Update animation frame based on elapsed time
+     * Uses aggressive frame skipping to guarantee animations finish on time
      * @param {number} deltaTime - Time since last update in ms
      * @returns {Object} - { frameChanged: boolean, cycleComplete: boolean }
      */
     update(deltaTime) {
-        this.lastFrameTime += deltaTime;
+        this.totalElapsed += deltaTime;
         
         let frameChanged = false;
         let cycleComplete = false;
         
-        // Advance animation frame
-        if (this.lastFrameTime >= this.animSpeed) {
-            frameChanged = true;
-            
-            // Special handling for different animation modes
-            if (this.mode === 'dead') {
-                // Dead animation is static (no loop)
-                this.frame = 7;
-            } else if (this.mode === 'dying' && this.frame >= this.maxFrames - 1) {
+        const oldFrame = this.frame;
+        
+        // Special handling for different animation modes
+        if (this.mode === 'dead') {
+            // Dead animation is static (no loop)
+            this.frame = 7;
+            return { frameChanged: oldFrame !== this.frame, cycleComplete: false };
+        }
+        
+        // Calculate total animation duration
+        const totalAnimationTime = this.maxFrames * this.animSpeed;
+        
+        // Check if animation cycle is complete
+        if (this.totalElapsed >= totalAnimationTime) {
+            if (this.mode === 'dying') {
                 // Dying animation stops at the end and transitions to dead
                 this.mode = 'dead';
-                this.setMode('dead', 0); // appr2 doesn't matter for dead
+                this.setMode('dead', 0);
                 this.frame = 7;
+                this.totalElapsed = 0;
+                return { frameChanged: true, cycleComplete: true };
             } else {
-                // Normal animation loop: increment and wrap using modulo
-                const oldFrame = this.frame;
-                this.frame = (this.frame + 1) % this.maxFrames;
-                
-                // Cycle complete when wrapping back to 0
-                if (oldFrame > 0 && this.frame === 0) {
-                    cycleComplete = true;
-                }
+                // Normal animation loops
+                this.frame = 0;
+                this.totalElapsed = this.totalElapsed % totalAnimationTime; // Carry over excess time
+                cycleComplete = true;
+                frameChanged = true;
             }
+        } else {
+            // Calculate target frame based on total elapsed time
+            // This naturally handles frame skipping when running slow
+            const targetFrame = Math.floor(this.totalElapsed / this.animSpeed);
             
-            this.lastFrameTime = 0;
+            if (targetFrame > this.frame && targetFrame < this.maxFrames) {
+                this.frame = targetFrame;
+                frameChanged = true;
+            }
         }
         
         return { frameChanged, cycleComplete };

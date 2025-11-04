@@ -132,6 +132,7 @@
     <script src="src/graphics/Sprite.js"></script>
     
     <!-- Graphics Systems -->
+    <script src="src/graphics/Shadow.js"></script>
     <script src="src/graphics/ColorMapper.js"></script>
     
     <!-- Resource Mappings -->
@@ -182,6 +183,10 @@
                 this.spawnInterval = 1000; // 1 second
                 this.spawnTimer = null;
                 this.isSpawning = false;
+                
+                // Movement speed constants (pixels per second)
+                this.SPEED_RUNNING = 100;
+                this.SPEED_WALKING = 50;
                 
                 // Will be set after PixiJS initializes
                 this.centerX = 800;
@@ -296,13 +301,37 @@
                 
                 console.log(`📐 Canvas: ${this.app.screen.width}×${this.app.screen.height}, Center: (${this.centerX}, ${this.centerY})`);
                 
+                // Enable z-index sorting on stage for explicit layer control
+                this.app.stage.sortableChildren = true;
+                
                 // Create persistent grid graphics (drawn once, updated only when grids change)
                 this.gridGraphics = new PIXI.Graphics();
+                this.gridGraphics.zIndex = 0;  // Bottom layer
                 this.app.stage.addChild(this.gridGraphics);
                 
-                // Create main container for all characters
+                // Create shadow render texture (all shadows rendered to this texture first)
+                this.shadowRenderTexture = PIXI.RenderTexture.create({
+                    width: this.app.screen.width,
+                    height: this.app.screen.height
+                });
+                
+                // Shadow container (renders to texture, not directly to stage)
+                this.shadowContainer = new PIXI.Container();
+                this.shadowContainer.isPixiContainer = true;
+                
+                // Shadow sprite (displays the render texture on stage)
+                this.shadowSprite = new PIXI.Sprite(this.shadowRenderTexture);
+                this.shadowSprite.alpha = 0.5;  // Shadow opacity (applied ONCE to entire shadow layer)
+                this.shadowSprite.zIndex = 1;   // Middle layer (above grid, below characters)
+                this.app.stage.addChild(this.shadowSprite);
+                
+                // Set global shadow container reference for Shadow.js
+                window.PIXI_SHADOW_CONTAINER = this.shadowContainer;
+                
+                // Create main container for all characters (on top of shadows)
                 this.mainContainer = new PIXI.Container();
                 this.mainContainer.isPixiContainer = true;  // Mark for Sprite detection
+                this.mainContainer.zIndex = 2;  // Top layer (characters on top)
                 this.app.stage.addChild(this.mainContainer);
                 
                 // Draw initial grid
@@ -425,7 +454,7 @@
                     visualization,
                     targetGrid,
                     state: 'running-to-grid',
-                    speed: 3,  // Running speed
+                    speed: this.SPEED_RUNNING,
                     isRunning: true,
                     config,
                     directionRotation,  // +1 or -1
@@ -584,7 +613,7 @@
                 
                 // Decide if running or walking
                 const isRunning = Math.random() > 0.5;
-                const speed = isRunning ? 3 : 1.5;
+                const speed = isRunning ? this.SPEED_RUNNING : this.SPEED_WALKING;
                 
                 // Create visualization based on performance mode
                 const visualization = this.useOptimizedRenderer ? 
@@ -658,13 +687,14 @@
                         if (distance <= walkDistance && charData.state === 'running-to-grid') {
                             // Switch to walking
                             charData.state = 'walking-to-grid';
-                            charData.speed = 1.5;
+                            charData.speed = this.SPEED_WALKING;
                             charData.visualization.setMode('walking', char.appr2);
                         }
                         
                         if (distance > 5) {
-                            const moveX = (dx / distance) * charData.speed;
-                            const moveY = (dy / distance) * charData.speed;
+                            // Delta time-based movement (speed is pixels per second)
+                            const moveX = (dx / distance) * charData.speed * dt;
+                            const moveY = (dy / distance) * charData.speed * dt;
                             char.x += moveX;
                             char.y += moveY;
                             char.direction = this.getDirectionToPoint(char.x, char.y, charData.targetGrid.x, charData.targetGrid.y);
@@ -685,8 +715,9 @@
                         const distance = Math.sqrt(dx * dx + dy * dy);
                         
                         if (distance > 5) {
-                            const moveX = (dx / distance) * charData.speed;
-                            const moveY = (dy / distance) * charData.speed;
+                            // Delta time-based movement (speed is pixels per second)
+                            const moveX = (dx / distance) * charData.speed * dt;
+                            const moveY = (dy / distance) * charData.speed * dt;
                             char.x += moveX;
                             char.y += moveY;
                             char.direction = this.getDirectionToPoint(char.x, char.y, charData.targetGrid.x, charData.targetGrid.y);
@@ -709,8 +740,9 @@
                         const distance = Math.sqrt(dx * dx + dy * dy);
                         
                         if (distance > 5) {
-                            const moveX = (dx / distance) * charData.speed;
-                            const moveY = (dy / distance) * charData.speed;
+                            // Delta time-based movement (speed is pixels per second)
+                            const moveX = (dx / distance) * charData.speed * dt;
+                            const moveY = (dy / distance) * charData.speed * dt;
                             
                             char.x += moveX;
                             char.y += moveY;
@@ -732,8 +764,9 @@
                         const distance = Math.sqrt(dx * dx + dy * dy);
                         
                         if (distance > 5) {
-                            const moveX = (dx / distance) * charData.speed;
-                            const moveY = (dy / distance) * charData.speed;
+                            // Delta time-based movement (speed is pixels per second)
+                            const moveX = (dx / distance) * charData.speed * dt;
+                            const moveY = (dy / distance) * charData.speed * dt;
                             
                             char.x += moveX;
                             char.y += moveY;
@@ -760,6 +793,13 @@
             render() {
                 if (!this.pixiReady) return;
                 
+                // 🐌 ARTIFICIAL DELAY: Simulate slow system (10 FPS = 100ms per frame)
+                // Comment out this block to restore normal performance
+                const slowdownStart = performance.now();
+                // while (performance.now() - slowdownStart < 100) {
+                //     // Busy wait to simulate heavy CPU load
+                // }
+                
                 const now = performance.now();
                 const deltaTime = now - this.lastTime;
                 this.lastTime = now;
@@ -772,6 +812,17 @@
                 this.update(deltaTime);
                 
                 // Return sprites to pool before clearing
+                // Clear shadow container
+                const shadowChildren = this.shadowContainer.children;
+                for (let i = shadowChildren.length - 1; i >= 0; i--) {
+                    const child = shadowChildren[i];
+                    if (child instanceof PIXI.Sprite) {
+                        window.PIXI_SHADOW_SPRITE_POOL.release(child);
+                    }
+                }
+                this.shadowContainer.removeChildren();
+                
+                // Clear main container
                 const children = this.mainContainer.children;
                 for (let i = children.length - 1; i >= 0; i--) {
                     const child = children[i];
@@ -779,8 +830,6 @@
                         window.PIXI_SPRITE_POOL.release(child);
                     }
                 }
-                
-                // Clear container each frame
                 this.mainContainer.removeChildren();
                 
                 // Disable z-index sorting for maximum performance
@@ -799,6 +848,13 @@
                     const char = charData.character;
                     charData.visualization.render(this.mainContainer, char.x, char.y, char);
                 }
+                
+                // Render all shadows to the shadow texture (prevents overlap darkening)
+                this.app.renderer.render({
+                    container: this.shadowContainer,
+                    target: this.shadowRenderTexture,
+                    clear: true
+                });
                 
                 // Update UI stats only once per second (not every frame!)
                 if (this.fpsTime >= 1000) {

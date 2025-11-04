@@ -11,11 +11,16 @@ if (typeof window !== 'undefined' && !window.PIXI_SPRITE_POOL) {
     window.PIXI_SPRITE_POOL = {
         pool: [],
         get() {
-            return this.pool.length > 0 ? this.pool.pop() : (typeof PIXI !== 'undefined' ? new PIXI.Sprite() : null);
+            const sprite = this.pool.length > 0 ? this.pool.pop() : (typeof PIXI !== 'undefined' ? new PIXI.Sprite() : null);
+            if (sprite) {
+                sprite.spriteType = 'normal';  // Mark as normal sprite
+            }
+            return sprite;
         },
         release(sprite) {
             if (sprite) {
                 sprite.parent = null;  // Detach from parent
+                sprite.spriteType = undefined;  // Clear type marker
                 this.pool.push(sprite);
             }
         },
@@ -51,9 +56,36 @@ class Sprite {
             g: data[1],
             b: data[2]
         };
+        
+        // Apply crop to brushes if specified (removes border pixels from frames)
+        if (options.cropBorder) {
+            this.applyCropToBrushes(options.cropBorder);
+        }
+        
         // Pre-process for transparency (modifies imageData in place)
         this.processTransparency();
         this.processOriginal();
+    }
+    
+    /**
+     * Apply crop to all brush rectangles
+     * Removes border pixels from each frame to fix dirty edges
+     * @param {number} pixels - Number of pixels to crop from each side
+     */
+    applyCropToBrushes(pixels) {
+        for (let i = 0; i < this.brushes.length; i++) {
+            const brush = this.brushes[i];
+            
+            // Crop source rectangle (inset by N pixels on each side)
+            brush.sx += pixels;
+            brush.sy += pixels;
+            brush.szx -= pixels * 2;  // Reduce width by 2x (left + right)
+            brush.szy -= pixels * 2;  // Reduce height by 2x (top + bottom)
+            
+            // Ensure we don't crop to negative dimensions
+            if (brush.szx < 1) brush.szx = 1;
+            if (brush.szy < 1) brush.szy = 1;
+        }
     }
     
     /**
@@ -149,6 +181,22 @@ class Sprite {
         const scale = options.scale !== undefined ? options.scale : 1.0;
         const tint = options.tint;
         const zIndex = options.zIndex !== undefined ? options.zIndex : 0;
+        const renderShadow = options.renderShadow || false;
+        
+        // Calculate final sprite position
+        const spriteX = x + brush.pvx * scale;
+        const spriteY = y + brush.pvy * scale;
+        
+        // Render shadow BEFORE main sprite if enabled
+        if (renderShadow && typeof SHADOW_RENDERER !== 'undefined') {
+            SHADOW_RENDERER.render(
+                container,
+                frameTexture,
+                spriteX,
+                spriteY,
+                zIndex
+            );
+        }
         
         // Get sprite from pool (reuse instead of creating new!)
         const sprite = window.PIXI_SPRITE_POOL.get();
@@ -156,8 +204,8 @@ class Sprite {
         
         // Set texture and properties (avoid method calls where possible)
         sprite.texture = frameTexture;
-        sprite.x = x + brush.pvx * scale;
-        sprite.y = y + brush.pvy * scale;
+        sprite.x = spriteX;
+        sprite.y = spriteY;
         sprite.scale.x = scale;  // Direct property (faster than .set())
         sprite.scale.y = scale;
         sprite.alpha = alpha;

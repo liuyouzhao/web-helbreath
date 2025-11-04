@@ -58,15 +58,15 @@ class BodyRenderer {
         // Get the animation frame
         const frame = animation.getCurrentFrame();
         
-        // Draw body sprite with z-index
+        // Draw body sprite with z-index and shadow
         bodySprite.draw(ctx, x, y, this.frameMapper.getMaterializedBodyFrame(character.direction, frame, bodySprite.totalFrames), 
-            { zIndex });
+            { zIndex, renderShadow: true });
         
         // Get hair color from appr1 (bits 4-7) - Game.cpp line 8818: ((_tmp_sAppr1 & 0x00F0) >> 4)
         const hairColor = ((character.appr1) & 0x00F0) >> 4;
         hairSprite.draw(ctx, x, y, 
             this.frameMapper.getMaterializedHairFrame(character.direction, frame, hairSprite.totalFrames), 
-            { tint: ColorMapper.HAIR_COLOR_OFFSETS[hairColor], zIndex });
+            { tint: ColorMapper.HAIR_COLOR_OFFSETS[hairColor], zIndex, renderShadow: false });
         
         return true;
     }
