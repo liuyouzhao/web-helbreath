@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Equipment Sprite Viewer</title>
+    <title>Equipment Sprite Viewer (Using EquipmentsRenderer)</title>
     <style>
         body { 
             font-family: monospace; 
@@ -23,10 +23,11 @@
         }
         #canvasContainer {
             overflow: auto;
-            max-height: 80vh;
+            max-height: 85vh;
             border: 2px solid #0f0;
             background: #222;
             position: relative;
+            width: 100%;
         }
         canvas { 
             background: #222; 
@@ -72,461 +73,468 @@
     </style>
 </head>
 <body>
-    <h1>⚔️ Equipment Sprite Viewer</h1>
+    <h1>⚔️ Equipment Renderer Test (PixiJS + EquipmentsRenderer)</h1>
     
     <div class="info">
-        <h3>📦 Select PAK File:</h3>
-        <select id="pakSelector" onchange="onPakChange()">
-            <optgroup label="Male Weapons - Swords">
-                <option value="Msw.pak" selected>Msw.pak - Male Swords 1-12</option>
-                <option value="Msw2.pak">Msw2.pak - Male Swords (alt)</option>
-                <option value="Msw3.pak">Msw3.pak - Male Swords (alt)</option>
-                <option value="Mswx.pak">Mswx.pak - Male Swords (special)</option>
-            </optgroup>
-            <optgroup label="Male Weapons - Axes">
-                <option value="MAxe1.pak">MAxe1.pak - Male Axe 1</option>
-                <option value="MAxe2.pak">MAxe2.pak - Male Axe 2</option>
-                <option value="MAxe3.pak">MAxe3.pak - Male Axe 3</option>
-                <option value="MAxe4.pak">MAxe4.pak - Male Axe 4</option>
-                <option value="MAxe5.pak">MAxe5.pak - Male Axe 5</option>
-                <option value="MAxe6.pak">MAxe6.pak - Male Axe 6</option>
-                <option value="MPickAxe1.pak">MPickAxe1.pak - Male Pick Axe</option>
-            </optgroup>
-            <optgroup label="Male Weapons - Hammers">
-                <option value="MHammer.pak">MHammer.pak - Male Hammer</option>
-                <option value="MBHammer.pak">MBHammer.pak - Male Battle Hammer</option>
-                <option value="MBabHammer.pak">MBabHammer.pak - Male Barbarian Hammer</option>
-            </optgroup>
-            <optgroup label="Male Weapons - Wands/Staves">
-                <option value="MBerserkWand.pak">MBerserkWand.pak - Male Berserk Wand</option>
-                <option value="MStaff1.pak">MStaff1.pak - Male Staff 1</option>
-                <option value="MStaff2.pak">MStaff2.pak - Male Staff 2</option>
-                <option value="MStaff3.pak">MStaff3.pak - Male Staff 3</option>
-                <option value="MReMagicWand.pak">MReMagicWand.pak - Male Magic Wand</option>
-            </optgroup>
-            <optgroup label="Male Weapons - Bows & Special">
-                <option value="Mbo.pak">Mbo.pak - Male Bows 40-41</option>
-                <option value="MFireBow.pak">MFireBow.pak - Male Fire Bow</option>
-                <option value="MDirectBow.pak">MDirectBow.pak - Male Direct Bow</option>
-                <option value="MStormBringer.pak">MStormBringer.pak - Male Storm Bringer</option>
-                <option value="MBShadowSword.pak">MBShadowSword.pak - Male Shadow Sword</option>
-                <option value="MLightBlade.pak">MLightBlade.pak - Male Light Blade</option>
-            </optgroup>
-            <optgroup label="Male Weapons - Kloness">
-                <option value="MKlonessAxe.pak">MKlonessAxe.pak - Kloness Axe</option>
-                <option value="MKlonessBlade.pak">MKlonessBlade.pak - Kloness Blade</option>
-                <option value="MKlonessWand.pak">MKlonessWand.pak - Kloness Wand</option>
-                <option value="MKlonessAstock.pak">MKlonessAstock.pak - Kloness Astock</option>
-            </optgroup>
-            <optgroup label="Female Weapons - Swords">
-                <option value="Wsw.pak">Wsw.pak - Female Swords 1-12</option>
-                <option value="Wsw2.pak">Wsw2.pak - Female Swords (alt)</option>
-                <option value="Wsw3.pak">Wsw3.pak - Female Swords (alt)</option>
-                <option value="Wswx.pak">Wswx.pak - Female Swords (special)</option>
-            </optgroup>
-            <optgroup label="Female Weapons - Axes">
-                <option value="WAxe1.pak">WAxe1.pak - Female Axe 1</option>
-                <option value="WAxe2.pak">WAxe2.pak - Female Axe 2</option>
-                <option value="WAxe3.pak">WAxe3.pak - Female Axe 3</option>
-                <option value="WAxe4.pak">WAxe4.pak - Female Axe 4</option>
-                <option value="WAxe5.pak">WAxe5.pak - Female Axe 5</option>
-                <option value="WAxe6.pak">WAxe6.pak - Female Axe 6</option>
-                <option value="WPickAxe1.pak">WPickAxe1.pak - Female Pick Axe</option>
-            </optgroup>
-            <optgroup label="Female Weapons - Hammers">
-                <option value="WHammer.pak">WHammer.pak - Female Hammer</option>
-                <option value="WBHammer.pak">WBHammer.pak - Female Battle Hammer</option>
-                <option value="WBabHammer.pak">WBabHammer.pak - Female Barbarian Hammer</option>
-            </optgroup>
-            <optgroup label="Female Weapons - Wands/Staves">
-                <option value="WBerserkWand.pak">WBerserkWand.pak - Female Berserk Wand</option>
-                <option value="WStaff1.pak">WStaff1.pak - Female Staff 1</option>
-                <option value="WStaff2.pak">WStaff2.pak - Female Staff 2</option>
-                <option value="WStaff3.pak">WStaff3.pak - Female Staff 3</option>
-                <option value="WReMagicWand.pak">WReMagicWand.pak - Female Magic Wand</option>
-            </optgroup>
-            <optgroup label="Female Weapons - Bows & Special">
-                <option value="Wbo.pak">Wbo.pak - Female Bows 40-41</option>
-                <option value="WFireBow.pak">WFireBow.pak - Female Fire Bow</option>
-                <option value="WDirectBow.pak">WDirectBow.pak - Female Direct Bow</option>
-                <option value="WStormbringer.pak">WStormbringer.pak - Female Storm Bringer</option>
-                <option value="WBShadowSword.pak">WBShadowSword.pak - Female Shadow Sword</option>
-                <option value="WLightBlade.pak">WLightBlade.pak - Female Light Blade</option>
-            </optgroup>
-            <optgroup label="Female Weapons - Kloness">
-                <option value="WKlonessAxe.pak">WKlonessAxe.pak - Kloness Axe</option>
-                <option value="WKlonessBlade.pak">WKlonessBlade.pak - Kloness Blade</option>
-                <option value="WKlonessWand.pak">WKlonessWand.pak - Kloness Wand</option>
-                <option value="WKlonessAstock.pak">WKlonessAstock.pak - Kloness Astock</option>
-            </optgroup>
-            <optgroup label="Shields">
-                <option value="Msh.pak">Msh.pak - Male Shields</option>
-                <option value="Wsh.pak">Wsh.pak - Female Shields</option>
-            </optgroup>
-            <optgroup label="Male Armor - Body">
-                <option value="MCMail.pak">MCMail.pak - Male Chain Mail</option>
-                <option value="MPMail.pak">MPMail.pak - Male Plate Mail</option>
-                <option value="MSMail.pak">MSMail.pak - Male Scale Mail</option>
-                <option value="MLarmor.pak">MLarmor.pak - Male Leather Armor</option>
-                <option value="MHauberk.pak">MHauberk.pak - Male Hauberk</option>
-            </optgroup>
-            <optgroup label="Male Armor - Helmets">
-                <option value="MHelm1.pak">MHelm1.pak - Male Helmet 1</option>
-                <option value="MHelm2.pak">MHelm2.pak - Male Helmet 2</option>
-                <option value="MHelm3.pak">MHelm3.pak - Male Helmet 3</option>
-                <option value="MHelm4.pak">MHelm4.pak - Male Helmet 4</option>
-                <option value="MHCap1.pak">MHCap1.pak - Male Heavy Cap 1</option>
-                <option value="MHCap2.pak">MHCap2.pak - Male Heavy Cap 2</option>
-            </optgroup>
-            <optgroup label="Male Armor - Legs & Boots">
-                <option value="MLeggings.pak">MLeggings.pak - Male Leggings</option>
-                <option value="MTrouser.pak">MTrouser.pak - Male Trousers</option>
-                <option value="MLBoots.pak">MLBoots.pak - Male Leather Boots</option>
-            </optgroup>
-            <optgroup label="Male Armor - Robes & Mantles">
-                <option value="Mrobe1.pak">Mrobe1.pak - Male Robe 1</option>
-                <option value="Mmantle01.pak">Mmantle01.pak - Male Mantle 1</option>
-                <option value="Mmantle02.pak">Mmantle02.pak - Male Mantle 2</option>
-                <option value="Mmantle03.pak">Mmantle03.pak - Male Mantle 3</option>
-                <option value="Mmantle04.pak">Mmantle04.pak - Male Mantle 4</option>
-                <option value="Mmantle05.pak">Mmantle05.pak - Male Mantle 5</option>
-                <option value="Mmantle06.pak">Mmantle06.pak - Male Mantle 6</option>
-            </optgroup>
-            <optgroup label="Female Armor - Body">
-                <option value="WCMail.pak">WCMail.pak - Female Chain Mail</option>
-                <option value="WPMail.pak">WPMail.pak - Female Plate Mail</option>
-                <option value="WSMail.pak">WSMail.pak - Female Scale Mail</option>
-                <option value="WLarmor.pak">WLarmor.pak - Female Leather Armor</option>
-                <option value="WHauberk.pak">WHauberk.pak - Female Hauberk</option>
-                <option value="WBodice1.pak">WBodice1.pak - Female Bodice 1</option>
-                <option value="WBodice2.pak">WBodice2.pak - Female Bodice 2</option>
-            </optgroup>
-            <optgroup label="Female Armor - Helmets">
-                <option value="WHelm1.pak">WHelm1.pak - Female Helmet 1</option>
-                <option value="WHelm4.pak">WHelm4.pak - Female Helmet 4</option>
-                <option value="WHCap1.pak">WHCap1.pak - Female Heavy Cap 1</option>
-                <option value="WHCap2.pak">WHCap2.pak - Female Heavy Cap 2</option>
-            </optgroup>
-            <optgroup label="Female Armor - Legs & Boots">
-                <option value="WLeggings.pak">WLeggings.pak - Female Leggings</option>
-                <option value="WTrouser.pak">WTrouser.pak - Female Trousers</option>
-                <option value="WSkirt.pak">WSkirt.pak - Female Skirt</option>
-                <option value="WLBoots.pak">WLBoots.pak - Female Leather Boots</option>
-            </optgroup>
-            <optgroup label="Female Armor - Robes & Mantles">
-                <option value="Wrobe1.pak">Wrobe1.pak - Female Robe 1</option>
-                <option value="Wmantle01.pak">Wmantle01.pak - Female Mantle 1</option>
-                <option value="Wmantle02.pak">Wmantle02.pak - Female Mantle 2</option>
-                <option value="Wmantle03.pak">Wmantle03.pak - Female Mantle 3</option>
-                <option value="Wmantle04.pak">Wmantle04.pak - Female Mantle 4</option>
-                <option value="Wmantle05.pak">Wmantle05.pak - Female Mantle 5</option>
-                <option value="Wmantle06.pak">Wmantle06.pak - Female Mantle 6</option>
-            </optgroup>
-            <optgroup label="Underwear">
-                <option value="Mpt.pak">Mpt.pak - Male Underwear</option>
-                <option value="Wpt.pak">Wpt.pak - Female Underwear</option>
-            </optgroup>
-            <optgroup label="Male Body - Hair">
-                <option value="Mhr.pak">Mhr.pak - Male Hair</option>
-                <option value="Whr.pak">Whr.pak - Female Hair</option>
-            </optgroup>
-        </select>
+        <h3>🎯 View Equipment on Characters:</h3>
+        <p>This test uses <strong>EquipmentsRenderer.js</strong> to show weapons, shields, and armor on actual character bodies with proper layering and animation.</p>
         <br>
         <h3>Status:</h3>
-        <span id="statusText">Select a PAK file and click Load</span>
+        <span id="statusText">Initializing...</span>
         <br><br>
-        <button onclick="loadSelectedPak()">Load Selected PAK</button>
-        <button onclick="exportMapping()">Export Mapping Pattern</button>
+        <button onclick="testWeapons()">⚔️ Test All Weapons</button>
+        <button onclick="testShields()">🛡️ Test All Shields</button>
+        <button onclick="testArmor()">🎽 Test All Armor</button>
         <button onclick="toggleAnimation()">▶️ Play Animation</button>
-        <span style="margin-left: 20px; color: #ff0;">Frame: <span id="currentFrame">0</span></span>
+        <br>
+        <label for="poseSelector" style="color: #0f0;">Select Pose:</label>
+        <select id="poseSelector" onchange="changePose()">
+            <option value="idle">Idle Peaceful</option>
+            <option value="idle-violent" selected>Idle Violent</option>
+            <option value="walking">Walking Peaceful</option>
+            <option value="walking-violent">Walking Violent</option>
+            <option value="running">Running</option>
+            <option value="attacking">Attacking</option>
+            <option value="damaged">Being Hit</option>
+        </select>
+        <span style="margin-left: 20px; color: #ff0;">Current Pose: <span id="currentPose">Idle Violent</span></span>
     </div>
     
-    <div id="stats" class="info" style="display:none;">
+    <div id="stats" class="info">
         <h3>📊 Statistics:</h3>
-        <div class="stat">Total Sprites: <span id="totalSprites">0</span></div>
-        <div class="stat">Columns: <span id="columns">10</span></div>
-        <div class="stat">Sprite Size: <span id="spriteSize">-</span></div>
+        <div class="stat">Renderer: <span style="color: #0ff;">PixiJS (WebGL)</span></div>
+        <div class="stat">Characters: <span id="charCount">0</span></div>
+        <div class="stat">FPS: <span id="fps">0</span></div>
     </div>
     
-    <div id="canvasContainer">
-        <canvas id="canvas"></canvas>
-    </div>
+    <div id="canvasContainer"></div>
     
+    <!-- PixiJS Library -->
+    <script src="https://cdn.jsdelivr.net/npm/pixi.js@8/dist/pixi.min.js"></script>
+    
+    <!-- Core Systems -->
     <script src="src/core/Constants.js"></script>
     <script src="src/core/Utils.js"></script>
     <script src="src/resources/PakLoader.js"></script>
     <script src="src/graphics/Sprite.js"></script>
     
+    <!-- Graphics Systems -->
+    <script src="src/graphics/ColorMapper.js"></script>
+    
+    <!-- Resource Mappings -->
+    <script src="src/resources/CharacterPakMapping.js"></script>
+    <script src="src/resources/EquipmentPakMapping.js"></script>
+    <script src="src/resources/EquipmentPakNames.js"></script>
+    
+    <!-- Sprite Managers -->
+    <script src="src/resources/CharacterImagePool.js"></script>
+    <script src="src/resources/EquipmentsImagePool.js"></script>
+    
+    <!-- Character Entity -->
+    <script src="src/entities/Character.js"></script>
+    
+    <!-- Systems -->
+    <script src="src/entities/EquipmentSystem.js"></script>
+    
+    <!-- Animation Systems -->
+    <script src="src/renderers/BodyAnimation.js"></script>
+    <script src="src/renderers/EquipmentsAnimation.js"></script>
+    <script src="src/renderers/BodyFrameMapper.js"></script>
+    <script src="src/renderers/EquipmentsFrameMapper.js"></script>
+    
+    <!-- Renderers -->
+    <script src="src/renderers/BodyRenderer.js"></script>
+    <script src="src/renderers/EquipmentsRenderer.js"></script>
+    <script src="src/renderers/CharacterVisualization.js"></script>
+    
     <script>
-        const canvas = document.getElementById('canvas');
-        const ctx = canvas.getContext('2d');
-        ctx.imageSmoothingEnabled = false;
+        // Initialize sprite pool for PixiJS
+        window.PIXI_SPRITE_POOL = {
+            pool: [],
+            get() {
+                if (this.pool.length > 0) {
+                    return this.pool.pop();
+                }
+                return new PIXI.Sprite();
+            },
+            release(sprite) {
+                if (sprite) {
+                    sprite.visible = false;
+                    sprite.texture = PIXI.Texture.EMPTY;
+                    this.pool.push(sprite);
+                }
+            }
+        };
         
-        let allSprites = [];
-        let pakLoader = null;
-        let isAnimating = false;
-        let currentFrame = 0;
-        let lastFrameTime = 0;
-        let animSpeed = 100; // ms per frame
-        let currentPakName = '';
+        // Enable color tinting
+        window.ENABLE_COLOR_TINTING = true;
         
-        function onPakChange() {
-            const selector = document.getElementById('pakSelector');
-            currentPakName = selector.value;
-            document.getElementById('statusText').textContent = `Selected: ${currentPakName} - Click Load to view`;
+        class EquipmentRendererTest {
+            constructor() {
+                this.app = new PIXI.Application();
+                this.pixiReady = false;
+                
+                this.characters = [];
+                this.characterSpriteManager = null;
+                this.equipmentsSpriteManager = null;
+                
+                this.isAnimating = false;
+                this.currentPoseIndex = 0;
+                this.poses = ['idle', 'walking-violent', 'attacking', 'damaged', 'running'];
+                
+                this.lastFpsUpdate = 0;
+                this.frameCount = 0;
+            }
+            
+            async initialize() {
+                document.getElementById('statusText').textContent = '⏳ Initializing PixiJS...';
+                
+                // Initialize PixiJS with larger height for all shields
+                // 7 shield types × 2 rows each (male + female) × 150px spacing = ~2100px needed
+                await this.app.init({
+                    width: 1600,
+                    height: 2500,  // Much taller to show all shields
+                    backgroundColor: 0x222222,
+                    antialias: false,
+                    autoDensity: true
+                });
+                
+                document.getElementById('canvasContainer').appendChild(this.app.canvas);
+                this.pixiReady = true;
+                
+                // Create main container
+                this.mainContainer = new PIXI.Container();
+                this.mainContainer.isPixiContainer = true;  // Mark as PixiJS container for Sprite.draw() detection
+                this.app.stage.addChild(this.mainContainer);
+                
+                console.log('✅ PixiJS WebGL renderer initialized');
+                console.log('   Renderer type:', this.app.renderer.type === 1 ? 'WebGL' : 'Canvas');
+                console.log('   Canvas size:', this.app.screen.width, 'x', this.app.screen.height);
+                console.log('   Container marked as PixiJS:', this.mainContainer.isPixiContainer);
+                
+                document.getElementById('statusText').textContent = '⏳ Loading character sprites...';
+                
+                // Initialize sprite managers
+                this.characterSpriteManager = new CharacterSpriteManager();
+                this.equipmentsSpriteManager = new EquipmentsSpriteManager();
+                
+                // Make them global for renderers to access
+                window.CHARACTER_SPRITE_MANAGER = this.characterSpriteManager;
+                window.EQUIPMENTS_SPRITE_MANAGER = this.equipmentsSpriteManager;
+                
+                // Load all sprites
+                await this.characterSpriteManager.loadAll();
+                await this.equipmentsSpriteManager.loadAll();
+                
+                document.getElementById('statusText').textContent = '✅ Ready! Select a test to run.';
+                
+                // Start render loop
+                this.app.ticker.add(() => this.render());
+            }
+            
+            testWeapons() {
+                this.clearCharacters();
+                document.getElementById('statusText').textContent = '⚔️ Testing all weapon types...';
+                
+                const weaponTypes = [
+                    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, // Swords
+                    20, 21, 22, 23, 24, 25, 26, // Axes
+                    30, 31, 32, // Hammers
+                    34, 35, 36, 37, 38, // Wands/Staves
+                    40, 41 // Bows
+                ];
+                
+                const CHARS_PER_ROW = 10;
+                const SPACING_X = 150;
+                const SPACING_Y = 180;
+                const START_X = 100;
+                const START_Y = 100;
+                
+                weaponTypes.forEach((weaponType, idx) => {
+                    const col = idx % CHARS_PER_ROW;
+                    const row = Math.floor(idx / CHARS_PER_ROW);
+                    
+                    const x = START_X + col * SPACING_X;
+                    const y = START_Y + row * SPACING_Y;
+                    
+                    const character = this.createCharacterWithWeapon(weaponType, x, y);
+                    this.characters.push(character);
+                });
+                
+                document.getElementById('charCount').textContent = this.characters.length;
+                document.getElementById('statusText').textContent = `✅ Testing ${this.characters.length} weapon types`;
+            }
+            
+            testShields() {
+                this.clearCharacters();
+                document.getElementById('statusText').textContent = '🛡️ Testing all shield types with all directions...';
+                
+                // Shield types 4 and 6 are blacklisted (indices 21-27 and 35-41)
+                const shieldTypes = [1, 2, 3, 5, 7, 8, 9];
+                const directions = [0, 1, 2, 3, 4, 5, 6, 7]; // All 8 directions
+                
+                const CHARS_PER_ROW = 8; // 8 directions per row
+                const SPACING_X = 120;
+                const SPACING_Y = 150;
+                const START_X = 80;
+                const START_Y = 100;
+                const ROW_GAP = 30; // Extra gap between shield types
+                
+                // Male shields - each type shows all 8 directions
+                shieldTypes.forEach((shieldType, typeIdx) => {
+                    directions.forEach((direction, dirIdx) => {
+                        const col = dirIdx;
+                        const row = typeIdx * 2; // Each shield type takes 2 rows (male + female)
+                        
+                        const x = START_X + col * SPACING_X;
+                        const y = START_Y + row * (SPACING_Y + ROW_GAP);
+                        
+                        const character = this.createCharacterWithShield(shieldType, x, y, 'male', direction);
+                        this.characters.push(character);
+                    });
+                });
+                
+                // Female shields - each type shows all 8 directions
+                shieldTypes.forEach((shieldType, typeIdx) => {
+                    directions.forEach((direction, dirIdx) => {
+                        const col = dirIdx;
+                        const row = typeIdx * 2 + 1; // Female on row below male
+                        
+                        const x = START_X + col * SPACING_X;
+                        const y = START_Y + row * (SPACING_Y + ROW_GAP);
+                        
+                        const character = this.createCharacterWithShield(shieldType, x, y, 'female', direction);
+                        this.characters.push(character);
+                    });
+                });
+                
+                document.getElementById('charCount').textContent = this.characters.length;
+                document.getElementById('statusText').textContent = `✅ Testing ${shieldTypes.length} shield types × 8 directions × 2 genders = ${this.characters.length} characters`;
+            }
+            
+            testArmor() {
+                this.clearCharacters();
+                document.getElementById('statusText').textContent = '🎽 Testing armor sets...';
+                
+                const armorSets = [
+                    { body: 1, helmet: 1, legs: 1, boots: 2 }, // Leather set
+                    { body: 2, helmet: 2, legs: 4, boots: 2 }, // Chain set
+                    { body: 3, helmet: 3, legs: 4, boots: 2 }, // Scale set
+                    { body: 4, helmet: 4, legs: 4, boots: 2 }, // Plate set
+                ];
+                
+                const CHARS_PER_ROW = 4;
+                const SPACING_X = 200;
+                const SPACING_Y = 200;
+                const START_X = 150;
+                const START_Y = 150;
+                
+                armorSets.forEach((armorSet, idx) => {
+                    const col = idx % CHARS_PER_ROW;
+                    const row = Math.floor(idx / CHARS_PER_ROW);
+                    
+                    const x = START_X + col * SPACING_X;
+                    const y = START_Y + row * SPACING_Y;
+                    
+                    const character = this.createCharacterWithArmor(armorSet, x, y);
+                    this.characters.push(character);
+                });
+                
+                document.getElementById('charCount').textContent = this.characters.length;
+                document.getElementById('statusText').textContent = `✅ Testing ${this.characters.length} armor sets`;
+            }
+            
+            createCharacterWithWeapon(weaponType, x, y) {
+                const character = new Character('Test', 'Test', 'npc', 'male', 'white');
+                character.x = x;
+                character.y = y;
+                character.direction = 4; // Facing down
+                
+                // Set underwear, basic gear
+                character.appr1 = (1 << 8) | (0 << 4) | 0; // Hair style 1, color 0, underwear 0
+                
+                // Set weapon in appr2 (violent mode)
+                character.appr2 = 0x1000 | (weaponType << 4);
+                
+                // Basic armor
+                character.appr3 = 0;
+                character.appr4 = 0;
+                
+                // Random weapon color
+                const weaponColor = (Math.floor(Math.random() * 12) + 1);
+                character.apprColor = (weaponColor << 28);
+                
+                const visualization = new CharacterVisualization();
+                visualization.setMode('idle-violent', character.appr2);
+                
+                return { character, visualization };
+            }
+            
+            createCharacterWithShield(shieldType, x, y, gender = 'male', direction = 4) {
+                const character = new Character('Test', 'Test', 'npc', gender, 'white');
+                character.x = x;
+                character.y = y;
+                character.direction = direction;
+                
+                // Set underwear, basic gear
+                character.appr1 = (1 << 8) | (0 << 4) | 0;
+                
+                // Set weapon (sword) + violent mode
+                character.appr2 = 0x1000 | (1 << 4);
+                
+                // Basic armor
+                character.appr3 = 0;
+                
+                // Set shield in appr4 bits 0-3
+                character.appr4 = shieldType;
+                
+                // Random shield and weapon color
+                const shieldColor = (Math.floor(Math.random() * 12) + 1);
+                const weaponColor = (Math.floor(Math.random() * 12) + 1);
+                character.apprColor = (weaponColor << 28) | (shieldColor << 24);
+                
+                const visualization = new CharacterVisualization();
+                visualization.setMode('idle-violent', character.appr2);
+                
+                return { character, visualization };
+            }
+            
+            createCharacterWithArmor(armorSet, x, y) {
+                const character = new Character('Test', 'Test', 'npc', 'male', 'white');
+                character.x = x;
+                character.y = y;
+                character.direction = 4; // Facing down
+                
+                // Set underwear
+                character.appr1 = (1 << 8) | (0 << 4) | 0;
+                
+                // Set weapon
+                character.appr2 = 0x1000 | (1 << 4);
+                
+                // Set armor in appr3
+                character.appr3 = (armorSet.body << 12) | (armorSet.legs << 8) | (armorSet.helmet << 4) | 0;
+                
+                // Set boots in appr4
+                character.appr4 = (armorSet.boots << 12);
+                
+                // Random armor colors
+                const bodyColor = (Math.floor(Math.random() * 12) + 1);
+                const helmetColor = (Math.floor(Math.random() * 12) + 1);
+                character.apprColor = (bodyColor << 20) | helmetColor;
+                
+                const visualization = new CharacterVisualization();
+                visualization.setMode('idle', character.appr2);
+                
+                return { character, visualization };
+            }
+            
+            clearCharacters() {
+                this.characters = [];
+                this.mainContainer.removeChildren();
+            }
+            
+            toggleAnimation() {
+                this.isAnimating = !this.isAnimating;
+                const btn = event.target;
+                btn.textContent = this.isAnimating ? '⏸️ Pause Animation' : '▶️ Play Animation';
+            }
+            
+            changePose() {
+                const selector = document.getElementById('poseSelector');
+                const newPose = selector.value;
+                
+                // Update all character poses
+                this.characters.forEach(charData => {
+                    charData.visualization.setMode(newPose, charData.character.appr2);
+                });
+                
+                // Update display
+                const poseNames = {
+                    'idle': 'Idle Peaceful',
+                    'idle-violent': 'Idle Violent',
+                    'walking': 'Walking Peaceful',
+                    'walking-violent': 'Walking Violent',
+                    'running': 'Running',
+                    'attacking': 'Attacking',
+                    'damaged': 'Being Hit'
+                };
+                document.getElementById('currentPose').textContent = poseNames[newPose] || newPose;
+            }
+            
+            render() {
+                // Clear container
+                while (this.mainContainer.children.length > 0) {
+                    const child = this.mainContainer.children[0];
+                    this.mainContainer.removeChild(child);
+                    window.PIXI_SPRITE_POOL.release(child);
+                }
+                
+                // Update animations
+                const deltaTime = this.app.ticker.deltaMS;
+                
+                if (this.isAnimating) {
+                    this.characters.forEach(charData => {
+                        charData.visualization.update(deltaTime);
+                    });
+                }
+                
+                // Render all characters
+                this.characters.forEach(charData => {
+                    charData.visualization.render(
+                        this.mainContainer,
+                        charData.character.x,
+                        charData.character.y,
+                        charData.character,
+                        1.0,
+                        0
+                    );
+                });
+                
+                // Update FPS
+                this.frameCount++;
+                const now = performance.now();
+                if (now - this.lastFpsUpdate > 1000) {
+                    const fps = Math.round(this.frameCount * 1000 / (now - this.lastFpsUpdate));
+                    document.getElementById('fps').textContent = fps;
+                    this.frameCount = 0;
+                    this.lastFpsUpdate = now;
+                }
+            }
         }
         
-        async function loadSelectedPak() {
-            const selector = document.getElementById('pakSelector');
-            const pakName = selector.value;
-            currentPakName = pakName;
-            
+        // Initialize test on page load
+        let test = null;
+        
+        window.addEventListener('load', async () => {
             try {
-                document.getElementById('statusText').textContent = `⏳ Loading ${pakName}...`;
-                
-                if (!pakLoader) {
-                    pakLoader = new PakLoader();
-                }
-                
-                const pak = await pakLoader.loadPakFile(`resources/SPRITES/${pakName}`);
-                
-                console.log(`📦 PAK loaded: ${pakName}`);
-                console.log(`   Total entries in directory: ${pak.directory.length}`);
-                
-                allSprites = [];
-                
-                // Load all sprites from the PAK
-                for (let i = 0; i < pak.directory.length; i++) {
-                    if (!pak.directory[i] || pak.directory[i].blockStart === 0) {
-                        console.log(`   Skipping empty index ${i}`);
-                        continue;
-                    }
-                    
-                    try {
-                        const imageData = await pak.loadImage(i);
-                        
-                        // Enable black pixel filtering for weapon PAKs
-                        // This fixes buggy weapon sprites (Axes, PickAxe) that have black body masks
-                        const isWeaponPak = pakName.includes('Axe') || pakName.includes('sw') || 
-                                           pakName.includes('bo') || pakName.includes('Hammer') || 
-                                           pakName.includes('Staff') || pakName.includes('Wand') ||
-                                           pakName.includes('Blade') || pakName.includes('Bow') ||
-                                           pakName.includes('Kloness') || pakName.includes('Storm') ||
-                                           pakName.includes('Shadow');
-                        
-                        const sprite = new Sprite(imageData, `${pakName}[${i}]`, {
-                            filterBlackPixels: isWeaponPak
-                        });
-                        
-                        allSprites.push({
-                            index: i,
-                            sprite: sprite,
-                            width: sprite.width,
-                            height: sprite.height,
-                            totalFrames: sprite.totalFrames
-                        });
-                        
-                    } catch (error) {
-                        console.error(`❌ Failed to load sprite ${i}:`, error);
-                    }
-                }
-                
-                console.log(`✅ Loaded ${allSprites.length} sprites`);
-                document.getElementById('statusText').textContent = `✅ Loaded ${allSprites.length} sprites from ${pakName}`;
-                document.getElementById('stats').style.display = 'block';
-                document.getElementById('totalSprites').textContent = allSprites.length;
-                
-                if (allSprites.length > 0) {
-                    document.getElementById('spriteSize').textContent = 
-                        `${allSprites[0].width}×${allSprites[0].height} (${allSprites[0].totalFrames} frames)`;
-                }
-                
-                renderAllSprites();
-                
-                // Start animation loop
-                if (!isAnimating) {
-                    isAnimating = true;
-                    lastFrameTime = performance.now();
-                    animate();
-                }
-                
+                test = new EquipmentRendererTest();
+                await test.initialize();
             } catch (error) {
-                console.error('❌ Failed to load:', error);
+                console.error('Initialization failed:', error);
                 document.getElementById('statusText').textContent = `❌ Error: ${error.message}`;
                 document.getElementById('statusText').className = 'error';
             }
+        });
+        
+        function testWeapons() {
+            if (test) test.testWeapons();
         }
         
-        // Legacy function for backwards compatibility
-        async function loadWeaponSprites() {
-            await loadSelectedPak();
+        function testShields() {
+            if (test) test.testShields();
         }
         
-        function renderAllSprites() {
-            const COLS = 10;
-            const SPRITE_DISPLAY_WIDTH = 120;
-            const SPRITE_DISPLAY_HEIGHT = 150;
-            const PADDING = 10;
-            
-            const rows = Math.ceil(allSprites.length / COLS);
-            
-            canvas.width = COLS * (SPRITE_DISPLAY_WIDTH + PADDING) + PADDING;
-            canvas.height = rows * (SPRITE_DISPLAY_HEIGHT + PADDING) + PADDING;
-            
-            ctx.fillStyle = '#222';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            
-            allSprites.forEach((spriteData, idx) => {
-                const col = idx % COLS;
-                const row = Math.floor(idx / COLS);
-                
-                const x = PADDING + col * (SPRITE_DISPLAY_WIDTH + PADDING);
-                const y = PADDING + row * (SPRITE_DISPLAY_HEIGHT + PADDING);
-                
-                // Draw border
-                ctx.strokeStyle = '#444';
-                ctx.strokeRect(x - 2, y - 2, SPRITE_DISPLAY_WIDTH + 4, SPRITE_DISPLAY_HEIGHT + 4);
-                
-                // Draw sprite with current animation frame
-                const centerX = x + SPRITE_DISPLAY_WIDTH / 2;
-                const centerY = y + 60;
-                
-                // Use currentFrame, but cap it to sprite's total frames
-                const frame = currentFrame % spriteData.totalFrames;
-                spriteData.sprite.draw(ctx, centerX, centerY, frame);
-                
-                // Draw label
-                ctx.fillStyle = '#0f0';
-                ctx.font = '10px monospace';
-                ctx.textAlign = 'center';
-                ctx.fillText(`Index: ${spriteData.index}`, x + SPRITE_DISPLAY_WIDTH / 2, y + SPRITE_DISPLAY_HEIGHT - 30);
-                ctx.fillText(`Frames: ${spriteData.totalFrames}`, x + SPRITE_DISPLAY_WIDTH / 2, y + SPRITE_DISPLAY_HEIGHT - 15);
-                ctx.fillText(`${spriteData.width}×${spriteData.height}`, x + SPRITE_DISPLAY_WIDTH / 2, y + SPRITE_DISPLAY_HEIGHT - 2);
-                ctx.textAlign = 'left';
-                
-                // Try to calculate weapon/equipment type and position
-                // Weapons: 56 sprites per type (7 poses × 8 directions), 8 animation frames per sprite
-                // Armor: 12 sprites total (1 per pose), 8 direction frames per sprite
-                let typeInfo = '';
-                
-                if (allSprites.length >= 56 && spriteData.totalFrames === 8) {
-                    // Likely weapon PAK (56+ sprites, 8 animation frames each)
-                    const weaponTypeNum = Math.floor(spriteData.index / 56) + 1;
-                    const positionInType = spriteData.index % 56;
-                    const poseNum = Math.floor(positionInType / 8);
-                    const directionInPose = positionInType % 8;
-                    typeInfo = `W${weaponTypeNum} P${poseNum}:D${directionInPose}`;
-                } else if (allSprites.length <= 12 && spriteData.totalFrames >= 32) {
-                    // Likely armor PAK (12 sprites, 64/32/128 frames each)
-                    // Structure: 8 directions × N animation frames per direction
-                    const poseNum = spriteData.index;
-                    const framesPerDir = spriteData.totalFrames / 8;
-                    typeInfo = `Pose:${poseNum} (8dir×${framesPerDir}f)`;
-                } else if (spriteData.totalFrames >= 32 && allSprites.length > 12) {
-                    // Likely underwear (96 sprites, 32+ frames each)
-                    const style = Math.floor(spriteData.index / 12);
-                    const pose = spriteData.index % 12;
-                    const framesPerDir = spriteData.totalFrames / 8;
-                    typeInfo = `S:${style} P:${pose} (${framesPerDir}f/dir)`;
-                } else {
-                    // Unknown or other equipment
-                    typeInfo = `Idx:${spriteData.index} (${spriteData.totalFrames}f)`;
-                }
-                
-                ctx.fillStyle = '#ff0';
-                ctx.font = '9px monospace';
-                ctx.textAlign = 'center';
-                ctx.fillText(typeInfo, x + SPRITE_DISPLAY_WIDTH / 2, y + 10);
-                ctx.textAlign = 'left';
-            });
-            
-            console.log(`✅ Rendered ${allSprites.length} sprites in ${rows} rows × ${COLS} cols`);
-        }
-        
-        function exportMapping() {
-            if (allSprites.length === 0) {
-                alert('Load sprites first!');
-                return;
-            }
-            
-            console.log('\n=== WEAPON SPRITE MAPPING ANALYSIS ===\n');
-            
-            // Analyze by weapon type
-            const weaponTypes = {};
-            allSprites.forEach(spriteData => {
-                const weaponTypeNum = Math.floor(spriteData.index / 56) + 1;
-                const positionInType = spriteData.index % 56;
-                
-                if (!weaponTypes[weaponTypeNum]) {
-                    weaponTypes[weaponTypeNum] = [];
-                }
-                
-                weaponTypes[weaponTypeNum].push({
-                    pakIndex: spriteData.index,
-                    position: positionInType,
-                    totalFrames: spriteData.totalFrames,
-                    width: spriteData.width,
-                    height: spriteData.height
-                });
-            });
-            
-            Object.keys(weaponTypes).forEach(weaponType => {
-                console.log(`\nWeapon Type ${weaponType}:`);
-                console.log(`  PAK Indices: ${weaponTypes[weaponType][0].pakIndex} - ${weaponTypes[weaponType][weaponTypes[weaponType].length - 1].pakIndex}`);
-                console.log(`  Total Sprites: ${weaponTypes[weaponType].length}`);
-                console.log(`  First sprite: ${weaponTypes[weaponType][0].totalFrames} frames, ${weaponTypes[weaponType][0].width}×${weaponTypes[weaponType][0].height}`);
-                
-                // Group by frame count to detect pattern
-                const frameGroups = {};
-                weaponTypes[weaponType].forEach((sprite, idx) => {
-                    const frames = sprite.totalFrames;
-                    if (!frameGroups[frames]) {
-                        frameGroups[frames] = [];
-                    }
-                    frameGroups[frames].push(idx);
-                });
-                
-                console.log(`  Frame count distribution:`);
-                Object.keys(frameGroups).forEach(frameCount => {
-                    console.log(`    ${frameCount} frames: ${frameGroups[frameCount].length} sprites at positions ${frameGroups[frameCount].slice(0, 5).join(', ')}${frameGroups[frameCount].length > 5 ? '...' : ''}`);
-                });
-            });
-            
-            console.log('\n=== END ANALYSIS ===\n');
-            alert('Mapping exported to console! Press F12 to view.');
+        function testArmor() {
+            if (test) test.testArmor();
         }
         
         function toggleAnimation() {
-            isAnimating = !isAnimating;
-            const btn = event.target;
-            btn.textContent = isAnimating ? '⏸️ Pause Animation' : '▶️ Play Animation';
-            
-            if (isAnimating) {
-                lastFrameTime = performance.now();
-                animate();
-            }
+            if (test) test.toggleAnimation();
         }
         
-        function animate() {
-            if (!isAnimating) return;
-            
-            const now = performance.now();
-            const deltaTime = now - lastFrameTime;
-            
-            if (deltaTime >= animSpeed) {
-                currentFrame = (currentFrame + 1) % 8; // Cycle through 8 frames max
-                document.getElementById('currentFrame').textContent = currentFrame;
-                
-                if (allSprites.length > 0) {
-                    renderAllSprites();
-                }
-                
-                lastFrameTime = now;
-            }
-            
-            requestAnimationFrame(animate);
+        function changePose() {
+            if (test) test.changePose();
         }
     </script>
 </body>
 </html>
-

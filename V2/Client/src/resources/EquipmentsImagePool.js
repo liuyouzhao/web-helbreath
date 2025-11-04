@@ -68,13 +68,16 @@ class EquipmentsSpriteManager {
             await this.loadAllArmorsSprites();
         }
         
+        // Load shields (always load shields)
+        await this.loadAllShieldSprites();
+        
         const endTime = performance.now();
         const duration = ((endTime - startTime) / 1000).toFixed(2);
         
         this.isLoaded = true;
         
         console.log(`✅ EquipmentsSpriteManager: Loaded ${this.stats.totalLoaded} sprites in ${duration}s`);
-        console.log(`   Underwear: ${this.stats.underwearSprites}, Weapons: ${this.stats.weaponSprites}, Armor: ${this.stats.armorSprites || 0}, Failed: ${this.stats.failedLoads}`);
+        console.log(`   Underwear: ${this.stats.underwearSprites}, Weapons: ${this.stats.weaponSprites}, Shields: ${this.stats.shieldSprites}, Armor: ${this.stats.armorSprites || 0}, Failed: ${this.stats.failedLoads}`);
         
         return { ...this.stats, duration };
     }
@@ -458,6 +461,91 @@ class EquipmentsSpriteManager {
     }
     
     /**
+     * Load all shield sprites
+     * Shield structure:
+     * - Total 63 sprites in PAK file
+     * - Every 7 sprites = 1 shield type
+     * - 7 poses per shield type (peaceful idle, combat idle, peaceful walk, combat walk, combat attack, being hit, running)
+     * - Skip indices 21-27 (pure black images)
+     * - Skip indices 35-41 (wrong images)
+     * - 9 shield types total
+     */
+    async loadAllShieldSprites() {
+        console.log('🛡️ Loading shield sprites...');
+        
+        const shieldPaks = [
+            { pakName: 'Msh.pak', gender: 'male' },
+            { pakName: 'Wsh.pak', gender: 'female' }
+        ];
+        
+        for (const pakInfo of shieldPaks) {
+            console.log(`  Loading ${pakInfo.pakName} (${pakInfo.gender} shields)...`);
+            
+            const pakPath = `resources/SPRITES/${pakInfo.pakName}`;
+            const pak = await this.pakLoader.loadPakFile(pakPath);
+            
+            // 9 shield types × 7 poses = 63 total sprites
+            // But we skip some bad indices
+            const skipRanges = [
+                { start: 21, end: 27 },  // Pure black images
+                { start: 35, end: 41 }   // Wrong images
+            ];
+            
+            for (let shieldType = 1; shieldType <= 9; shieldType++) {
+                for (let pose = 0; pose < 7; pose++) {
+                    const pakIndex = (shieldType - 1) * 7 + pose;
+                    
+                    // Check if this index should be skipped
+                    let shouldSkip = false;
+                    for (const range of skipRanges) {
+                        if (pakIndex >= range.start && pakIndex <= range.end) {
+                            shouldSkip = true;
+                            break;
+                        }
+                    }
+                    
+                    if (shouldSkip) {
+                        console.log(`  ⏭️  Skipping PAK index ${pakIndex} (blacklisted)`);
+                        continue;
+                    }
+                    
+                    // Validate PAK index
+                    if (pakIndex >= pak.directory.length || 
+                        !pak.directory[pakIndex] ||
+                        pak.directory[pakIndex].blockStart === 0) {
+                        console.error(`❌ Invalid PAK index ${pakIndex} in ${pakInfo.pakName}`);
+                        this.stats.failedLoads++;
+                        continue;
+                    }
+                    
+                    try {
+                        // Load sprite image (shields have single frame per pose, no directions)
+                        const imageData = await pak.loadImage(pakIndex);
+                        
+                        // Create sprite with black pixel filtering enabled
+                        const spriteObj = new Sprite(imageData, `${pakInfo.pakName}[${pakIndex}]`, {
+                            filterBlackPixels: true,
+                            colorMapper: ColorMapper.EQUIPMENT_COLOR_OFFSETS
+                        });
+                        
+                        // Store with composite key: "shield:gender:shieldType:pose"
+                        const key = this._makeKey('shield', pakInfo.gender, shieldType, pose);
+                        this.sprites.set(key, spriteObj);
+                        
+                        this.stats.shieldSprites++;
+                        this.stats.totalLoaded++;
+                    } catch (error) {
+                        console.error(`❌ Failed to load shield sprite at PAK index ${pakIndex}:`, error);
+                        this.stats.failedLoads++;
+                    }
+                }
+            }
+        }
+        
+        console.log(`  ✅ Shield sprites loaded: ${this.stats.shieldSprites}`);
+    }
+    
+    /**
      * Get armor sprite
      * @param {string} gender - "male" or "female"
      * @param {string} category - "body", "helmet", "mantle", "legs", "boots"
@@ -483,6 +571,19 @@ class EquipmentsSpriteManager {
         const validPose = Math.min(pose, 6);  // Weapons have 7 poses (0-6)
         const validDirection = Math.min(direction, 7);
         const key = this._makeKey('weapon', gender, weaponType, validPose, validDirection);
+        return this.sprites.get(key) || null;
+    }
+    
+    /**
+     * Get shield sprite for specific type and pose
+     * @param {string} gender - "male" or "female"
+     * @param {number} shieldType - Shield type (1-9)
+     * @param {number} pose - Pose index (0-6)
+     * @returns {Sprite|null} - Shield sprite
+     */
+    getShieldSprite(gender, shieldType, pose) {
+        const validPose = Math.min(pose, 6);  // Shields have 7 poses (0-6)
+        const key = this._makeKey('shield', gender, shieldType, validPose);
         return this.sprites.get(key) || null;
     }
     

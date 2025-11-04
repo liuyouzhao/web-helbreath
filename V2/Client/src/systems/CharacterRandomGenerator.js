@@ -17,7 +17,8 @@ class CharacterRandomGenerator {
             boots: [2],  // Leather Boots
             shirt: [1, 2],  // Shirt, Hauberk
             weapon: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 
-                     21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39]
+                     21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39],
+            shield: [1, 2, 3, 4, 5, 6, 7, 8, 9]  // 9 shield types (excluding blacklisted ones)
         };
         
         // Female equipment ranges
@@ -29,7 +30,8 @@ class CharacterRandomGenerator {
             boots: [2],  // Leather Boots
             shirt: [1, 2, 3],  // Chemiss, Shirt, Hauberk
             weapon: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
-                     21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41]
+                     21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41],
+            shield: [1, 2, 3, 4, 5, 6, 7, 8, 9]  // 9 shield types (excluding blacklisted ones)
         };
         
         // Hair styles (0-7)
@@ -83,6 +85,7 @@ class CharacterRandomGenerator {
         const boots = fullEquipment || Math.random() > 0.4 ? this.randomChoice(equipmentPool.boots) : 0;
         const shirt = fullEquipment || Math.random() > 0.5 ? this.randomChoice(equipmentPool.shirt) : 0;
         const weapon = fullEquipment || Math.random() > 0.4 ? this.randomChoice(equipmentPool.weapon) : 0;
+        const shield = fullEquipment || Math.random() > 0.5 ? this.randomChoice(equipmentPool.shield) : 0;
         
         // Random combat mode
         const combatMode = options.combatMode || this.randomChoice(['peaceful', 'violent']);
@@ -94,6 +97,7 @@ class CharacterRandomGenerator {
         const shirtColor = shirt ? this.randomChoice(this.colorIndices) : 0;
         const mantleColor = mantle ? this.randomChoice(this.colorIndices) : 0;
         const bodyArmorColor = bodyArmor ? this.randomChoice(this.colorIndices) : 0;
+        const shieldColor = shield ? this.randomChoice(this.colorIndices) : 0;
         const weaponColor = weapon ? this.randomChoice(this.colorIndices) : 0;
         
         // Build appr values according to Game.cpp bit structure
@@ -107,10 +111,10 @@ class CharacterRandomGenerator {
         }
         
         const appr3 = (bodyArmor << 12) | (legs << 8) | (helmet << 4) | shirt;
-        const appr4 = (boots << 12) | (mantle << 8);
+        const appr4 = (boots << 12) | (mantle << 8) | shield;  // Shield in bits 0-3
         
         // Build apprColor (all equipment colors)
-        const apprColor = (weaponColor << 28) | (bodyArmorColor << 20) | (mantleColor << 16) | 
+        const apprColor = (weaponColor << 28) | (shieldColor << 24) | (bodyArmorColor << 20) | (mantleColor << 16) | 
                           (shirtColor << 12) | (legsColor << 8) | (bootsColor << 4) | helmetColor;
         
         return {
@@ -127,7 +131,8 @@ class CharacterRandomGenerator {
                 legs,
                 boots,
                 shirt,
-                weapon
+                weapon,
+                shield
             },
             colors: {
                 helmet: helmetColor,
@@ -136,6 +141,7 @@ class CharacterRandomGenerator {
                 shirt: shirtColor,
                 mantle: mantleColor,
                 bodyArmor: bodyArmorColor,
+                shield: shieldColor,
                 weapon: weaponColor
             },
             appr1,

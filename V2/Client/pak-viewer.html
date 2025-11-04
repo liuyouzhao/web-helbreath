@@ -3,231 +3,861 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Helbreath PAK Viewer</title>
+    <title>Helbreath PAK File Viewer</title>
     <style>
-        body {
-            font-family: 'Courier New', monospace;
-            background: #1a1a1a;
-            color: #00ff00;
-            padding: 20px;
+        * {
             margin: 0;
+            padding: 0;
+            box-sizing: border-box;
         }
-        
-        h1 { color: #00ffff; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: #fff;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .subtitle {
+            color: #aaa;
+            font-size: 1.1em;
+        }
         
         .controls {
-            background: #2a2a2a;
-            padding: 15px;
-            margin: 20px 0;
-            border: 2px solid #00ff00;
+            background: rgba(0, 0, 0, 0.4);
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
         }
-        
-        select, input, button {
-            background: #000;
-            color: #00ff00;
-            border: 1px solid #00ff00;
-            padding: 5px 10px;
-            font-family: 'Courier New', monospace;
-            margin: 5px;
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        select, input {
+            width: 100%;
+            padding: 12px;
+            font-size: 1em;
+            border: 2px solid #4a90e2;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+        }
+
+        select:focus, input:focus {
+            outline: none;
+            border-color: #66b3ff;
+            box-shadow: 0 0 10px rgba(102, 179, 255, 0.5);
         }
         
         button {
+            background: #4a90e2;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.1em;
+            border-radius: 5px;
             cursor: pointer;
-            background: #003300;
+            transition: all 0.3s;
+            font-weight: bold;
         }
         
         button:hover {
-            background: #005500;
+            background: #357abd;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
         }
-        
-        #info {
-            background: #2a2a2a;
+
+        button:disabled {
+            background: #666;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status {
             padding: 15px;
             margin: 20px 0;
-            border: 2px solid #00ff00;
+            border-radius: 5px;
+            text-align: center;
+            font-weight: bold;
+            display: none;
         }
-        
-        #canvas {
-            border: 2px solid #00ff00;
-            background: #000;
-            image-rendering: pixelated;
-            margin: 20px 0;
+
+        .status.info {
+            background: rgba(74, 144, 226, 0.3);
+            border: 2px solid #4a90e2;
+            display: block;
         }
-        
-        .error {
-            color: #ff0000;
-            background: #330000;
+
+        .status.error {
+            background: rgba(226, 74, 74, 0.3);
+            border: 2px solid #e24a4a;
+            display: block;
+        }
+
+        .status.success {
+            background: rgba(74, 226, 108, 0.3);
+            border: 2px solid #4ae26c;
+            display: block;
+        }
+
+        .sprites-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .sprite-card {
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid #4a90e2;
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            transition: all 0.3s;
+        }
+
+        .sprite-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 16px rgba(74, 144, 226, 0.4);
+            border-color: #66b3ff;
+        }
+
+        .sprite-card.error {
+            border-color: #e24a4a;
+            opacity: 0.6;
+        }
+
+        .sprite-index {
+            font-weight: bold;
+            color: #66b3ff;
+            margin-bottom: 10px;
+            font-size: 1.2em;
+        }
+
+        .sprite-canvas-container {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 5px;
             padding: 10px;
-            border: 2px solid #ff0000;
             margin: 10px 0;
+            min-height: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .sprite-canvas {
+            image-rendering: pixelated;
+            image-rendering: -moz-crisp-edges;
+            image-rendering: crisp-edges;
+        }
+
+        .sprite-info {
+            font-size: 0.9em;
+            color: #aaa;
+            margin-top: 5px;
+        }
+
+        .sprite-frames {
+            color: #4ae26c;
+            font-weight: bold;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            font-size: 1.3em;
+        }
+
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 4px solid #fff;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .stats {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 10px 20px;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #4ae26c;
+        }
+
+        .stat-label {
+            color: #aaa;
+            margin-top: 5px;
         }
     </style>
 </head>
 <body>
-    <h1>🎨 Helbreath PAK File Viewer</h1>
+    <div class="container">
+        <header>
+            <h1>🎮 Helbreath PAK File Viewer</h1>
+            <div class="subtitle">View all sprite images in PAK files</div>
+        </header>
     
     <div class="controls">
-        <h3>Select PAK File:</h3>
+            <div class="control-group">
+                <label for="pakSelect">Select PAK File:</label>
         <select id="pakSelect">
             <option value="">-- Choose a PAK file --</option>
-            <option value="resources/SPRITES/interface.pak">interface.pak</option>
-            <option value="resources/SPRITES/EFFECT.PAK">EFFECT.PAK</option>
-            <option value="resources/SPRITES/item-ground.pak">item-ground.pak</option>
-            <option value="resources/SPRITES/LoginDialog.pak">LoginDialog.pak</option>
-            <option value="resources/SPRITES/New-Dialog.pak">New-Dialog.pak</option>
-            <option value="resources/SPRITES/maptiles1.pak">maptiles1.pak</option>
         </select>
-        <button onclick="loadSelectedPak()">Load PAK</button>
-        
-        <br><br>
-        
-        <label>Image Index: <input type="number" id="imageIndex" value="0" min="0"></label>
-        <button onclick="loadImage()">Load Image</button>
-        <button onclick="prevImage()">← Prev</button>
-        <button onclick="nextImage()">Next →</button>
+            </div>
+
+            <div class="control-group">
+                <label for="filterInput">Filter by index (e.g., "0-10" or "5,8,12"):</label>
+                <input type="text" id="filterInput" placeholder="Leave empty to show all">
+            </div>
+
+            <button id="loadButton" disabled>Load PAK File</button>
+        </div>
+
+        <div id="status" class="status"></div>
+
+        <div id="stats" class="stats" style="display: none;">
+            <div class="stat-item">
+                <div class="stat-value" id="totalSprites">0</div>
+                <div class="stat-label">Total Sprites</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="loadedSprites">0</div>
+                <div class="stat-label">Loaded</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="errorSprites">0</div>
+                <div class="stat-label">Errors</div>
+            </div>
     </div>
     
-    <div id="info">
-        <strong>Status:</strong> <span id="status">Ready</span><br>
-        <strong>PAK File:</strong> <span id="pakName">None loaded</span><br>
-        <strong>Total Images:</strong> <span id="totalImages">0</span><br>
-        <strong>Current Image:</strong> <span id="currentImage">-</span><br>
-        <strong>Frames:</strong> <span id="frames">0</span><br>
-        <strong>Size:</strong> <span id="size">-</span><br>
+        <div id="spritesContainer"></div>
     </div>
-    
-    <canvas id="canvas" width="800" height="600"></canvas>
-    
-    <!-- Load source files -->
-    <script src="src/core/Constants.js"></script>
-    <script src="src/core/Utils.js"></script>
-    <script src="src/resources/PakLoader.js"></script>
     
     <script>
-        let currentPak = null;
-        let currentIndex = 0;
+        // Inline dependencies for standalone use
         
-        const canvas = document.getElementById('canvas');
-        const ctx = canvas.getContext('2d');
-        
-        function updateStatus(message, isError = false) {
-            const statusEl = document.getElementById('status');
-            statusEl.textContent = message;
-            statusEl.style.color = isError ? '#ff0000' : '#00ff00';
+        // Constants
+        const HB_CONSTANTS = {
+            PAK: {
+                HEADER_OFFSET: 20,
+                DIRECTORY_OFFSET: 24,
+                ENTRY_SIZE: 8,
+                FRAME_COUNT_OFFSET: 100,
+                BRUSH_DATA_SIZE: 12
+            }
+        };
+
+        // HBUtils class
+        class HBUtils {
+            static readUInt32LE(dataView, offset) {
+                return dataView.getUint32(offset, true);
+            }
+            
+            static readUInt16LE(dataView, offset) {
+                return dataView.getUint16(offset, true);
+            }
+            
+            static readInt16LE(dataView, offset) {
+                return dataView.getInt16(offset, true);
+            }
+            
+            static log(message, type = 'info') {
+                if (type === 'error') {
+                    console.error(message);
+                } else {
             console.log(message);
-        }
-        
-        async function loadSelectedPak() {
-            const select = document.getElementById('pakSelect');
-            const pakPath = select.value;
-            
-            if (!pakPath) {
-                updateStatus('Please select a PAK file', true);
-                return;
+                }
             }
             
-            try {
-                updateStatus('Loading PAK file...');
-                
-                const pakLoader = new PakLoader();
-                currentPak = await pakLoader.loadPakFile(pakPath);
-                
-                document.getElementById('pakName').textContent = pakPath;
-                document.getElementById('totalImages').textContent = currentPak.totalImages;
-                document.getElementById('imageIndex').max = currentPak.totalImages - 1;
-                
-                updateStatus(`Loaded successfully! ${currentPak.totalImages} images found`);
-                
-                // Load first image
-                currentIndex = 0;
-                loadImage();
-                
-            } catch (error) {
-                updateStatus(`Error: ${error.message}`, true);
-                console.error(error);
-            }
-        }
-        
-        async function loadImage() {
-            if (!currentPak) {
-                updateStatus('No PAK file loaded', true);
-                return;
+            static async loadFile(url) {
+                const response = await fetch(url);
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                return await response.arrayBuffer();
             }
             
-            const indexInput = document.getElementById('imageIndex');
-            currentIndex = parseInt(indexInput.value);
-            
-            if (currentIndex < 0 || currentIndex >= currentPak.totalImages) {
-                updateStatus('Invalid image index', true);
-                return;
-            }
-            
-            try {
-                updateStatus(`Loading image ${currentIndex}...`);
+            static bmpToImageData(bmpArrayBuffer) {
+                const view = new DataView(bmpArrayBuffer);
                 
-                const imageData = await currentPak.loadImage(currentIndex);
-                
-                document.getElementById('currentImage').textContent = currentIndex;
-                document.getElementById('frames').textContent = imageData.brushes.length;
-                document.getElementById('size').textContent = `${imageData.width}x${imageData.height}`;
-                
-                // Clear canvas
-                ctx.fillStyle = '#000';
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-                
-                // Draw the image
-                ctx.putImageData(imageData.imageData, 10, 10);
-                
-                // Draw frame rectangles
-                ctx.strokeStyle = '#ff00ff';
-                ctx.lineWidth = 2;
-                for (let i = 0; i < imageData.brushes.length; i++) {
-                    const brush = imageData.brushes[i];
-                    ctx.strokeRect(10 + brush.sx, 10 + brush.sy, brush.szx, brush.szy);
-                    
-                    // Draw pivot point
-                    ctx.fillStyle = '#ff0000';
-                    const pivotX = 10 + brush.sx - brush.pvx;
-                    const pivotY = 10 + brush.sy - brush.pvy;
-                    ctx.fillRect(pivotX - 2, pivotY - 2, 4, 4);
+                // Verify BMP signature
+                if (view.getUint8(0) !== 0x42 || view.getUint8(1) !== 0x4D) {
+                    throw new Error('Invalid BMP signature');
                 }
                 
-                // Draw info
-                ctx.fillStyle = '#00ff00';
-                ctx.font = '12px monospace';
-                ctx.fillText(`Image: ${currentIndex} | Frames: ${imageData.brushes.length} | Size: ${imageData.width}x${imageData.height}`, 10, canvas.height - 10);
+                // Read BMP header
+                const fileSize = view.getUint32(2, true);
+                const dataOffset = view.getUint32(10, true);
+                const headerSize = view.getUint32(14, true);
+                const width = view.getInt32(18, true);
+                const height = view.getInt32(22, true);
+                const bitsPerPixel = view.getUint16(28, true);
+                const compression = view.getUint32(30, true);
                 
-                updateStatus(`Image ${currentIndex} loaded successfully!`);
+                if (compression !== 0) {
+                    throw new Error(`Unsupported BMP compression: ${compression}`);
+                }
                 
-            } catch (error) {
-                updateStatus(`Error loading image: ${error.message}`, true);
-                console.error(error);
+                if (bitsPerPixel !== 8 && bitsPerPixel !== 16 && bitsPerPixel !== 24) {
+                    throw new Error(`Unsupported BMP bit depth: ${bitsPerPixel}`);
+                }
+                
+                const absHeight = Math.abs(height);
+                const isTopDown = height < 0;
+                
+                // Read color palette for 8-bit BMPs
+                let palette = null;
+                if (bitsPerPixel === 8) {
+                    const paletteOffset = 14 + headerSize;
+                    const numColors = view.getUint32(46, true) || 256;
+                    palette = [];
+                    
+                    for (let i = 0; i < numColors; i++) {
+                        const offset = paletteOffset + i * 4;
+                        palette.push({
+                            b: view.getUint8(offset),
+                            g: view.getUint8(offset + 1),
+                            r: view.getUint8(offset + 2),
+                            a: 255
+                        });
+                    }
+                }
+                
+                // Create ImageData
+                const imageData = new ImageData(width, absHeight);
+                const pixels = imageData.data;
+                
+                // Calculate row size with padding
+                const rowSize = Math.floor((bitsPerPixel * width + 31) / 32) * 4;
+                
+                // Read pixel data
+                for (let y = 0; y < absHeight; y++) {
+                    const rowOffset = dataOffset + y * rowSize;
+                    const destY = isTopDown ? y : (absHeight - 1 - y);
+                    
+                    for (let x = 0; x < width; x++) {
+                        const destIndex = (destY * width + x) * 4;
+                        
+                        if (bitsPerPixel === 8) {
+                            // 8-bit palette-based
+                            const pixelOffset = rowOffset + x;
+                            const paletteIndex = view.getUint8(pixelOffset);
+                            
+                            if (palette && paletteIndex < palette.length) {
+                                const color = palette[paletteIndex];
+                                pixels[destIndex] = color.r;
+                                pixels[destIndex + 1] = color.g;
+                                pixels[destIndex + 2] = color.b;
+                                pixels[destIndex + 3] = color.a;
+                            } else {
+                                // Fallback to grayscale
+                                pixels[destIndex] = paletteIndex;
+                                pixels[destIndex + 1] = paletteIndex;
+                                pixels[destIndex + 2] = paletteIndex;
+                                pixels[destIndex + 3] = 255;
+                            }
+                        } else if (bitsPerPixel === 16) {
+                            // RGB565 format
+                            const pixelOffset = rowOffset + x * 2;
+                            const pixel = view.getUint16(pixelOffset, true);
+                            const r = ((pixel >> 11) & 0x1F) << 3;
+                            const g = ((pixel >> 5) & 0x3F) << 2;
+                            const b = (pixel & 0x1F) << 3;
+                            
+                            pixels[destIndex] = r;
+                            pixels[destIndex + 1] = g;
+                            pixels[destIndex + 2] = b;
+                            pixels[destIndex + 3] = 255;
+                        } else if (bitsPerPixel === 24) {
+                            // RGB888 format (BGR order in BMP)
+                            const pixelOffset = rowOffset + x * 3;
+                            pixels[destIndex] = view.getUint8(pixelOffset + 2);     // R
+                            pixels[destIndex + 1] = view.getUint8(pixelOffset + 1); // G
+                            pixels[destIndex + 2] = view.getUint8(pixelOffset);     // B
+                            pixels[destIndex + 3] = 255;                             // A
+                        }
+                    }
+                }
+                
+                return imageData;
             }
         }
-        
-        function prevImage() {
-            if (!currentPak) return;
-            currentIndex = Math.max(0, currentIndex - 1);
-            document.getElementById('imageIndex').value = currentIndex;
-            loadImage();
+
+        // PakLoader class
+        class PakLoader {
+            constructor() {
+                this.pakCache = new Map();
+            }
+            
+            async loadPakFile(url) {
+                const cacheKey = url.toLowerCase();
+                if (this.pakCache.has(cacheKey)) {
+                    return this.pakCache.get(cacheKey);
+                }
+                
+                HBUtils.log(`Loading PAK file: ${url}`);
+                
+                try {
+                    const arrayBuffer = await HBUtils.loadFile(url);
+                    const pakFile = this.parsePakFile(arrayBuffer, url);
+                    this.pakCache.set(cacheKey, pakFile);
+                    return pakFile;
+                } catch (error) {
+                    HBUtils.log(`Failed to load PAK file: ${url} - ${error.message}`, 'error');
+                    throw error;
+                }
+            }
+            
+            parsePakFile(arrayBuffer, filename) {
+                const view = new DataView(arrayBuffer);
+                
+                // Read total image count at offset 20
+                const totalImages = HBUtils.readUInt32LE(view, HB_CONSTANTS.PAK.HEADER_OFFSET);
+                
+                HBUtils.log(`PAK file ${filename} contains ${totalImages} images`);
+                
+                // Read directory starting at offset 24
+                const directory = [];
+                let dirOffset = HB_CONSTANTS.PAK.DIRECTORY_OFFSET;
+                
+                for (let i = 0; i < totalImages; i++) {
+                    const blockStart = HBUtils.readUInt32LE(view, dirOffset);
+                    const aux = HBUtils.readUInt32LE(view, dirOffset + 4);
+                    directory.push({ index: i, blockStart, aux });
+                    dirOffset += HB_CONSTANTS.PAK.ENTRY_SIZE;
+                }
+                
+                return new PakFile(arrayBuffer, filename, totalImages, directory);
+            }
         }
-        
-        function nextImage() {
-            if (!currentPak) return;
-            currentIndex = Math.min(currentPak.totalImages - 1, currentIndex + 1);
-            document.getElementById('imageIndex').value = currentIndex;
-            loadImage();
+
+        // PakFile class
+        class PakFile {
+            constructor(arrayBuffer, filename, totalImages, directory) {
+                this.arrayBuffer = arrayBuffer;
+                this.filename = filename;
+                this.totalImages = totalImages;
+                this.directory = directory;
+                this.imageCache = new Map();
+            }
+            
+            getImageInfo(index) {
+                if (index < 0 || index >= this.totalImages) {
+                    throw new Error(`Image index ${index} out of range (0-${this.totalImages - 1})`);
+                }
+                
+                const dirEntry = this.directory[index];
+                
+                if (dirEntry.blockStart === 0) {
+                    throw new Error(`Image ${index} is an empty slot (blockStart = 0)`);
+                }
+                
+                const view = new DataView(this.arrayBuffer);
+                
+                const frameCountOffset = dirEntry.blockStart + HB_CONSTANTS.PAK.FRAME_COUNT_OFFSET;
+                
+                if (frameCountOffset + 4 > this.arrayBuffer.byteLength) {
+                    throw new Error(`blockStart ${dirEntry.blockStart} is invalid`);
+                }
+                
+                const frameCount = HBUtils.readUInt32LE(view, frameCountOffset);
+                
+                if (frameCount <= 0 || frameCount > 500) {
+                    console.warn(`Suspicious frame count ${frameCount} for ${this.filename}[${index}]`);
+                }
+                
+                const brushDataOffset = dirEntry.blockStart + 104;
+                const bitmapDataOffset = dirEntry.blockStart + 108 + (HB_CONSTANTS.PAK.BRUSH_DATA_SIZE * frameCount);
+                
+                return {
+                    index,
+                    blockStart: dirEntry.blockStart,
+                    frameCount,
+                    brushDataOffset,
+                    bitmapDataOffset
+                };
+            }
+            
+            readBrushData(index) {
+                const info = this.getImageInfo(index);
+                const view = new DataView(this.arrayBuffer);
+                const brushes = [];
+                
+                for (let i = 0; i < info.frameCount; i++) {
+                    const offset = info.brushDataOffset + i * HB_CONSTANTS.PAK.BRUSH_DATA_SIZE;
+                    
+                    const brush = {
+                        sx: HBUtils.readInt16LE(view, offset),
+                        sy: HBUtils.readInt16LE(view, offset + 2),
+                        szx: HBUtils.readInt16LE(view, offset + 4),
+                        szy: HBUtils.readInt16LE(view, offset + 6),
+                        pvx: HBUtils.readInt16LE(view, offset + 8),
+                        pvy: HBUtils.readInt16LE(view, offset + 10)
+                    };
+                    
+                    brushes.push(brush);
+                }
+                
+                return brushes;
+            }
+            
+            extractBitmap(index) {
+                const info = this.getImageInfo(index);
+                const view = new DataView(this.arrayBuffer);
+                
+                // Search for BMP signature 'BM'
+                const searchRange = Math.min(1024 * 1024, this.arrayBuffer.byteLength - info.bitmapDataOffset);
+                let bmpOffset = -1;
+                
+                for (let i = 0; i < searchRange; i++) {
+                    if (info.bitmapDataOffset + i + 1 >= this.arrayBuffer.byteLength) break;
+                    
+                    const byte1 = view.getUint8(info.bitmapDataOffset + i);
+                    const byte2 = view.getUint8(info.bitmapDataOffset + i + 1);
+                    
+                    if (byte1 === 0x42 && byte2 === 0x4D) { // 'BM'
+                        bmpOffset = info.bitmapDataOffset + i;
+                        break;
+                    }
+                }
+                
+                if (bmpOffset === -1) {
+                    throw new Error(`BMP signature not found for image ${index}`);
+                }
+                
+                if (bmpOffset + 14 > this.arrayBuffer.byteLength) {
+                    throw new Error(`Not enough data for BMP header at offset ${bmpOffset}`);
+                }
+                
+                // Read BMP file size
+                const bmpSize = HBUtils.readUInt32LE(view, bmpOffset + 2);
+                
+                if (bmpSize <= 0 || bmpSize > 10 * 1024 * 1024) {
+                    throw new Error(`Invalid BMP size: ${bmpSize} bytes`);
+                }
+                
+                if (bmpOffset + bmpSize > this.arrayBuffer.byteLength) {
+                    throw new Error(`BMP size ${bmpSize} exceeds file bounds`);
+                }
+                
+                // Extract BMP data
+                const bmpData = this.arrayBuffer.slice(bmpOffset, bmpOffset + bmpSize);
+                
+                return bmpData;
+            }
+            
+            async loadImage(index) {
+                if (this.imageCache.has(index)) {
+                    return this.imageCache.get(index);
+                }
+                
+                try {
+                    const info = this.getImageInfo(index);
+                    
+                    if (info.frameCount <= 0 || info.frameCount > 1000) {
+                        throw new Error(`Invalid frame count: ${info.frameCount}`);
+                    }
+                    
+                    const bmpData = this.extractBitmap(index);
+                    const imageData = HBUtils.bmpToImageData(bmpData);
+                    const brushes = this.readBrushData(index);
+                    
+                    if (brushes.length !== info.frameCount) {
+                        console.warn(`Brush count mismatch: expected ${info.frameCount}, got ${brushes.length}`);
+                    }
+                    
+                    const result = {
+                        index,
+                        imageData,
+                        brushes,
+                        width: imageData.width,
+                        height: imageData.height
+                    };
+                    
+                    this.imageCache.set(index, result);
+                    return result;
+                    
+                } catch (error) {
+                    throw new Error(`Image ${index} in ${this.filename}: ${error.message}`);
+                }
+            }
         }
-        
-        // Keyboard shortcuts
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'ArrowLeft') prevImage();
-            if (e.key === 'ArrowRight') nextImage();
+    </script>
+
+    <script>
+        const pakFiles = [
+            "ABS.pak", "ACannon.pak", "Amp.pak", "Ant.pak", "Babarian.pak", "Barlog.pak", 
+            "Beholder.pak", "BG.pak", "Bm.pak", "Bunny.pak", "Bw.pak", "CanPlant.pak", 
+            "Cat.pak", "Catapult.pak", "CBTurret.pak", "Centaurus.pak", "Cla.pak", 
+            "Clawturtle.pak", "Crop.pak", "CruEffect1.pak", "CruObj1.pak", "Cyc.pak", 
+            "DarkElf.pak", "DarkKnight.pak", "Demon.pak", "Detector.pak", "Devlin.pak", 
+            "DialogText.pak", "DireBoar.pak", "dummy.pak", "EFFECT.PAK", "effect10.pak", 
+            "Effect11.pak", "effect11s.pak", "Effect12.pak", "effect13.pak", "effect14.pak", 
+            "EFFECT2.PAK", "EFFECT3.PAK", "effect4.pak", "effect5.pak", "effect6.pak", 
+            "Effect7.pak", "Effect8.pak", "effect9.pak", "ElfMaster.pak", "ESG.pak", 
+            "Ettin.pak", "FireWyvern.pak", "frost.pak", "gagoyle.pak", "Gail.pak", 
+            "GameDialog.pak", "Gandlf.pak", "Gate.pak", "GHK.pak", "GHKABS.pak", 
+            "GiantCrayfish.pak", "GiantFrog.pak", "GiantLizard.pak", "GiantPlant.pak", 
+            "GMG.pak", "GOL.PAK", "GT-Arrow.pak", "GT-Cannon.pak", "Guard.pak", "HBTank.pak", 
+            "Helb.pak", "Hellclaw.pak", "Howard.pak", "IceGolem.pak", "interface.pak", 
+            "interface2.pak", "item-dynamic.pak", "item-equipM.pak", "item-equipW.pak", 
+            "item-ground.pak", "item-pack.pak", "Kennedy.pak", "Liche.pak", "LoginDialog.pak", 
+            "LWB.pak", "ManaCollector.pak", "ManaStone.pak", "maptiles1.pak", "maptiles2.pak", 
+            "maptiles3.pak", "maptiles353-361.pak", "maptiles4.pak", "maptiles5.pak", 
+            "maptiles6.pak", "MasterMageOrc.pak", "MAxe1.pak", "MAxe2.pak", "MAxe3.pak", 
+            "MAxe4.pak", "MAxe5.pak", "MAxe6.pak", "MBabHammer.pak", "MBerserkWand.pak", 
+            "MBHammer.pak", "Mbo.pak", "MBShadowSword.pak", "McGaffin.pak", "MCHoses.pak", 
+            "MCMail.pak", "MDarkExec.pak", "MDebastator.pak", "MDirectBow.pak", "MFireBow.pak", 
+            "MHammer.pak", "MHauberk.pak", "MHCap1.pak", "MHCap2.pak", "MHelm1.pak", 
+            "MHelm2.pak", "MHelm3.pak", "MHelm4.pak", "MHHauberk1.pak", "MHHauberk2.pak", 
+            "MHHauberk3.pak", "MHHelm1.pak", "MHHelm2.pak", "MHHelm3.pak", "MHLeggings1.pak", 
+            "MHLeggings2.pak", "MHLeggings3.pak", "Mhoe.pak", "MHPMail1.pak", "MHPMail2.pak", 
+            "MHPMail3.pak", "Mhr.pak", "MHRobe1.pak", "MHRobe2.pak", "MHRobe3.pak", 
+            "MHTrouser.pak", "Minotaurs.pak", "MKlonessAstock.pak", "MKlonessAxe.pak", 
+            "MKlonessBlade.pak", "MKlonessWand.pak", "MLarmor.pak", "MLBoots.pak", 
+            "MLeggings.pak", "MLightBlade.pak", "Mmantle01.pak", "Mmantle02.pak", 
+            "Mmantle03.pak", "Mmantle04.pak", "Mmantle05.pak", "Mmantle06.pak", "monster.pak", 
+            "MPickAxe1.pak", "MPMail.pak", "Mpt.pak", "MPTWK.PAK", "MReMagicWand.pak", 
+            "Mrobe1.pak", "MSanta.pak", "Msh.pak", "MShirt.pak", "MShoes.pak", "MSMail.pak", 
+            "MStaff1.pak", "MStaff2.pak", "MStaff3.pak", "MStormBringer.pak", "Msw.pak", 
+            "Msw2.pak", "Msw3.pak", "Mswx.pak", "MTGiant.pak", "MTrouser.pak", "MTunic.pak", 
+            "New-Dialog.pak", "newmaps.pak", "Nizie.pak", "NMHelm1.pak", "NMHelm2.pak", 
+            "NMHelm3.pak", "NMHelm4.pak", "NWHelm1.pak", "NWHelm2.pak", "NWHelm3.pak", 
+            "NWHelm4.pak", "Objects1.pak", "Objects2.pak", "Objects3.pak", "objects4.pak", 
+            "Objects5.pak", "Objects6.pak", "Objects7.pak", "Orc.pak", "Orge.pak", "Perry.pak", 
+            "Rudolph.pak", "Scp.pak", "SHOPKPR.PAK", "Sinside1.pak", "SKE.PAK", "SLM.PAK", 
+            "Sorceress.pak", "SPRFONTS.PAK", "Stalker.pak", "Structures1.pak", "Telescope.pak", 
+            "Telescope2.pak", "Tentocle.pak", "Tigerworm.pak", "Tile223-225.pak", 
+            "Tile226-229.pak", "Tile363-366.pak", "Tile367-367.pak", "Tile370-381.pak", 
+            "Tile382-387.pak", "Tile388-402.pak", "Tile403-405.pak", "Tile406-421.pak", 
+            "Tile422-429.pak", "Tile430-443.pak", "Tile444-444.pak", "Tile445-461.pak", 
+            "Tile462-464.pak", "Tile462-473.pak", "Tile462-475.pak", "Tile474-478.pak", 
+            "Tile474-488.pak", "Tile479-488.pak", "Tile489-522.pak", "Tile523-530.pak", 
+            "Tile523-532.pak", "Tile531-540.pak", "Tile541-545.pak", "TK.pak", "Tom.pak", 
+            "TPKnight.pak", "TREES1.PAK", "TreeShadows.pak", "Troll.pak", "TutelarAngel1.pak", 
+            "TutelarAngel2.pak", "TutelarAngel3.pak", "TutelarAngel4.pak", "Unicorn.pak", 
+            "WAxe1.pak", "WAxe2.pak", "WAxe3.pak", "WAxe4.pak", "WAxe5.pak", "WAxe6.pak", 
+            "WBabHammer.pak", "WBerserkWand.pak", "WBHammer.pak", "Wbo.pak", "WBodice1.pak", 
+            "WBodice2.pak", "WBShadowSword.pak", "WChemiss.pak", "WCHoses.pak", "WCMail.pak", 
+            "WDarkExec.pak", "WDebastator.pak", "WDirectBow.pak", "WereWolf.pak", "WFireBow.pak", 
+            "WHammer.pak", "WHauberk.pak", "WHCap1.pak", "WHCap2.pak", "WHelm1.pak", 
+            "WHelm4.pak", "WHHauberk1.pak", "WHHauberk2.pak", "WHHauberk3.pak", "WHHelm1.pak", 
+            "WHHelm2.pak", "WHHelm3.pak", "WHLeggings1.pak", "WHLeggings2.pak", "WHLeggings3.pak", 
+            "Whoe.pak", "WHPMail1.pak", "WHPMail2.pak", "WHPMail3.pak", "Whr.pak", "WHRobe1.pak", 
+            "WHRobe2.pak", "WHRobe3.pak", "WHTrouser.pak", "William.pak", "WKlonessAstock.pak", 
+            "WKlonessAxe.pak", "WKlonessBlade.pak", "WKlonessWand.pak", "WLarmor.pak", 
+            "WLBoots.pak", "WLeggings.pak", "WLightBlade.pak", "Wm.pak", "Wmantle01.pak", 
+            "Wmantle02.pak", "Wmantle03.pak", "Wmantle04.pak", "Wmantle05.pak", "Wmantle06.pak", 
+            "WPickAxe1.pak", "WPMail.pak", "Wpt.pak", "WReMagicWand.pak", "Wrobe1.pak", 
+            "WSanta.pak", "Wsh.pak", "WShirt.pak", "WShoes.pak", "WSkirt.pak", "WSMail.pak", 
+            "WStaff1.pak", "WStaff2.pak", "WStaff3.pak", "WStormbringer.pak", "Wsw.pak", 
+            "Wsw2.pak", "Wsw3.pak", "Wswx.pak", "WTrouser.pak", "Ww.pak", "Wyvern.pak", 
+            "Ym.pak", "yseffect2.pak", "yseffect3.pak", "yseffect4.pak", "yspro.pak", 
+            "Yw.pak", "Zom.pak"
+        ];
+
+        // Populate pak file dropdown
+        const pakSelect = document.getElementById('pakSelect');
+        pakFiles.forEach(file => {
+            const option = document.createElement('option');
+            option.value = file;
+            option.textContent = file;
+            pakSelect.appendChild(option);
         });
-        
-        console.log('🎨 PAK Viewer ready!');
-        console.log('Select a PAK file and click Load to view sprites');
+
+        // Enable load button when pak file is selected
+        pakSelect.addEventListener('change', () => {
+            document.getElementById('loadButton').disabled = !pakSelect.value;
+        });
+
+        // Load button click handler
+        document.getElementById('loadButton').addEventListener('click', async () => {
+            const selectedPak = pakSelect.value;
+            const filterText = document.getElementById('filterInput').value.trim();
+            
+            if (!selectedPak) return;
+
+            showStatus('Loading PAK file...', 'info');
+            document.getElementById('spritesContainer').innerHTML = '<div class="loading"><div class="spinner"></div>Loading sprites...</div>';
+            document.getElementById('stats').style.display = 'none';
+
+            try {
+                const pakLoader = new PakLoader();
+                const pakFile = await pakLoader.loadPakFile(`resources/SPRITES/${selectedPak}`);
+
+                // Parse filter
+                const indicesToShow = parseFilter(filterText, pakFile.totalImages);
+                
+                showStatus(`Successfully loaded ${selectedPak} - Found ${pakFile.totalImages} sprites`, 'success');
+                
+                // Display sprites
+                await displaySprites(pakFile, indicesToShow);
+                
+            } catch (error) {
+                showStatus(`Error loading PAK file: ${error.message}`, 'error');
+                document.getElementById('spritesContainer').innerHTML = '';
+                console.error(error);
+            }
+        });
+
+        function parseFilter(filterText, maxIndex) {
+            if (!filterText) {
+                // Show all
+                return Array.from({ length: maxIndex }, (_, i) => i);
+            }
+
+            const indices = new Set();
+
+            // Support ranges like "0-10" and individual numbers like "5,8,12"
+            const parts = filterText.split(',');
+            
+            for (const part of parts) {
+                const trimmed = part.trim();
+                if (trimmed.includes('-')) {
+                    // Range
+                    const [start, end] = trimmed.split('-').map(s => parseInt(s.trim()));
+                    if (!isNaN(start) && !isNaN(end)) {
+                        for (let i = start; i <= Math.min(end, maxIndex - 1); i++) {
+                            indices.add(i);
+                        }
+                    }
+                } else {
+                    // Single number
+                    const num = parseInt(trimmed);
+                    if (!isNaN(num) && num >= 0 && num < maxIndex) {
+                        indices.add(num);
+                    }
+                }
+            }
+
+            return Array.from(indices).sort((a, b) => a - b);
+        }
+
+        async function displaySprites(pakFile, indices) {
+            const container = document.getElementById('spritesContainer');
+            container.innerHTML = '';
+            container.className = 'sprites-grid';
+
+            let loaded = 0;
+            let errors = 0;
+
+            // Update stats
+            document.getElementById('stats').style.display = 'flex';
+            document.getElementById('totalSprites').textContent = indices.length;
+            document.getElementById('loadedSprites').textContent = '0';
+            document.getElementById('errorSprites').textContent = '0';
+
+            for (const index of indices) {
+                const card = document.createElement('div');
+                card.className = 'sprite-card';
+                card.innerHTML = `
+                    <div class="sprite-index">Index: ${index}</div>
+                    <div class="sprite-canvas-container">
+                        <div class="loading">Loading...</div>
+                    </div>
+                    <div class="sprite-info">
+                        <div class="sprite-frames">Frames: ?</div>
+                        <div>Size: ? x ?</div>
+                    </div>
+                `;
+                container.appendChild(card);
+
+                // Load sprite asynchronously
+                (async (idx, cardEl) => {
+                    try {
+                        const spriteData = await pakFile.loadImage(idx);
+                        
+                        // Create canvas
+                        const canvas = document.createElement('canvas');
+                        canvas.className = 'sprite-canvas';
+                        canvas.width = spriteData.width;
+                        canvas.height = spriteData.height;
+                        
+                        const ctx = canvas.getContext('2d');
+                        ctx.putImageData(spriteData.imageData, 0, 0);
+
+                        // Update card
+                        const canvasContainer = cardEl.querySelector('.sprite-canvas-container');
+                        canvasContainer.innerHTML = '';
+                        canvasContainer.appendChild(canvas);
+
+                        cardEl.querySelector('.sprite-frames').textContent = `Frames: ${spriteData.brushes.length}`;
+                        cardEl.querySelector('.sprite-info div:last-child').textContent = 
+                            `Size: ${spriteData.width} x ${spriteData.height}`;
+
+                        loaded++;
+                        document.getElementById('loadedSprites').textContent = loaded;
+
+                    } catch (error) {
+                        console.warn(`Failed to load sprite ${idx}:`, error.message);
+                        
+                        cardEl.classList.add('error');
+                        const canvasContainer = cardEl.querySelector('.sprite-canvas-container');
+                        canvasContainer.innerHTML = `<div style="color: #e24a4a; font-size: 0.9em;">Error loading sprite</div>`;
+                        
+                        errors++;
+                        document.getElementById('errorSprites').textContent = errors;
+                    }
+                })(index, card);
+            }
+        }
+
+        function showStatus(message, type) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = `status ${type}`;
+        }
+
+        // Show initial message
+        showStatus('Select a PAK file to view its sprites', 'info');
     </script>
 </body>
 </html>
-

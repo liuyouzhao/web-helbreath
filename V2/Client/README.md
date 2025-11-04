@@ -283,10 +283,12 @@ HB_CONSTANTS = {
    - Challenge: Maintaining correct render order across all characters
    
 3. **Effect System Integration**
-   - Blood/spark effects on "Being Hit" pose
-   - Weapon glow effect on "Combat Attack" pose
-   - Magic circle footing effect on "Cast Magic" pose
-   - All effect PAK resources available
+   - ✅ Being hit blood/spark → **effect.pak** index 8
+   - ✅ Weapon glow → `PutTransSpriteRGB()` on weapon sprite (NOT a pak)
+   - ✅ Magic circle ground glow (casting) → **effect5.pak** sprite #7 ⭐ VERIFIED
+   - ✅ Critical attack shine → **effect5.pak** sprite #3 (index 26)
+   - ✅ Character shadow → `PutShadowSprite()` on body sprite (NOT a pak)
+   - See **CORRECTED_EFFECT_FINDINGS.md** for complete details
 
 #### Map System Migration
 - **Map rendering to PixiJS** (Currently Canvas 2D)
@@ -307,6 +309,52 @@ HB_CONSTANTS = {
 - Quest system
 - Font rendering (FNT format)
 - Mobile touch controls optimization
+
+## 🔍 PAK File Viewer Tool
+
+A visual debugging tool to inspect PAK files and verify sprite contents:
+
+### **pak-viewer.html**
+- Lists all 300+ PAK files from resources/SPRITES
+- Select any PAK file to view all its sprite images
+- Filter by index (e.g., "0-10" or "5,8,12")
+- Shows sprite dimensions, frame counts, and rendered images
+- Useful for verifying which PAK files contain specific effects
+
+**Usage:**
+```bash
+# Open in browser (requires local server due to CORS)
+python -m http.server 8000
+# Visit: http://localhost:8000/pak-viewer.html
+```
+
+**Key Effect PAK Files Identified:**
+| PAK File | Purpose | Sprite Index | PAK Sprite # |
+|----------|---------|--------------|--------------|
+| `effect.pak` | Being hit blood/spark | m_pEffectSpr[8] | #8 |
+| `effect5.pak` | Critical attack shine | m_pEffectSpr[26] | #3 |
+| `effect5.pak` | **Magic circle casting (feet)** ⭐ | - | **#7** (VERIFIED) |
+| `effect8.pak` | Berserk magic circle | m_pEffectSpr[58] | #1 |
+| Body paks | Shadow rendering | Bm/Wm/Ym.pak | (PutShadowSprite) |
+| Weapon paks | Sword glow/glare | Msw/Mswx.pak | (RGB overlay) |
+
+**Item Display PAK Files:**
+| PAK File | Purpose | Notes |
+|----------|---------|-------|
+| `item-equipM.pak` | Male equipment board icons ⭐ | Character info dialog (F5) |
+| `item-equipW.pak` | Female equipment board icons ⭐ | Character info dialog (F5) |
+| `item-ground.pak` | Items on ground ⭐ | All items for picking up (VERIFIED) |
+| `item-pack.pak` | Items in bag/inventory ⭐ | Backpack display (VERIFIED) |
+
+**Additional Effects Verified:**
+| PAK File | Sprite # | Effect | Status |
+|----------|----------|--------|--------|
+| `effect.pak` | #7 | Shooting arrow effect ⭐ | VERIFIED |
+| `effect.pak` | #8 | Being hit blood/spark | Verified |
+| `effect5.pak` | #3 | Critical attack shine | Verified |
+| `effect5.pak` | #7 | Magic circle casting ⭐ | VERIFIED |
+
+**Note:** Most effects are rendering techniques, not separate files!
 
 ## 🐛 Known Issues
 

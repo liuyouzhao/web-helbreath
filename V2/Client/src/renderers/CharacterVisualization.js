@@ -18,7 +18,9 @@ class CharacterVisualization {
         
         // Draw order tables (from Game.cpp)
         // When to draw weapon: 0=after body, 1=before body
-        this.weaponDrawOrder = [0, 1, 0, 0, 0, 0, 0, 1, 1];  
+        this.weaponDrawOrder = [0, 1, 0, 0, 0, 0, 0, 1, 1];
+        // When to draw shield: follows weapon draw order (shields drawn with weapons)
+        this.shieldDrawOrder = [0, 1, 0, 0, 0, 0, 0, 1, 1];
         // When to draw mantle: 0=middle layer, 1=on top, 2=behind everything
         this.mantleDrawOrder = [0, 0, 0, 1, 1, 1, 0, 0];
     }
@@ -74,8 +76,13 @@ class CharacterVisualization {
         // 7. Weapon (if drawOrder == 1 - BEFORE body)
         if (this.weaponDrawOrder[character.direction] === 1) {
             this.equipmentsRenderer.renderWeapon(ctx, x, y, character, this.equipmentsAnimation, zIdx);
-        
         }
+        
+        // 7.5. Shield (if drawOrder == 1 - BEFORE body, drawn after weapon)
+        if (this.shieldDrawOrder[character.direction] === 1) {
+            this.equipmentsRenderer.renderShield(ctx, x, y, character, this.equipmentsAnimation, zIdx);
+        }
+        
         // 8. Body and Hair
         this.bodyRenderer.render(ctx, x, y, character, this.bodyAnimation, scale, zIdx);
 
@@ -98,6 +105,11 @@ class CharacterVisualization {
         // 9. Weapon (if drawOrder == 0 - AFTER body)
         if (this.weaponDrawOrder[character.direction] === 0) {
             this.equipmentsRenderer.renderWeapon(ctx, x, y, character, this.equipmentsAnimation, zIdx);
+        }
+        
+        // 9.5. Shield (if drawOrder == 0 - AFTER body, drawn after weapon)
+        if (this.shieldDrawOrder[character.direction] === 0) {
+            this.equipmentsRenderer.renderShield(ctx, x, y, character, this.equipmentsAnimation, zIdx);
         }
         
         // 10. Helmet

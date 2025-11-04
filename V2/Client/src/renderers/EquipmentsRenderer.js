@@ -54,10 +54,35 @@ class EquipmentsRenderer {
     }
     
     /**
-     * Map character pose to weapon pose
-     * Weapons only support 7 poses (not all 12 character poses)
+     * Get shield sprite for character
+     * @param {Character} character
+     * @param {number} pose - Current pose (from animation)
+     * @returns {Sprite|null} - Shield sprite
+     */
+    getShieldSprite(character, pose) {
+        const appr4 = character.appr4 || 0;
+        
+        // Extract shield type from bits 0-3 of appr4 (Game.cpp line 8608-8609)
+        const shieldType = (appr4 & 0x000F);
+        
+        if (shieldType === 0) {
+            return null;  // No shield equipped
+        }
+        
+        // Map character pose (0-11) to shield pose (0-6)
+        const shieldPose = this.mapCharacterPoseToWeaponPose(pose);  // Shields use same pose mapping as weapons
+        if (shieldPose === -1) {
+            return null;  // This character pose doesn't use shields
+        }
+        
+        return EQUIPMENTS_SPRITE_MANAGER.getShieldSprite(character.gender, shieldType, shieldPose);
+    }
+    
+    /**
+     * Map character pose to weapon/shield pose
+     * Weapons and shields only support 7 poses (not all 12 character poses)
      * @param {number} characterPose - Character pose (0-11)
-     * @returns {number} - Weapon pose (0-6) or -1 if no weapon for this pose
+     * @returns {number} - Weapon/shield pose (0-6) or -1 if no weapon/shield for this pose
      */
     mapCharacterPoseToWeaponPose(characterPose) {
         // Ground truth weapon pose mapping:
@@ -96,6 +121,24 @@ class EquipmentsRenderer {
         
         // Weapon color from bits 28-31 (Game.cpp line 8550)
         const colorIndex = (apprColor & 0xF0000000) >>> 28;
+        
+        if (colorIndex === 0) {
+            return null;  // No color tint
+        }
+        
+        return colorIndex;
+    }
+    
+    /**
+     * Get shield color from appr-color
+     * @param {Character} character
+     * @returns {Object|null} - RGB offset {r, g, b} or null if no color
+     */
+    getShieldColor(character) {
+        const apprColor = character.apprColor || 0;
+        
+        // Shield color from bits 24-27 (Game.cpp line 8550)
+        const colorIndex = (apprColor >> 24) & 0x0F;
         
         if (colorIndex === 0) {
             return null;  // No color tint
@@ -148,6 +191,55 @@ class EquipmentsRenderer {
             { tint: ColorMapper.WEAPON_COLOR_OFFSETS[weaponColor], zIndex } : 
             { zIndex };
         weaponSprite.draw(ctx, x, y, weaponFrame, options);
+    }
+    
+    /**
+     * Render shield
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {number} x
+     * @param {number} y
+     * @param {Character} character
+     * @param {EquipmentsAnimation} animation - Animation state
+     * @param {number} zIndex - Z-index for layering
+     */
+    renderShield(ctx, x, y, character, animation, zIndex = 0) {
+        const pose = animation.currentPose;
+        const shieldSprite = this.getShieldSprite(character, pose);
+        if (!shieldSprite) {
+            return;
+        }
+        
+        const shieldColor = this.getShieldColor(character);
+        const currentFrame = animation.getCurrentFrame();
+        
+        // Shields are structured like armor: 8 directions × N animation frames per direction
+        // Shield frame structure per pose:
+        // - Poses 0-4: 8 directions × 8 animation frames = 64 total frames
+        // - Pose 5 (being hit): 8 directions × 4 animation frames = 32 total frames
+        // - Pose 6 (running): 8 directions × 8 animation frames = 64 total frames
+        const shieldPose = this.mapCharacterPoseToWeaponPose(pose);
+        
+        // Calculate frames per direction based on pose
+        let framesPerDirection;
+        if (shieldPose === 5) {
+            framesPerDirection = 4;  // Being hit has only 4 animation frames
+        } else {
+            framesPerDirection = 8;  // All other poses have 8 animation frames
+        }
+        
+        // Calculate shield frame: direction * framesPerDirection + currentAnimationFrame
+        const shieldFrame = this.frameMapper.getMaterializedArmorFrame(
+            character.direction,
+            currentFrame,
+            shieldSprite.totalFrames
+        );
+        
+        // Draw shield with optional color tint and zIndex
+        const options = shieldColor ? 
+            { tint: ColorMapper.EQUIPMENT_COLOR_OFFSETS[shieldColor], zIndex } : 
+            { zIndex };
+        
+        shieldSprite.draw(ctx, x, y, shieldFrame, options);
     }
     
     /**
