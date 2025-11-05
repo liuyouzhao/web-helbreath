@@ -6,32 +6,6 @@
 // Global performance flag: Set to false to disable color tinting (improves performance)
 window.ENABLE_COLOR_TINTING = window.ENABLE_COLOR_TINTING !== undefined ? window.ENABLE_COLOR_TINTING : true;
 
-// Global PixiJS sprite pool for extreme performance (reuse sprites instead of creating new ones)
-if (typeof window !== 'undefined' && !window.PIXI_SPRITE_POOL) {
-    window.PIXI_SPRITE_POOL = {
-        pool: [],
-        get() {
-            const sprite = this.pool.length > 0 ? this.pool.pop() : (typeof PIXI !== 'undefined' ? new PIXI.Sprite() : null);
-            if (sprite) {
-                sprite.spriteType = 'normal';  // Mark as normal sprite
-            }
-            return sprite;
-        },
-        release(sprite) {
-            if (sprite) {
-                sprite.parent = null;  // Detach from parent
-                sprite.spriteType = undefined;  // Clear type marker
-                this.pool.push(sprite);
-            }
-        },
-        releaseAll(sprites) {
-            for (let i = 0; i < sprites.length; i++) {
-                this.release(sprites[i]);
-            }
-        }
-    };
-}
-
 class Sprite {
     constructor(image, name, options = {}) {
         this.name = name;
@@ -57,32 +31,41 @@ class Sprite {
             b: data[2]
         };
         
-        // Apply crop to brushes if specified (removes border pixels from frames)
-        if (options.cropBorder) {
-            this.applyCropToBrushes(options.cropBorder);
-        }
-        
         // Pre-process for transparency (modifies imageData in place)
         this.processTransparency();
+        
+        // Shrink brush rectangles if specified (removes dirty borders from PAK headers)
+        // Must be done BEFORE processOriginal() creates the textures
+        if (options.clearBorder) {
+            this.shrinkBrushes(options.clearBorder);
+        }
+        
+        // Create bitmap from processed imageData
         this.processOriginal();
     }
     
     /**
-     * Apply crop to all brush rectangles
-     * Removes border pixels from each frame to fix dirty edges
-     * @param {number} pixels - Number of pixels to crop from each side
+     * Shrink brush rectangles to exclude dirty border pixels
+     * The PAK file headers sometimes have oversized brush rectangles that include dirty borders
+     * This adjusts the brush rectangles AND pivots to maintain correct positioning
+     * @param {number} borderSize - Number of pixels to shrink on each side
      */
-    applyCropToBrushes(pixels) {
+    shrinkBrushes(borderSize) {
         for (let i = 0; i < this.brushes.length; i++) {
             const brush = this.brushes[i];
             
-            // Crop source rectangle (inset by N pixels on each side)
-            brush.sx += pixels;
-            brush.sy += pixels;
-            brush.szx -= pixels * 2;  // Reduce width by 2x (left + right)
-            brush.szy -= pixels * 2;  // Reduce height by 2x (top + bottom)
+            // Shrink the brush rectangle inward by borderSize pixels on all sides
+            brush.sx += borderSize;   // Move left edge inward
+            brush.sy += borderSize;   // Move top edge inward
+            brush.szx -= borderSize * 2;  // Reduce width (left + right)
+            brush.szy -= borderSize * 2;  // Reduce height (top + bottom)
             
-            // Ensure we don't crop to negative dimensions
+            // Adjust pivot to compensate for rectangle shift
+            // Since we moved sx and sy inward, the pivot needs to move in the opposite direction
+            brush.pvx += borderSize;
+            brush.pvy += borderSize;
+            
+            // Ensure we don't shrink to zero or negative
             if (brush.szx < 1) brush.szx = 1;
             if (brush.szy < 1) brush.szy = 1;
         }
@@ -177,7 +160,7 @@ class Sprite {
         }
         
         // Avoid destructuring (faster property access)
-        const alpha = options.alpha !== undefined ? options.alpha : 1.0;
+        //const alpha = options.alpha !== undefined ? options.alpha : 1.0;
         const scale = options.scale !== undefined ? options.scale : 1.0;
         const tint = options.tint;
         const zIndex = options.zIndex !== undefined ? options.zIndex : 0;
@@ -187,7 +170,7 @@ class Sprite {
         const spriteX = x + brush.pvx * scale;
         const spriteY = y + brush.pvy * scale;
         
-        // Render shadow BEFORE main sprite if enabled
+        // // Render shadow BEFORE main sprite if enabled
         if (renderShadow && typeof SHADOW_RENDERER !== 'undefined') {
             SHADOW_RENDERER.render(
                 container,
@@ -206,11 +189,11 @@ class Sprite {
         sprite.texture = frameTexture;
         sprite.x = spriteX;
         sprite.y = spriteY;
-        sprite.scale.x = scale;  // Direct property (faster than .set())
-        sprite.scale.y = scale;
-        sprite.alpha = alpha;
+        //sprite.scale.x = scale;  // Direct property (faster than .set())
+        //sprite.scale.y = scale;
+        //sprite.alpha = alpha;
         sprite.visible = true;
-        sprite.zIndex = zIndex;  // Set z-index for automatic PixiJS sorting
+        //sprite.zIndex = zIndex;  // Set z-index for automatic PixiJS sorting
         
         if (tint && (tint.r !== 0 || tint.g !== 0 || tint.b !== 0)) {
             sprite.tint = this.rgbOffsetToPixiTint(tint);

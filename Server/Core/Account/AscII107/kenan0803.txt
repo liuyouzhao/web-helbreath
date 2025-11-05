@@ -1,0 +1,28 @@
+Account-generated:  Time(2025/30/10/19/33)  IP(127.0.0.0)
+[NAME]
+account-name     = kenan0803
+
+[PASSWORD]
+account-password = kenan0803
+
+[ACCOUNT-STATUS]
+account-valid-time = 0
+account-valid-date = 2008 4 5
+account-change-password = 2003 3 29
+[ETC]
+account-Gender   = Male     
+account-Age      = xx       
+account-Birth-Year = xxxx   
+account-Birth-Month = xx    
+account-Birth-Day   = xx    
+account-RealName = Absent       
+account-SSN      = ECTS     
+account-Email    = absent
+account-Quiz     = aaaaaa_aaaaaaaaa
+account-Answer   = aaaaaaa  
+account-created-by =        
+
+[CHARACTERS]
+
+
+

@@ -1,0 +1,107 @@
+[FILE-DATE]
+file-saved-date: 2025 10 31 19 29
+
+[NAME-ACCOUNT]
+character-name=Sontee
+account-name=master
+
+[STATUS]
+character-profile=__________
+character-location=NONE
+character-guild-name=NONE
+character-guild-GUID=-1
+character-guild-rank=-1
+character-loc-map=arefarm
+character-loc-x=108
+character-loc-y=90
+character-HP=47
+character-MP=37
+character-SP=28
+character-LEVEL=4
+character-RATING=0
+character-STR=10
+character-INT=14
+character-VIT=12
+character-DEX=10
+character-MAG=14
+character-CHARISMA=10
+character-LUCK=10
+character-EXP=717
+character-LU_Pool=12
+admin-user-level=0
+character-EK-Count=0
+CrasyKiller-Count=0
+character-PK-Count=0
+character-reward-gold=0
+character-downskillindex=-1
+character-IDnum1=27364
+character-IDnum2=623
+character-IDnum3=1
+sex-status=2
+skin-status=3
+hairstyle-status=4
+haircolor-status=7
+underwear-status=7
+hunger-status=100
+timeleft-shutup=0
+timeleft-rating=0
+timeleft-force-recall=144000
+timeleft-firm-staminar=0
+special-ability-time=1056
+character-quest-number=0
+character-quest-ID=0
+current-quest-count=0
+quest-reward-type=0
+quest-reward-amount=0
+character-contribution=0
+character-quest-completed=0
+super-attack-left=0
+reserved-fightzone-id=0 0 0
+penalty-block-date=0 0 0
+locked-map-name=NONE
+locked-map-time=0
+dead-penalty-time=0
+party-id=0
+crusade-GUID=0
+heldenian-GUID=0
+avatar-GUID=0
+crusade-job=0
+character-war-contribution=0
+construct-point=0
+special-event-id=200081
+gizon-item-upgade-left=0
+limited-user=0
+last-deco-time=1319313239
+validation-number=14537
+Con-check-lower-gap=0
+Con-check-max-paquets=0
+Con-check-signature=0xC887D6FB
+known-gold=0
+appr1=1143
+appr2=16
+appr3=0
+appr4=0
+appr-color=0
+
+[ITEMLIST]
+character-item=Dagger               1 0 0 0 0 0 0 0 0 300 0
+character-item=RecallScroll         1 0 0 0 0 0 0 0 0 1 0
+character-item=RedPotion            1 0 0 0 0 0 0 0 0 1 0
+character-item=BluePotion           1 0 0 0 0 0 0 0 0 1 0
+character-item=GreenPotion          1 0 0 0 0 0 0 0 0 1 0
+character-item=Chemise(W)           1 0 0 0 0 0 0 0 0 300 0
+character-item=Gold                 100 0 0 0 0 0 0 0 0 0 0
+
+[MAGIC-SKILL-MASTERY]
+//------------------012345678901234567890123456789012345678901234567890
+magic-mastery=0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+skill-mastery=0 0 0 2 24 20 0 20 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+skill-SSN=0 0 0 0 0 0 0 21 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+
+[ITEM-EQUIP-STATUS]
+item-equip-status=10000000000000000000000000000000000000000000000000
+item-position-x=7 107 40 40 40 86 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+item-position-y=48 24 30 30 30 69 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30
+
+[EOF]
+

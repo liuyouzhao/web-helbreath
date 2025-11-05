@@ -74,13 +74,50 @@ teleport-loc	=	279	208	arefarm	23	27	5
 teleport-loc	=	279	209	arefarm	23	27	5
 teleport-loc	=	279	210	arefarm	23	27	5
 
-teleport-loc     =     94    161     CmdHall_1   51    50    5
-teleport-loc     =     95    161     CmdHall_1   51    50    5
-teleport-loc     =     95    160     CmdHall_1   51    50    5
-teleport-loc     =    101    159     CmdHall_1   40    52    5
-teleport-loc     =    102    159     CmdHall_1   40    52    5
-teleport-loc     =    103    159     CmdHall_1   40    52    5
+teleport-loc     =     94    161     cmdhall_1   51    50    5
+teleport-loc     =     95    161     cmdhall_1   51    50    5
+teleport-loc     =     95    160     cmdhall_1   51    50    5
+teleport-loc     =    101    159     cmdhall_1   40    52    5
+teleport-loc     =    102    159     cmdhall_1   40    52    5
+teleport-loc     =    103    159     cmdhall_1   40    52    5
 
+// City Hall - Entrance 1 (left, spawns at 55,45)
+
+// Row Y=129
+teleport-loc     =    144    120     cityhall_1  44    32    5
+teleport-loc     =    145    120     cityhall_1  44    32    5
+teleport-loc     =    146    120     cityhall_1  44    32    5
+teleport-loc     =    147    120     cityhall_1  44    32    5
+
+teleport-loc     =    144    121     cityhall_1  44    32    5
+teleport-loc     =    145    121     cityhall_1  44    32    5
+teleport-loc     =    146    121     cityhall_1  44    32    5
+teleport-loc     =    147    121     cityhall_1  44    32    5
+
+teleport-loc     =    144    122     cityhall_1  44    32    5
+teleport-loc     =    145    122     cityhall_1  44    32    5
+teleport-loc     =    146    122     cityhall_1  44    32    5
+teleport-loc     =    147    122     cityhall_1  44    32    5
+
+teleport-loc     =    144    123     cityhall_1  44    32    5
+teleport-loc     =    145    123     cityhall_1  44    32    5
+teleport-loc     =    146    123     cityhall_1  44    32    5
+teleport-loc     =    147    123     cityhall_1  44    32    5
+
+// City Hall - SECOND ENTRANCE (around 137, 130) - FULL COVERAGE
+// Row Y=133
+teleport-loc     =    133    129     cityhall_1  44    32    5
+teleport-loc     =    134    129     cityhall_1  44    32    5
+teleport-loc     =    134    130     cityhall_1  44    32    5
+teleport-loc     =    135    129     cityhall_1  44    32    5
+teleport-loc     =    135    130     cityhall_1  44    32    5
+teleport-loc     =    136    129     cityhall_1  44    32    5
+teleport-loc     =    136    130     cityhall_1  44    32    5
+
+// Wizard Tower - Coverage around (165, 109) - X=161-170, Y=106-113
+// Row Y=106
+teleport-loc     =    57    117     wzdtwr_1    49    36    5
+teleport-loc     =    56    118     wzdtwr_1    49    36    5
 
 
 //-WayPoint-Set---------Num-----X-----Y----;
@@ -96,7 +133,7 @@ waypoint          =     8       170   230
 waypoint          =     9       255   225
 
 //-No-Attack-Area----------Num-----RECT-------------							
-no-attack-area	=	1	27	20	35	28	
+no-attack-area	=	1	27	20	35	28	                                                
 no-attack-area	=	2	252	20	264	29
 
 no-attack-area	=	3	137	47	144	53	
@@ -125,10 +162,10 @@ spot-mob-generator	=	7	1	190	230	230	245	17	10
 spot-mob-generator	=	8	1	30	30	270	270	112	6
 
 //-strike-point--------Num----dX----dY----Hp----EffectLoc-------------------------------------Related-Map-Name																
-strike-point	=	1	148	126	13	132  111	138  108	147  113	139  119	132  119	cityhall_1
-strike-point	=	2	115	183	13	98   176	106  173	113  177	109  181	102  180	wrhus_1
-strike-point	=	3	171	197	13	154  191	161  192	169  191	164  196	157  197	bsmith_1
-strike-point	=	4	132	165	13	118  161	126  159	133  161	128  164	123  164	gshop_1
+//strike-point	=	1	148	126	13	132  111	138  108	147  113	139  119	132  119	cityhall_1  // DISABLED - Blocks entrance!
+//strike-point	=	2	115	183	13	98   176	106  173	113  177	109  181	102  180	wrhus_1
+//strike-point	=	3	171	197	13	154  191	161  192	169  191	164  196	157  197	bsmith_1
+//strike-point	=	4	132	165	13	118  161	126  159	133  161	128  164	123  164	gshop_1
 
 max-fish   = 6
 fish-point = 0  59   99

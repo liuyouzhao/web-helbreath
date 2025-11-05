@@ -3,12 +3,12 @@ Account-generated:  Time(2003/19/8/19/16)  IP(127.0.0.0)
 account-name     = master
 
 [PASSWORD]
-account-password = 2691TUOA
+account-password = master
 
 [ACCOUNT-STATUS]
 account-valid-time = 0
-account-valid-date = 2008 4 5
-account-change-password = 2005 6 27
+account-valid-date = 2108 4 5
+account-change-password = 2115 6 27
 [ETC]
 account-Gender   = Male     
 account-Age      = xx       
@@ -24,5 +24,6 @@ account-created-by =
 
 
 [CHARACTERS]
+account-character-snoopy81  = FeiLin
 account-character-snoopy81  = Gem[GM]
 

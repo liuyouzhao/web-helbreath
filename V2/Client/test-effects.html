@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Helbreath - Effect System Test</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            background: #1a1a1a;
+            color: #fff;
+            overflow: hidden;
+        }
+        
+        #gameCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        canvas {
+            display: block;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+        
+        #info-panel {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-family: 'Courier New', monospace;
+            max-width: 300px;
+            z-index: 1000;
+        }
+        
+        #controls {
+            position: fixed;
+            top: 10px;
+            left: 10px;
+            padding: 15px;
+            background: rgba(42, 42, 42, 0.9);
+            border: 2px solid #444;
+            border-radius: 5px;
+            z-index: 1000;
+            max-width: 400px;
+        }
+        
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 14px;
+            width: 100%;
+        }
+        
+        button:hover {
+            background: #45a049;
+        }
+        
+        .button-group {
+            margin-bottom: 10px;
+        }
+        
+        .button-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #aaa;
+            font-size: 11px;
+        }
+        
+        .stat-line {
+            margin: 5px 0;
+        }
+        
+        .info-text {
+            color: #888;
+            font-size: 11px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameCanvas"></div>
+    
+    <div id="info-panel">
+        <div class="stat-line">FPS: <span id="fps">0</span></div>
+        <div class="stat-line">Active Effects: <span id="effect-count">0</span></div>
+        <div class="stat-line">Active Particles: <span id="particle-count">0</span></div>
+        <div class="stat-line">Emitters: <span id="emitter-count">0</span></div>
+        <div class="info-text">Click anywhere to create effects!</div>
+    </div>
+    
+    <div id="controls">
+        <h3 style="margin-top: 0;">🎨 Effect System Test</h3>
+        
+        <div class="button-group">
+            <label>SPLASH PATTERNS (360°)</label>
+            <button id="criticalBtn">⚔️ Blood Spray</button>
+            <button id="fireBtn">🔥 Fire Explosion</button>
+        </div>
+        
+        <div class="button-group">
+            <label>DIRECTIONAL PATTERNS (Cone)</label>
+            <button id="slashBtn">⚔️ Weapon Slash</button>
+            <button id="iceBtn">❄️ Ice Cone</button>
+        </div>
+        
+        <div class="button-group">
+            <label>BEAM PATTERNS (Tight)</label>
+            <button id="beamBtn">⚡ Magic Beam</button>
+            <button id="lightningBtn">⚡ Lightning Bolt</button>
+        </div>
+        
+        <div class="button-group">
+            <label>RING PATTERNS (Circular)</label>
+            <button id="ringBtn">💫 Ring Explosion</button>
+        </div>
+        
+        <div class="button-group">
+            <label>STRIP PATTERNS (Area)</label>
+            <button id="poisonBtn">☠️ Poison Cloud</button>
+            <button id="sparklesBtn">✨ Blinking Sparkles</button>
+        </div>
+        
+        <div class="button-group">
+            <label>SPIRAL PATTERNS</label>
+            <button id="spiralBtn">🌀 Spiral Vortex</button>
+            <button id="healBtn">💚 Heal Spiral</button>
+        </div>
+        
+        <div class="button-group">
+            <button id="clearBtn" style="background: #f44336;">🗑️ Clear All Effects</button>
+        </div>
+    </div>
+
+    <!-- PixiJS Library -->
+    <script src="https://cdn.jsdelivr.net/npm/pixi.js@8/dist/pixi.min.js"></script>
+    
+    <!-- Core Systems -->
+    <script src="src/core/Constants.js"></script>
+    <script src="src/core/Utils.js"></script>
+    <script src="src/resources/PakLoader.js"></script>
+    
+    <!-- Graphics Systems (load pooling first) -->
+    <script src="src/graphics/SpritePoolManager.js"></script>
+    <script src="src/graphics/Sprite.js"></script>
+    
+    <!-- Effect System -->
+    <script src="src/resources/EffectPakMapping.js"></script>
+    <script src="src/resources/EffectsImagePool.js"></script>
+    <script src="src/graphics/Particle.js"></script>
+    <script src="src/graphics/ParticleEmitter.js"></script>
+    <script src="src/renderers/EffectRenderer.js"></script>
+    <script src="src/renderers/ParticleSystemRenderer.js"></script>
+    <script src="src/systems/EffectSystem.js"></script>
+
+    <script>
+        class EffectSystemTest {
+            constructor() {
+                this.app = new PIXI.Application();
+                this.pixiReady = false;
+                this.effectSystem = window.EFFECT_SYSTEM;
+                
+                this.lastTime = performance.now();
+                this.fps = 0;
+                this.frameCount = 0;
+                this.fpsTime = 0;
+                
+                this.selectedEffect = 'critical';
+            }
+            
+            async init() {
+                console.log('🎮 Initializing Effect System Test...');
+                
+                // Initialize PAK loader
+                if (!window.PAK_LOADER) {
+                    window.PAK_LOADER = new PakLoader();
+                }
+                
+                // Initialize PixiJS
+                await this.app.init({
+                    width: window.innerWidth,
+                    height: window.innerHeight,
+                    backgroundColor: 0x1a1a1a,
+                    antialias: false
+                });
+                
+                document.getElementById('gameCanvas').appendChild(this.app.canvas);
+                
+                // Create main container
+                this.mainContainer = new PIXI.Container();
+                this.mainContainer.isPixiContainer = true;
+                this.app.stage.addChild(this.mainContainer);
+                
+                this.pixiReady = true;
+                
+                console.log('🎮 Loading effect sprites...');
+                
+                // Load all effect sprites
+                await window.EFFECTS_SPRITE_MANAGER.loadAll();
+                
+                console.log('✅ Effects loaded!');
+                
+                // Setup controls
+                this.setupControls();
+                
+                // Start render loop
+                this.app.ticker.add(() => this.render());
+                
+                console.log('✅ Effect System Test ready!');
+            }
+            
+            setupControls() {
+                // Splash patterns
+                document.getElementById('criticalBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'blood';
+                    this.createEffectAtCenter();
+                });
+                document.getElementById('fireBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'fire';
+                    this.createEffectAtCenter();
+                });
+                
+                // Directional patterns
+                document.getElementById('slashBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'slash';
+                    this.createEffectAtCenter();
+                });
+                document.getElementById('iceBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'ice';
+                    this.createEffectAtCenter();
+                });
+                
+                // Beam patterns
+                document.getElementById('beamBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'beam';
+                    this.createEffectAtCenter();
+                });
+                document.getElementById('lightningBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'lightning';
+                    this.createEffectAtCenter();
+                });
+                
+                // Ring patterns
+                document.getElementById('ringBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'ring';
+                    this.createEffectAtCenter();
+                });
+                
+                // Strip patterns
+                document.getElementById('poisonBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'poison';
+                    this.createEffectAtCenter();
+                });
+                document.getElementById('sparklesBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'sparkles';
+                    this.createEffectAtCenter();
+                });
+                
+                // Spiral patterns
+                document.getElementById('spiralBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'spiral';
+                    this.createEffectAtCenter();
+                });
+                document.getElementById('healBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'heal';
+                    this.createEffectAtCenter();
+                });
+                
+                document.getElementById('clearBtn').addEventListener('click', () => {
+                    this.effectSystem.clear();
+                });
+                
+                // Click to create effects
+                this.app.canvas.addEventListener('click', (e) => {
+                    const rect = this.app.canvas.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    this.createEffect(x, y);
+                });
+            }
+            
+            createEffectAtCenter() {
+                const x = this.app.screen.width / 2;
+                const y = this.app.screen.height / 2;
+                this.createEffect(x, y);
+            }
+            
+            createEffect(x, y) {
+                switch (this.selectedEffect) {
+                    // Splash patterns
+                    case 'blood':
+                        this.effectSystem.createCriticalStrike(x, y);
+                        break;
+                    case 'fire':
+                        this.effectSystem.createMagicImpact(x, y, 'fire');
+                        break;
+                    
+                    // Directional patterns (cone)
+                    case 'slash':
+                        this.effectSystem.createCustomEffect('WEAPON_SLASH', x, y, 8, 'slash');
+                        break;
+                    case 'ice':
+                        this.effectSystem.createCustomEffect('WEAPON_SLASH', x, y, 21, 'ice-cone');
+                        break;
+                    
+                    // Beam patterns
+                    case 'beam':
+                        this.effectSystem.createCustomEffect('MAGIC_BEAM', x, y, 2, 'magic-beam');
+                        break;
+                    case 'lightning':
+                        this.effectSystem.createCustomEffect('MAGIC_BEAM', x, y, 2, 'lightning-beam');
+                        break;
+                    
+                    // Ring patterns
+                    case 'ring':
+                        this.effectSystem.createCustomEffect('RING_EXPLOSION', x, y, 1, 'ring');
+                        break;
+                    
+                    // Strip patterns
+                    case 'poison':
+                        this.effectSystem.createPoisonCloud(x, y);
+                        break;
+                    case 'sparkles':
+                        this.effectSystem.createCustomEffect('BLINKING_SPARKLES', x, y, 5, 'sparkles');
+                        break;
+                    
+                    // Spiral patterns
+                    case 'spiral':
+                        this.effectSystem.createCustomEffect('SPIRAL_VORTEX', x, y, 1, 'vortex');
+                        break;
+                    case 'heal':
+                        this.effectSystem.createHealEffect(x, y);
+                        break;
+                }
+            }
+            
+            render() {
+                if (!this.pixiReady) return;
+                
+                const now = performance.now();
+                const deltaTime = now - this.lastTime;
+                this.lastTime = now;
+                
+                // Update FPS counter
+                this.frameCount++;
+                this.fpsTime += deltaTime;
+                
+                // Update effect system
+                this.effectSystem.update(deltaTime);
+                
+                // Clear main container and return sprites to pool
+                const children = this.mainContainer.children;
+                for (let i = children.length - 1; i >= 0; i--) {
+                    const child = children[i];
+                    if (child instanceof PIXI.Sprite) {
+                        window.PIXI_SPRITE_POOL.release(child);
+                    }
+                }
+                this.mainContainer.removeChildren();
+                
+                // Render all effects
+                this.effectSystem.render(this.mainContainer);
+                
+                // Update UI stats once per second
+                if (this.fpsTime >= 1000) {
+                    this.fps = Math.round(this.frameCount * 1000 / this.fpsTime);
+                    document.getElementById('fps').textContent = this.fps;
+                    
+                    const stats = this.effectSystem.getStats();
+                    document.getElementById('effect-count').textContent = stats.effects;
+                    document.getElementById('particle-count').textContent = stats.particles;
+                    document.getElementById('emitter-count').textContent = stats.emitters;
+                    
+                    this.frameCount = 0;
+                    this.fpsTime = 0;
+                }
+            }
+        }
+        
+        // Initialize and run test
+        const test = new EffectSystemTest();
+        test.init().catch(err => {
+            console.error('❌ Failed to initialize test:', err);
+        });
+    </script>
+</body>
+</html>
+

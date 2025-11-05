@@ -1,0 +1,14 @@
+10 30 - 23:34:40
+HGServer Exception Information
+Code : 0xC0000005 (Access Violation)
+ Flags : 0x00000000
+Address : 0x00411804
+Parameters : 0x00000002
+
+
+Context :
+EDI: 0x00529BE0		ESI: 0x0B1A0040		EAX: 0x0000012C
+EBX: 0x0259FD9C		ECX: 0x00000000		EDX: 0x1B2BF55C
+EIP: 0x00411804		EBP: 0x0259F93C		SegCs: 0x00000023
+EFlags: 0x00010206	ESP: 0x0259F8A8		SegSs: 0x0000002B
+--------------------------------------------------------------------------------

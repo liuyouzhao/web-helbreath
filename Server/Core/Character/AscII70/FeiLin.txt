@@ -1,0 +1,126 @@
+[FILE-DATE]
+
+file-saved-date: 2025 11 5 2 4
+
+[NAME-ACCOUNT]
+
+character-name     = FeiLin
+account-name       = master
+
+[STATUS]
+
+character-profile 	=__________
+character-location   = aresden
+character-guild-name = NONE
+character-guild-GUID = -1
+character-guild-rank = -1
+character-loc-map = arefarm
+character-loc-x   = 60
+character-loc-y   = 104
+
+character-HP       = 150
+character-MP       = 167
+character-SP       = 156
+character-LEVEL    = 50
+character-RATING   = 0
+
+character-STR      = 90
+character-INT      = 31
+character-VIT      = 10
+character-DEX      = 50
+character-MAG      = 26
+character-CHARISMA = 10
+character-LUCK     = 10
+character-EXP      = 210074
+character-LU_Pool  = 3
+admin-user-level   = 0
+
+character-EK-Count = 0
+CrasyKiller-Count  = 0
+character-PK-Count = 0
+character-reward-gold    = 0
+character-downskillindex = 6
+character-IDnum1 = 5168
+character-IDnum2 = 568
+character-IDnum3 = 1
+sex-status       = 2
+skin-status      = 3
+hairstyle-status = 4
+haircolor-status = 7
+underwear-status = 3
+hunger-status    = 57
+timeleft-shutup  = 0
+timeleft-rating  = 0
+timeleft-force-recall  = 144000
+timeleft-firm-staminar = 0
+special-ability-time   = 0
+
+character-quest-number = 0
+character-quest-ID     = 0
+current-quest-count    = 0
+quest-reward-type      = 0
+quest-reward-amount    = 0
+character-contribution = 0
+character-quest-completed = 0
+super-attack-left      = 5
+reserved-fightzone-id  = 0 0 0
+penalty-block-date     = 0 0 0
+locked-map-name        = NONE
+locked-map-time        = 0
+dead-penalty-time = 0
+party-id          = 0
+
+crusade-GUID     = 0
+heldenian-GUID   = 0
+avatar-GUID      = 0
+crusade-job      = 0
+character-war-contribution = 0
+construct-point  = 0
+
+special-event-id       = 200081
+gizon-item-upgade-left = 0
+limited-user = 0
+
+last-deco-time        = 146770514
+validation-number     = 14537
+Con-check-lower-gap   = 0
+Con-check-max-paquets = 0
+Con-check-signature   = 0x00000000
+known-gold            = 0
+
+
+appr1 = 1139
+appr2 = 416
+appr3 = 17664
+appr4 = 0
+appr-color = 0
+
+[ITEMLIST]
+
+character-item = RecallScroll         1 0 0 0 0 0 0 0 0 1 0
+character-item = GreatSword           1 2 147 29091 11 0 0 0 0 77 0
+character-item = Gold                 994648 999 0 0 0 0 0 0 0 0 0
+character-item = BigHealthPotion      1 2 17295 19563 11 0 0 0 0 1 0
+character-item = BattleAxe            1 2 23237 14396 11 0 0 0 0 2498 0
+character-item = PlateLeggings(W)     1 2 29631 11341 11 0 0 0 0 1000 0
+character-item = ChainMail(W)         1 2 25840 12599 11 0 0 0 0 1000 0
+
+
+
+
+[MAGIC-SKILL-MASTERY]
+//------------------012345678901234567890123456789012345678901234567890
+magic-mastery     = 1110011000101101000010000000000000000000000000000000000000000000000000000000000000000000000000000000
+skill-mastery     = 100 100 0 100 52 20 0 100 100 0 100 0 0 0 0 0 0 0 0 20 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 
+skill-SSN     = 0 0 0 0 0 0 0 27 37 0 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 
+
+[ITEM-EQUIP-STATUS]
+item-equip-status = 00001110000000000000000000000000000000000000000000
+item-position-x = 56 79 120 2 24 75 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 
+item-position-y = 6 34 43 17 54 33 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 
+
+[EOF]
+
+
+
+ 

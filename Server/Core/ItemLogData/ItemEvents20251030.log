@@ -1,0 +1,8 @@
+2025:10:30:16:50:13	PC(Gem[GM])	Deplete	TanDye(1 4911 12187 1030 0)	gshop_1(57 43)	IP(127.0.0.1)
+2025:10:30:17:01:00	NPC(Slime)	Drop	TargeShield(1 9226 25540 1030 821300)
+2025:10:30:17:01:09	PC(Maggy)	Get	TargeShield(1 9226 25540 1030 821300)	arefarm(118 90)	IP(127.0.0.1)
+2025:10:30:17:09:29	NPC(Slime)	Drop	Dagger(1 19652 11866 1030 16a100)
+2025:10:30:22:45:26	NPC(Guard-Elvine)	Drop	AcientTablet(RD)(1 28563 11410 1030 0)
+2025:10:30:23:39:06	PC(Maggy)	Lost	TargeShield(1 9226 25540 1030 821300)	aresden(146 123)	IP(127.0.0.1)
+2025:10:30:23:44:48	PC(Maggy)	Lost	Chemise(W)(1 0 0 0 0)	aresden(64 117)	IP(127.0.0.1)
+2025:10:30:23:46:34	PC(Maggy)	Get	Chemise(W)(1 0 0 0 0)	aresden(64 117)	IP(127.0.0.1)

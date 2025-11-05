@@ -442,8 +442,9 @@ class EquipmentsSpriteManager {
                             colorMapper: ColorMapper.EQUIPMENT_COLOR_OFFSETS
                         };
                         
+                        // Mantles have dirty 1px borders - clear them
                         if (pakInfo.category === 'mantle') {
-                            options.cropBorder = 1;  // Crop 1 pixel from each side
+                            options.clearBorder = 1;
                         }
                         
                         const spriteObj = new Sprite(imageData, `${pakInfo.pakName}[${pakIndex}]`, options);
