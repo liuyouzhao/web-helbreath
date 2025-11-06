@@ -194,6 +194,49 @@ class EquipmentsRenderer {
     }
     
     /**
+     * Render weapon afterimage effect (Combat Attack only)
+     * Creates a trailing afterimage during the middle frames of combat attack animation
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {number} x
+     * @param {number} y
+     * @param {Character} character
+     * @param {EquipmentsAnimation} animation - Animation state
+     * @param {number} zIndex - Z-index for layering
+     */
+    renderWeaponAfterImage(ctx, x, y, character, animation, zIndex = 0) {
+        const pose = animation.currentPose;
+        
+        // Only render afterimage during Combat Attack (pose 6)
+        if (pose !== 6) return;
+        
+        const weaponSprite = this.getWeaponSprite(character, pose);
+        if (!weaponSprite) return;
+        
+        const currentFrame = animation.getCurrentFrame();
+        
+        // Render afterimage only during middle frames (frames 2, 3, 4 of the attack)
+        // This creates the effect during the swing motion
+        if (currentFrame < 2 || currentFrame > 4) return;
+        
+        // Use the previous frame (frame - 1) for the afterimage
+        const afterImageFrame = Math.max(0, 1);
+        const weaponFrame = this.frameMapper.getMaterializedWeaponFrame(
+            character.direction, 
+            afterImageFrame, 
+            weaponSprite.totalFrames
+        );
+        
+        const weaponColor = this.getWeaponColor(character);
+        
+        // Draw afterimage with reduced opacity (0.5) and no shadow for ghostly effect
+        const options = weaponColor ? 
+            { tint: ColorMapper.WEAPON_COLOR_OFFSETS[weaponColor], zIndex: zIndex - 1, opacity: 0.5, renderShadow: false } : 
+            { zIndex: zIndex - 1, opacity: 0.5, renderShadow: false };
+        
+        weaponSprite.draw(ctx, x, y, weaponFrame, options);
+    }
+    
+    /**
      * Render shield
      * @param {CanvasRenderingContext2D} ctx
      * @param {number} x

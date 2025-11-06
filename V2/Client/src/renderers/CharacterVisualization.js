@@ -75,6 +75,7 @@ class CharacterVisualization {
         }
         // 7. Weapon (if drawOrder == 1 - BEFORE body)
         if (this.weaponDrawOrder[character.direction] === 1) {
+            this.equipmentsRenderer.renderWeaponAfterImage(ctx, x, y, character, this.equipmentsAnimation, zIdx);
             this.equipmentsRenderer.renderWeapon(ctx, x, y, character, this.equipmentsAnimation, zIdx);
         }
         
@@ -104,6 +105,7 @@ class CharacterVisualization {
         
         // 9. Weapon (if drawOrder == 0 - AFTER body)
         if (this.weaponDrawOrder[character.direction] === 0) {
+            this.equipmentsRenderer.renderWeaponAfterImage(ctx, x, y, character, this.equipmentsAnimation, zIdx);
             this.equipmentsRenderer.renderWeapon(ctx, x, y, character, this.equipmentsAnimation, zIdx);
         }
         
