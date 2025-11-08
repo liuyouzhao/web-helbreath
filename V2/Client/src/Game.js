@@ -12,6 +12,23 @@ class Game {
         this.inputManager = null;
         this.effectManager = null;
         this.worldBuilder = null;
+        this.camera = {
+            x: 0,
+            y: 0,
+            zoom: 1
+        };
+        const defaultGridWidth = 32;
+        const defaultGridHeight = 32;
+        const gridsHorizontal = Math.max(1, Math.floor(HB_CONSTANTS.SCREEN.WIDTH / defaultGridWidth));
+        const gridsVertical = Math.max(1, Math.floor(HB_CONSTANTS.SCREEN.HEIGHT / defaultGridHeight));
+        this.gameScreen = {
+            width: gridsHorizontal * defaultGridWidth,
+            height: gridsVertical * defaultGridHeight,
+            gridWidth: defaultGridWidth,
+            gridHeight: defaultGridHeight,
+            gridsHorizontal,
+            gridsVertical
+        };
         
         // Game systems
         this.magicManager = null;
@@ -277,6 +294,8 @@ class Game {
             const cameraX = this.playerCharacter.x - this.canvas.width / 2;
             const cameraY = this.playerCharacter.y - this.canvas.height / 2;
             this.renderer.setCamera(cameraX, cameraY);
+            this.camera.x = cameraX;
+            this.camera.y = cameraY;
             this.inputManager.updateWorldPosition(cameraX, cameraY);
         }
         

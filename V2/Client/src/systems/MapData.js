@@ -8,9 +8,10 @@ class MapData {
         this.mapName = mapName;
         this.width = 0;
         this.height = 0;
+        this.tileWidth = 32;
+        this.tileHeight = 32;
         this.tiles = [];
-        this.dynamicObjects = [];
-        this.staticObjects = [];
+        this.staticObjectsList = [];
         
         // Map properties
         this.properties = {
@@ -85,12 +86,13 @@ class MapData {
      */
     initializeTiles() {
         this.tiles = [];
+        this.staticObjectsList = [];
         for (let y = 0; y < this.height; y++) {
-            const row = [];
+            const tileRow = [];
             for (let x = 0; x < this.width; x++) {
-                row.push(new Tile());
+                tileRow.push(new Tile());
             }
-            this.tiles.push(row);
+            this.tiles.push(tileRow);
         }
     }
     
@@ -130,7 +132,7 @@ class MapData {
             id: parseInt(tokens[4]) || 0
         };
         
-        this.staticObjects.push(object);
+        this.staticObjectsList.push(object);
     }
     
     /**
@@ -147,31 +149,56 @@ class MapData {
     }
     
     /**
-     * Draw visible portion of map
-     * @param {Renderer} renderer 
+     * Get flat list of all static objects on the map.
+     * @returns {Array<Object>}
+     */
+    getAllStaticObjects() {
+        return this.staticObjectsList;
+    }
+
+    /**
+     * Set tile size (world units per tile).
+     * @param {number} width 
+     * @param {number} height 
+     */
+    setTileSize(width, height) {
+        if (typeof width === 'number' && width > 0) {
+            this.tileWidth = width;
+        }
+        if (typeof height === 'number' && height > 0) {
+            this.tileHeight = height;
+        }
+    }
+
+    /**
+     * Compute visible tile range based on camera and view dimensions.
      * @param {number} cameraX 
      * @param {number} cameraY 
      * @param {number} viewWidth 
      * @param {number} viewHeight 
+     * @returns {{startX:number,startY:number,endX:number,endY:number}}
      */
-    draw(renderer, cameraX, cameraY, viewWidth, viewHeight) {
-        const tileSize = 32; // Standard tile size
-        
-        // Calculate visible tile range
-        const startX = Math.floor(cameraX / tileSize);
-        const startY = Math.floor(cameraY / tileSize);
-        const endX = Math.min(startX + Math.ceil(viewWidth / tileSize) + 1, this.width);
-        const endY = Math.min(startY + Math.ceil(viewHeight / tileSize) + 1, this.height);
-        
-        // Draw tiles
-        for (let y = Math.max(0, startY); y < endY; y++) {
-            for (let x = Math.max(0, startX); x < endX; x++) {
-                const tile = this.tiles[y][x];
-                if (tile && tile.sprite) {
-                    tile.draw(renderer, x * tileSize, y * tileSize);
-                }
-            }
-        }
+    getVisibleTileRange(cameraX, cameraY, viewWidth, viewHeight) {
+        const tileWidth = this.tileWidth || 1;
+        const tileHeight = this.tileHeight || 1;
+        const startX = Math.max(0, Math.floor(cameraX / tileWidth));
+        const startY = Math.max(0, Math.floor(cameraY / tileHeight));
+        const endX = Math.min(this.width, startX + Math.ceil(viewWidth / tileWidth) + 1);
+        const endY = Math.min(this.height, startY + Math.ceil(viewHeight / tileHeight) + 1);
+        return { startX, startY, endX, endY };
+    }
+
+    /**
+     * Check if tile coordinate is inside map bounds.
+     * @param {number} tileX 
+     * @param {number} tileY 
+     * @returns {boolean}
+     */
+    isInsideMap(tileX, tileY) {
+        return (
+            tileX >= 0 && tileX < this.width &&
+            tileY >= 0 && tileY < this.height
+        );
     }
 }
 

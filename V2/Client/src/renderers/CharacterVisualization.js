@@ -1,3 +1,14 @@
+// Global singleton instances
+const BODY_RENDERER = new BodyRenderer();
+const EQUIPMENTS_RENDERER = new EquipmentsRenderer();
+const BODY_FRAME_MAPPER = new BodyFrameMapper();
+const EQUIPMENTS_FRAME_MAPPER = new EquipmentsFrameMapper();
+
+// Draw order tables (from Game.cpp)
+const WEAPON_DRAW_ORDER = Object.freeze([0, 1, 0, 0, 0, 0, 0, 1, 1]);
+const SHIELD_DRAW_ORDER = Object.freeze([0, 1, 0, 0, 0, 0, 0, 1, 1]);
+const MANTLE_DRAW_ORDER = Object.freeze([0, 0, 0, 1, 1, 1, 0, 0]);
+
 /**
  * CharacterVisualization for Helbreath Web Client
  * Manages all visualization components for a character
@@ -6,23 +17,23 @@
 
 class CharacterVisualization {
     constructor() {
-        // Core visualization components
+        // Core visualization components (per-character)
         this.bodyAnimation = new BodyAnimation();
-        this.bodyFrameMapper = new BodyFrameMapper();
-        this.bodyRenderer = new BodyRenderer();
-        
-        // Equipment visualization components
         this.equipmentsAnimation = new EquipmentsAnimation();
-        this.equipmentsFrameMapper = new EquipmentsFrameMapper();
-        this.equipmentsRenderer = new EquipmentsRenderer();
+        
+        // Shared renderers and mappers (global singletons)
+        this.bodyFrameMapper = BODY_FRAME_MAPPER;
+        this.bodyRenderer = BODY_RENDERER;
+        this.equipmentsFrameMapper = EQUIPMENTS_FRAME_MAPPER;
+        this.equipmentsRenderer = EQUIPMENTS_RENDERER;
         
         // Draw order tables (from Game.cpp)
         // When to draw weapon: 0=after body, 1=before body
-        this.weaponDrawOrder = [0, 1, 0, 0, 0, 0, 0, 1, 1];
+        this.weaponDrawOrder = WEAPON_DRAW_ORDER;
         // When to draw shield: follows weapon draw order (shields drawn with weapons)
-        this.shieldDrawOrder = [0, 1, 0, 0, 0, 0, 0, 1, 1];
+        this.shieldDrawOrder = SHIELD_DRAW_ORDER;
         // When to draw mantle: 0=middle layer, 1=on top, 2=behind everything
-        this.mantleDrawOrder = [0, 0, 0, 1, 1, 1, 0, 0];
+        this.mantleDrawOrder = MANTLE_DRAW_ORDER;
     }
     
     /**
@@ -52,14 +63,18 @@ class CharacterVisualization {
     
     /**
      * Render complete character
-     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @param {PIXI.Container} ctx - Target container (PixiJS)
      * @param {number} x - X position
      * @param {number} y - Y position
-     * @param {Object} character - Character object with all data
+     * @param {Object} dynamicEntry - Dynamic object data (delta)
      * @param {number} scale - Rendering scale (default 1.0)
-     * @param {number} zIndex - Z-index for draw order (optional, for PixiJS)
+     * @param {number} zIndex - Z-index for draw order
      */
-    render(ctx, x, y, character, scale = 1.0, zIndex = 0) {
+    render(ctx, x, y, dynamicEntry, scale = 1.0, zIndex = 0) {
+        const character = this._buildCharacterDescriptor(dynamicEntry);
+        if (!character) {
+            return false;
+        }
         const pose = this.equipmentsAnimation.currentPose;
         
         // Store zIndex for passing to renderers
@@ -147,6 +162,26 @@ class CharacterVisualization {
     reset() {
         this.bodyAnimation.reset();
         this.equipmentsAnimation.reset();
+    }
+
+    _buildCharacterDescriptor(entry) {
+        if (!entry) return null;
+
+        const direction = Math.max(0, Math.min(
+            entry.dir ?? entry.direction ?? 4,
+            7
+        ));
+
+        return {
+            gender: entry.gender || 'male',
+            skin: entry.skin || 'white',
+            direction,
+            appr1: entry.appr1 ?? 0,
+            appr2: entry.appr2 ?? 0,
+            appr3: entry.appr3 ?? 0,
+            appr4: entry.appr4 ?? 0,
+            apprColor: entry.apprColor ?? 0
+        };
     }
 }
 

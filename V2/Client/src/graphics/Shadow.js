@@ -63,7 +63,7 @@ class Shadow {
         //shadowSprite.scale.set(this.scaleX, this.scaleY);  // Compress vertically
         
         // Add to dedicated shadow container (will be released during next frame cleanup)
-        // Note: Color tint and alpha are set on the container level in WorldRenderer
+        // Note: Color tint and alpha are set on the container level in GameRenderer
         shadowContainer.addChild(shadowSprite);
     }
 }

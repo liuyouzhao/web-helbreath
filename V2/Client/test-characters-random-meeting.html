@@ -133,8 +133,15 @@
     <!-- Graphics Systems (load pooling first) -->
     <script src="src/graphics/SpritePoolManager.js"></script>
     <script src="src/graphics/Sprite.js"></script>
+    <script src="src/graphics/Tile.js"></script>
     <script src="src/graphics/Shadow.js"></script>
     <script src="src/graphics/ColorMapper.js"></script>
+    
+    <!-- World resources -->
+    <script src="src/resources/GeometryMapping.js"></script>
+    <script src="src/resources/ResourceManager.js"></script>
+    <script src="src/resources/AMDLoader.js"></script>
+    <script src="src/WorldBuilder.js"></script>
     
     <!-- Resource Mappings -->
     <script src="src/resources/CharacterPakMapping.js"></script>
@@ -151,6 +158,8 @@
     <!-- Systems -->
     <script src="src/entities/EquipmentSystem.js"></script>
     <script src="src/systems/CharacterRandomGenerator.js"></script>
+    <script src="src/systems/MapData.js"></script>
+    <script src="src/game/Camera.js"></script>
     
     <!-- Animation Systems (in renderers folder) -->
     <script src="src/renderers/BodyAnimation.js"></script>
@@ -162,7 +171,7 @@
     <script src="src/renderers/BodyRenderer.js"></script>
     <script src="src/renderers/EquipmentsRenderer.js"></script>
     <script src="src/renderers/CharacterVisualization.js"></script>
-    <script src="src/renderers/WorldRenderer.js"></script>
+    <script src="src/renderers/GameRenderer.js"></script>
     
 
     <script>
@@ -180,6 +189,10 @@
                 this.randomGenerator = new CharacterRandomGenerator();
                 this.characters = [];
                 this.totalGenerated = 0;
+                this.deltaObjectMap = new Map();
+                this.staticDeltaObjects = [];
+                this.deltaDirty = new Set();
+                this.deltaScratch = [];
                 
                 // Movement speed constants (pixels per second)
                 this.SPEED_RUNNING = 100;
@@ -192,9 +205,9 @@
                 this.lastTime = performance.now();  // For calculating deltaTime
                 
                 // Fixed game world dimensions (fair for all players)
-                this.GAME_GRIDS_HORIZONTAL = 50;  // Always show 40 grids horizontally
+                this.GAME_GRIDS_HORIZONTAL = 50;  // Always show 50 grids horizontally
                 this.GAME_GRIDS_VERTICAL = 30;    // Always show 30 grids vertically
-                this.gridSize = 42;                // Each grid is 42x42 pixels
+                this.gridSize = 32;                // Use native Helbreath tile size
                 
                 // Calculated game world size
                 this.gameWorldWidth = this.GAME_GRIDS_HORIZONTAL * this.gridSize;   // 1680 pixels
@@ -203,17 +216,110 @@
                 this.grids = [];
                 this.initializeGrids();
                 
+                this.mapData = new MapData('random-meeting');
+                this.mapData.setTileSize(this.gridSize, this.gridSize);
+                this.mapData.width = this.gridCols;
+                this.mapData.height = this.gridRows;
+                this.mapData.initializeTiles();
+                
+                this.camera = new Camera(0, 0);
+                this.resourceManager = null;
+                this.worldBuilder = null;
+                this.currentMap = null;
+                this.mapLoaded = false;
+                
                 this.setupControls();
             }
+
+            async loadMapTiles(mapName = 'ARESDEN') {
+                if (this.mapLoaded) return;
+
+                if (!this.resourceManager) {
+                    this.resourceManager = new ResourceManager();
+                    await this.resourceManager.initialize();
+                }
+
+                if (!this.worldBuilder) {
+                    this.worldBuilder = new WorldBuilder(this.resourceManager);
+                    await this.worldBuilder.loadEssentialResources();
+                }
+
+                this.currentMap = await this.worldBuilder.loadMap(mapName);
+
+                const regionWidth = Math.min(this.GAME_GRIDS_HORIZONTAL, this.currentMap.width);
+                const regionHeight = Math.min(this.GAME_GRIDS_VERTICAL, this.currentMap.height);
+
+                this.mapData.setTileSize(this.gridSize, this.gridSize);
+                this.mapData.width = regionWidth;
+                this.mapData.height = regionHeight;
+                this.mapData.initializeTiles();
+
+                await this.populateMapTiles(regionWidth, regionHeight);
+
+                this.GAME_GRIDS_HORIZONTAL = regionWidth;
+                this.GAME_GRIDS_VERTICAL = regionHeight;
+                this.initializeGrids(regionWidth, regionHeight);
+
+                this.gameWorldWidth = regionWidth * this.gridSize;
+                this.gameWorldHeight = regionHeight * this.gridSize;
+                this.centerX = this.gameWorldWidth / 2;
+                this.centerY = this.gameWorldHeight / 2;
+
+                if (this.gameRenderer) {
+                    this.gameRenderer.setGameScreen({
+                        width: this.gameWorldWidth,
+                        height: this.gameWorldHeight,
+                        gridWidth: this.gridSize,
+                        gridHeight: this.gridSize,
+                        gridsHorizontal: this.GAME_GRIDS_HORIZONTAL,
+                        gridsVertical: this.GAME_GRIDS_VERTICAL
+                    });
+                }
+
+                if (this.app && this.app.renderer) {
+                    this.app.renderer.resize(this.gameWorldWidth, this.gameWorldHeight);
+                }
+
+                if (this.shadowRenderTexture) {
+                    this.shadowRenderTexture.resize(this.gameWorldWidth, this.gameWorldHeight);
+                }
+
+                this.mapLoaded = true;
+            }
+
+            async populateMapTiles(width, height) {
+                if (!this.currentMap || !this.worldBuilder) return;
+
+                for (let y = 0; y < height; y++) {
+                    for (let x = 0; x < width; x++) {
+                        const tileInfo = this.currentMap.tiles[x][y];
+                        if (!tileInfo) continue;
+
+                        const mapTile = this.mapData.tiles[y][x];
+                        mapTile.flags = tileInfo.flags || 0;
+                        mapTile.tileIndex = tileInfo.tileSprite;
+                        mapTile.frame = Math.max(0, tileInfo.tileSpriteFrame || 0);
+
+                        if (tileInfo.tileSprite >= 0) {
+                            const sprite = await this.worldBuilder.getTileSprite(tileInfo.tileSprite);
+                            if (sprite) {
+                                mapTile.sprite = sprite;
+                            }
+                        }
+
+                        // Static ground items will be handled via renderer delta objects in the future
+                    }
+                }
+            }
             
-            initializeGrids() {
-                // Fixed grid dimensions (ALWAYS the same for all players)
-                this.gridCols = this.GAME_GRIDS_HORIZONTAL;
-                this.gridRows = this.GAME_GRIDS_VERTICAL;
-                
-                console.log(`📐 Fixed game world: ${this.gridCols} cols × ${this.gridRows} rows = ${this.gridCols * this.gridRows} grids (${this.gameWorldWidth}×${this.gameWorldHeight} pixels)`);
-                
-                // Initialize grid occupancy
+            initializeGrids(cols = this.GAME_GRIDS_HORIZONTAL, rows = this.GAME_GRIDS_VERTICAL) {
+                this.gridCols = cols;
+                this.gridRows = rows;
+
+                this.grids = [];
+
+                console.log(`📐 Game world grids: ${this.gridCols} cols × ${this.gridRows} rows = ${this.gridCols * this.gridRows} grids`);
+
                 for (let row = 0; row < this.gridRows; row++) {
                     for (let col = 0; col < this.gridCols; col++) {
                         this.grids.push({
@@ -306,8 +412,8 @@
                 this.mainContainer.zIndex = 2;  // Top layer (characters on top)
                 this.app.stage.addChild(this.mainContainer);
                 
-                // Initialize WorldRenderer
-                this.worldRenderer = new WorldRenderer(
+                // Initialize GameRenderer
+                this.gameRenderer = new GameRenderer(
                     this.app,
                     this.mainContainer,
                     this.shadowContainer,
@@ -317,10 +423,24 @@
                         SPEED_WALKING: this.SPEED_WALKING,
                         gridSize: this.gridSize,
                         centerX: this.centerX,
-                        centerY: this.centerY
+                        centerY: this.centerY,
+                        gameScreen: {
+                            width: this.gameWorldWidth,
+                            height: this.gameWorldHeight,
+                            gridWidth: this.gridSize,
+                            gridHeight: this.gridSize,
+                            gridsHorizontal: this.GAME_GRIDS_HORIZONTAL,
+                            gridsVertical: this.GAME_GRIDS_VERTICAL
+                        }
                     }
                 );
-                
+                this.gameRenderer.attachCamera(this.camera);
+
+                console.log('🗺️ Loading map tiles...');
+                await this.loadMapTiles('ARESDEN');
+                console.log('✅ Map tiles ready');
+
+                this.updateCanvasScaling();
 
                 this.pixiReady = true;
                 
@@ -399,7 +519,7 @@
             }
             
             updateStatsUI() {
-                const charCount = this.characters.length;
+                const charCount = this.deltaObjectMap.size;
                 const occupiedGrids = this.grids.filter(g => g.occupied).length;
                 
                 document.getElementById('char-count').textContent = charCount;
@@ -427,43 +547,43 @@
                 const charName = `Char_${this.totalGenerated + 1}`;
                 const character = this.randomGenerator.createCharacterFromConfig(charName, config);
                 
-                // Spawn outside game world (random edge)
-                const spawnPos = this.randomGenerator.generateOffScreenPosition(
-                    this.gameWorldWidth,
-                    this.gameWorldHeight,
-                    50
-                );
-                character.x = spawnPos.x;
-                character.y = spawnPos.y;
-                character.direction = this.worldRenderer.getDirectionToPoint(spawnPos.x, spawnPos.y, targetGrid.x, targetGrid.y);
-                
-                // Create visualization
-                const visualization = new CharacterVisualization();
-                
-                visualization.setMode('running', character.appr2);
-                
-                // Random direction rotation (either +1 or -1, consistent for this character)
-                const directionRotation = Math.random() > 0.5 ? 1 : -1;
-                
-                // Store character
-                const charData = {
-                    character,
-                    visualization,
-                    targetGrid,
-                    state: 'running-to-grid',
-                    speed: this.SPEED_RUNNING,
-                    isRunning: true,
-                    config,
-                    directionRotation,  // +1 or -1
-                    currentPose: null,
-                    poseStartTime: 0
+                // Assign unique numeric ID
+                const characterId = this.totalGenerated + 1;
+                character.id = characterId;
+                character.x = targetGrid.x;
+                character.y = targetGrid.y;
+                character.direction = this.gameRenderer.getDirectionToCenter(targetGrid.x, targetGrid.y);
+
+                const deltaEntry = {
+                    id: characterId,
+                    type: GameRenderer.OBJECT_TYPE.CHARACTER,
+                    gridX: targetGrid.col,
+                    gridY: targetGrid.row,
+                    dir: character.direction,
+                    gender: character.gender,
+                    skin: character.skin,
+                    mode: 'idle',
+                    appr1: character.appr1,
+                    appr2: character.appr2,
+                    appr3: character.appr3,
+                    appr4: character.appr4,
+                    apprColor: character.apprColor
                 };
-                
+
+                this.deltaObjectMap.set(characterId, deltaEntry);
+                this.deltaDirty.add(characterId);
+
                 // Mark grid as occupied
                 this.markGridOccupied(targetGrid, character);
-                
-                this.characters.push(charData);
+
+                this.characters.push({
+                    id: characterId,
+                    character,
+                    config,
+                    grid: targetGrid
+                });
                 this.totalGenerated++;
+
                 // Don't update character list on every spawn (performance killer with many characters)
                 
                 if (this.totalGenerated % 25 === 0) {
@@ -472,9 +592,30 @@
                 
                 return true;
             }
+
+            buildDeltaObjects() {
+                this.deltaScratch.length = 0;
+
+                if (this.deltaDirty.size > 0) {
+                    for (const id of this.deltaDirty) {
+                        const entry = this.deltaObjectMap.get(id);
+                        if (entry) {
+                            this.deltaScratch.push(entry);
+                        }
+                    }
+                    this.deltaDirty.clear();
+                }
+
+                if (this.staticDeltaObjects.length > 0) {
+                    this.deltaScratch.push(...this.staticDeltaObjects);
+                    this.staticDeltaObjects.length = 0;
+                }
+
+                return this.deltaScratch;
+            }
             
             render() {
-                if (!this.pixiReady || !this.worldRenderer) return;
+                if (!this.pixiReady || !this.gameRenderer) return;
                 
                 // 🐌 ARTIFICIAL DELAY: Simulate slow system (10 FPS = 100ms per frame)
                 // Comment out this block to restore normal performance
@@ -487,16 +628,21 @@
                 const deltaTime = now - this.lastTime;
                 this.lastTime = now;
                 
-                // Update game state using WorldRenderer
-                this.worldRenderer.update(deltaTime, this.characters, null);
+                if (this.camera) {
+                    this.camera.update();
+                }
+
+                // Update game state using GameRenderer delta pipeline
+                const deltaList = this.buildDeltaObjects();
+                this.gameRenderer.update(deltaTime, deltaList, this.mapData);
                 
-                // Render using WorldRenderer
-                const stats = this.worldRenderer.render(this.characters);
+                // Render using GameRenderer
+                const stats = this.gameRenderer.render(this.mapData);
                 
                 // Update UI stats only once per second (when FPS is recalculated)
                 if (stats.fpsUpdated) {
                     document.getElementById('fps').textContent = stats.fps;
-                    document.getElementById('char-count').textContent = this.characters.length;
+                    document.getElementById('char-count').textContent = this.deltaObjectMap.size;
                     document.getElementById('total-generated').textContent = this.totalGenerated;
                     document.getElementById('cache-stats').textContent = 'N/A';
                     
@@ -519,7 +665,7 @@
                         <strong>${char.name}</strong>: 
                         ${config.gender} ${config.skin}, 
                         Weapon:${config.equipment.weapon}, 
-                        State:${charData.state}
+                        Grid:(${charData.grid.col}, ${charData.grid.row})
                     `;
                     listEl.appendChild(item);
                 }
