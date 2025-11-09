@@ -1,0 +1,312 @@
+
+class GameVisibleObjectManager {
+    constructor(options) {
+        this.dynamicVisibleRefs = []; // Visible Area grid level indexes
+        this.staticVisibleRefs = [];
+        this.effectVisibleRefs = [];
+        this.dynamicObjects = []; // characters
+        this.effectObjects = [];  // effects
+        this.staticObjects = []; // items on the ground
+        this.options = options;
+        this.movementSystem = new Movement(this.options);
+    }
+
+    apply(deltaArray) {
+        if (!Array.isArray(deltaArray) || deltaArray.length === 0) return;
+
+        for (let i = 0; i < deltaArray.length; i++) {
+            const delta = deltaArray[i];
+            if (!delta || delta.id === null || delta.id === undefined || !delta.op) continue;
+
+            const opCode = String(delta.op).charAt(0);
+            const fieldCode = String(delta.op).charAt(1) || null;
+            const value = this._normalizeInt(delta.value);
+
+            if (opCode === 'i') {
+                this.insertVisible(delta.id, delta.value);
+            } else if (opCode === 'r') {
+                this.removeVisible(delta.id);
+            } else if (opCode === 'u') {
+                this.updateVisible(delta.id, fieldCode, value);
+            }
+        }
+    }
+
+    stepAll(frameTime) {
+        for (const dynamicObj of this.dynamicVisibleRefs) {
+            if (!dynamicObj) continue;
+            if (Array.isArray(dynamicObj.boundAnimations)) {
+                for (const animation of dynamicObj.boundAnimations) {
+                    if (animation && typeof animation.update === 'function') {
+                        animation.update(frameTime);
+                    }
+                }
+                const newXy = this.movementSystem.move(dynamicObj.offlineX, dynamicObj.offlineY, dynamicObj.speed, dynamicObj.direction);
+                dynamicObj.offlineX = newXy.x;
+                dynamicObj.offlineY = newXy.y;
+            }
+        }
+    }
+
+    /**
+     * Update a single object field, routing by id.
+     * @param {number} originalId
+     * @param {string|null} fieldCode
+     * @param {number} value
+     */
+    updateVisible(originalId, fieldCode, value) {
+        const { target, index } = this._resolveTargetAndIndex(originalId);
+        switch (target) {
+            case 'dynamic': {
+                if (index < 0) return;
+                if (!this.dynamicObjects[index]) {
+                    return;
+                }
+                this._updateDynamicField(this.dynamicObjects[index], fieldCode, value);
+                break;
+            }
+            case 'static': {
+                // reserved for future static object updates
+                break;
+            }
+            case 'effect': {
+                // reserved for future effect object updates
+                break;
+            }
+            default:
+                break;
+        }
+    }
+
+    /**
+     * Insert an object using original id and raw payload.
+     * @param {number} originalId
+     * @param {*} rawValue
+     */
+    insertVisible(originalId, rawValue) {
+        const { target, index } = this._resolveTargetAndIndex(originalId);
+        switch (target) {
+            case 'dynamic': {
+                if (index < 0) return;
+                if (!this.dynamicObjects[index]) {
+                    this.dynamicObjects[index] = new DynamicObject();
+                }
+                const obj = this.dynamicObjects[index];
+                obj.id = originalId;
+
+                // Parse 21-byte payload:
+                // 0-1:x(2), 2-3:y(2), 4-5:appr1(2), 6-7:appr2(2), 8-9:appr3(2), 10-11:appr4(2)
+                // 12-15:apprColor(4), 16:direction(1), 17:pose(1), 18:speed(1), 19-20:reserved
+                const bytes = this._toByteArray(rawValue, 21);
+                const x = this._readU16BE(bytes, 0);
+                const y = this._readU16BE(bytes, 2);
+                const appr1 = this._readU16BE(bytes, 4);
+                const appr2 = this._readU16BE(bytes, 6);
+                const appr3 = this._readU16BE(bytes, 8);
+                const appr4 = this._readU16BE(bytes, 10);
+                const apprColor = this._readU32BE(bytes, 12);
+                const direction = bytes[16] || 0;
+                const pose = bytes[17] || 0;
+                const speed = bytes[18] || 0;
+
+                obj.x = x;
+                obj.y = y;
+                obj.appr1 = appr1;
+                obj.appr2 = appr2;
+                obj.appr3 = appr3;
+                obj.appr4 = appr4;
+                obj.apprColor = apprColor >>> 0;
+                obj.direction = direction & 0xFF;
+                obj.pose = pose & 0xFF;
+                obj.speed = speed & 0xFF;
+
+                // Initialize remaining fields to defaults; they can be updated later via 'u' deltas
+                obj.apprColor = (obj.apprColor === null || obj.apprColor === undefined) ? 0 : obj.apprColor;
+                obj.direction = (obj.direction === null || obj.direction === undefined) ? 0 : obj.direction;
+                obj.pose = (obj.pose === null || obj.pose === undefined) ? 0 : obj.pose;
+
+                // Enrich offline attributes
+                // Bind animations (provided externally)
+                obj.boundAnimations = [
+                    new BodyAnimation(),
+                    new EquipmentsAnimation()
+                ];
+                obj.offlineX = this.options.gridWidth * obj.x;
+                obj.offlineY = this.options.gridHeight * obj.y;
+                this.dynamicVisibleRefs[y * this.options.horizontalGrids + x] = obj;
+                break;
+            }
+            case 'static': {
+                // reserved for future static object inserts
+                break;
+            }
+            case 'effect': {
+                // reserved for future effect object inserts
+                break;
+            }
+            default:
+                break;
+        }
+    }
+
+    /**
+     * Remove an object by original id (routes by type).
+     * @param {number} originalId
+     */
+    removeVisible(originalId) {
+        const { target, index } = this._resolveTargetAndIndex(originalId);
+        switch (target) {
+            case 'dynamic': {
+                if (index >= 0 && index < this.dynamicObjects.length) {
+                    const obj = this.dynamicObjects[index];
+                    this.dynamicVisibleRefs[obj.y * this.options.horizontalGrids + obj.x] = null;
+                    this.dynamicObjects[index] = null;
+                }
+                break;
+            }
+            case 'static': {
+                // reserved for future static object removes
+                break;
+            }
+            case 'effect': {
+                // reserved for future effect object removes
+                break;
+            }
+            default:
+                break;
+        }
+    }
+
+    /**
+     * Determine which collection an id belongs to and normalize index.
+     * - static: [0, 65535]
+     * - dynamic: [65536, 16065535]
+     * - effect: [16065536, 32131071]
+     * @param {number} id
+     * @returns {{target:'static'|'dynamic'|'effect'|'unknown', index:number}}
+     * @private
+     */
+    _resolveTargetAndIndex(id) {
+        const numericId = this._normalizeInt(id);
+        if (numericId >= 65536 && numericId <= 16065535) {
+            return { target: 'dynamic', index: numericId - 65536 };
+        } else if (numericId >= 0 && numericId <= 65535) {
+            return { target: 'static', index: numericId };
+        } else if (numericId >= 16065536 && numericId <= 32131071) {
+            return { target: 'effect', index: numericId - 16065536 };
+        }
+        return { target: 'unknown', index: -1 };
+    }
+
+    _normalizeInt(v) {
+        const n = Number(v);
+        if (!Number.isFinite(n)) return 0;
+        return (n >>> 0);
+    }
+
+    _toByteArray(value, expectedLen) {
+        const out = new Uint8Array(expectedLen);
+        if (value == null) return out;
+
+        if (value instanceof Uint8Array) {
+            out.set(value.subarray(0, expectedLen));
+            return out;
+        }
+
+        if (typeof Buffer !== 'undefined' && typeof Buffer.isBuffer === 'function' && Buffer.isBuffer(value)) {
+            for (let i = 0; i < expectedLen && i < value.length; i++) out[i] = value[i];
+            return out;
+        }
+
+        if (Array.isArray(value)) {
+            const len = Math.min(expectedLen, value.length);
+            for (let i = 0; i < len; i++) out[i] = Number(value[i]) & 0xFF;
+            return out;
+        }
+
+        if (typeof value === 'string') {
+            const hex = value.replace(/[^0-9a-fA-F]/g, '');
+            const byteLen = Math.min(expectedLen, Math.floor(hex.length / 2));
+            for (let i = 0; i < byteLen; i++) {
+                out[i] = parseInt(hex.substr(i * 2, 2), 16) & 0xFF;
+            }
+            return out;
+        }
+
+        return out;
+    }
+
+    _readU16BE(bytes, offset) {
+        const b0 = bytes[offset] || 0;
+        const b1 = bytes[offset + 1] || 0;
+        return ((b0 << 8) | b1) >>> 0;
+    }
+
+    _readU32BE(bytes, offset) {
+        const b0 = bytes[offset] || 0;
+        const b1 = bytes[offset + 1] || 0;
+        const b2 = bytes[offset + 2] || 0;
+        const b3 = bytes[offset + 3] || 0;
+        return (((b0 << 24) >>> 0) | (b1 << 16) | (b2 << 8) | b3) >>> 0;
+    }
+
+    _updateDynamicField(obj, fieldCode, value) {
+        if (!obj || !fieldCode) return;
+        switch (fieldCode) {
+            case 'g': {
+                const x = (value >>> 16) & 0xFFFF;
+                const y = value & 0xFFFF;
+
+                if(this.dynamicVisibleRefs[obj.y * this.options.horizontalGrids + obj.x].id == obj.id) {
+                    this.dynamicVisibleRefs[obj.y * this.options.horizontalGrids + obj.x] = null;
+                }                
+                obj.x = x;
+                obj.y = y;
+                this.dynamicVisibleRefs[obj.y * this.options.horizontalGrids + obj.x] = obj;
+
+                obj.offlineX = obj.x * this.options.gridWidth;
+                obj.offlineY = obj.y * this.options.gridHeight;
+                break;
+            }
+            case '1':
+                obj.appr1 = value;
+                break;
+            case '2':
+                obj.appr2 = value;
+                break;
+            case '3':
+                obj.appr3 = value;
+                break;
+            case '4':
+                obj.appr4 = value;
+                break;
+            case 'c':
+                obj.apprColor = value;
+                break;
+            case 'd':
+                obj.direction = value & 0xFF;
+                break;
+            case 'p':
+                obj.pose = value;
+                for (const animation of obj.boundAnimations) {
+                    animation.setMode(obj.pose, obj.appr2);
+                }
+                break;
+            case 's':
+                obj.speed = value & 0xFF;
+                break;
+            default:
+                break;
+        }
+    }
+
+    getDynamicObjects() {
+        return this.dynamicObjects;
+    }
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = GameVisibleObjectManager;
+}
+
+

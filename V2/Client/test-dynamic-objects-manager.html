@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DynamicObjectsRenderer + GameVisibleObjectManager Test</title>
+    <style>
+        html, body { margin:0; padding:0; height:100%; background:#1a1a1a; }
+        #app { position:relative; width:100%; height:100%; }
+        canvas { display:block; image-rendering: pixelated; }
+        #info { position:absolute; top:10px; left:10px; color:#fff; font:12px/1.4 monospace; background:rgba(0,0,0,0.5); padding:8px 10px; border-radius:4px; }
+    </style>
+</head>
+<body>
+    <div id="app"></div>
+    <div id="info">Initializing…</div>
+    <div id="controls" style="position:absolute; top:10px; right:10px; color:#fff; font:12px/1.4 monospace; background:rgba(0,0,0,0.5); padding:10px 12px; border-radius:4px;">
+        <div style="font-weight:bold; margin-bottom:6px;">Send Delta</div>
+        <div style="margin-bottom:6px;">
+            <label><input type="checkbox" id="chk-dir" checked> Direction (0-7)</label>
+            <input type="number" id="inp-dir" min="0" max="7" value="4" style="width:56px; margin-left:6px;">
+        </div>
+        <div style="margin-bottom:6px;">
+            <label><input type="checkbox" id="chk-pose"> Pose (0-8)</label>
+            <input type="number" id="inp-pose" min="0" max="8" value="0" style="width:56px; margin-left:6px;">
+        </div>
+        <button id="btn-send" style="background:#4CAF50; border:none; padding:6px 10px; color:#fff; border-radius:3px; cursor:pointer;">Send</button>
+        <div id="send-status" style="margin-top:6px; opacity:0.8;"></div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/pixi.js@8/dist/pixi.min.js"></script>
+
+    <!-- Systems (moved) -->
+    <script src="src/systems/BodyAnimation.js"></script>
+    <script src="src/systems/EquipmentsAnimation.js"></script>
+    <script src="src/systems/BodyFrameMapper.js"></script>
+    <script src="src/systems/EquipmentsFrameMapper.js"></script>
+    <script src="src/systems/CharacterRandomGenerator.js"></script>
+    <script src="src/systems/Movement.js"></script>
+    <script src="src/systems/DynamicObject.js"></script>
+    <script src="src/systems/GameVisibleObjectManager.js"></script>
+
+    <!-- Minimal graphics deps for renderers -->
+    <script src="src/graphics/SpritePoolManager.js"></script>
+    <script src="src/graphics/Sprite.js"></script>
+    <script src="src/graphics/Tile.js"></script>
+    <script src="src/graphics/Shadow.js"></script>
+    <script src="src/graphics/ColorMapper.js"></script>
+
+    <script src="src/entities/Character.js"></script>
+
+    <!-- Resource mappings and pools required by Body/Equipments renderers -->
+    <script src="src/core/Constants.js"></script>
+    <script src="src/core/Utils.js"></script>
+    <script src="src/resources/CharacterPakMapping.js"></script>
+    <script src="src/resources/EquipmentPakMapping.js"></script>
+    <script src="src/resources/EquipmentPakNames.js"></script>
+    <script src="src/resources/CharacterImagePool.js"></script>
+    <script src="src/resources/EquipmentsImagePool.js"></script>
+    <script src="src/resources/PakLoader.js"></script>
+
+    <!-- Renderers -->
+    <script src="src/entities/EquipmentSystem.js"></script>
+    <script src="src/renderers/BodyRenderer.js"></script>
+    <script src="src/renderers/EquipmentsRenderer.js"></script>
+    <script src="src/renderers/CharacterRenderer.js"></script>
+    <script src="src/renderers/DynamicObjectsRenderer.js"></script>
+
+    <script>
+    const CHARACTER_SPRITE_MANAGER = new CharacterSpriteManager();
+    const EQUIPMENTS_SPRITE_MANAGER = new EquipmentsSpriteManager();
+    class DynamicObjectsManagerTest {
+        constructor() {
+            this.info = document.getElementById('info');
+            this.appDiv = document.getElementById('app');
+            this.gridSize = 32;
+            this.gridsHorizontal = 25;
+            this.gridsVertical = 18;
+            this.sceneWidth = this.gridsHorizontal * this.gridSize;
+            this.sceneHeight = this.gridsVertical * this.gridSize;
+            this.app = new PIXI.Application();
+            this.dynRenderer = null;
+            this.manager = null;
+        }
+
+        async init() {
+            await CHARACTER_SPRITE_MANAGER.loadAll();
+            await EQUIPMENTS_SPRITE_MANAGER.loadAll();
+        }
+
+        start() {
+            const self = this;
+            this.app.init({
+                width: this.sceneWidth,
+                height: this.sceneHeight,
+                backgroundColor: 0x202020,
+                antialias: false
+            }).then(function () {
+                self.appDiv.appendChild(self.app.canvas);
+
+                const mainContainer = new PIXI.Container();
+                mainContainer.isPixiContainer = true;
+                const shadowContainer = new PIXI.Container();
+                shadowContainer.isPixiContainer = true;
+                const shadowTexture = PIXI.RenderTexture.create({ width: self.sceneWidth, height: self.sceneHeight });
+                self.app.stage.addChild(mainContainer);
+                // Display the shadow render texture on stage and expose the container globally (some renderers may reference it)
+                const shadowSprite = new PIXI.Sprite(shadowTexture);
+                shadowSprite.alpha = 0.5;
+                shadowSprite.zIndex = 1;
+                self.app.stage.addChild(shadowSprite);
+                window.PIXI_SHADOW_CONTAINER = shadowContainer;
+
+                self.dynRenderer = new DynamicObjectsRenderer(self.app, mainContainer, shadowContainer, shadowTexture);
+
+                self.manager = new GameVisibleObjectManager({
+                    gridWidth: self.gridSize,
+                    gridHeight: self.gridSize,
+                    horizontalGrids: self.gridsHorizontal,
+                    speedTiltMult: 1.414
+                });
+
+                const centerGX = Math.floor(self.gridsHorizontal / 2);
+                const centerGY = Math.floor(self.gridsVertical / 2);
+                const dynId = 65536 + 1;
+
+                function be16(n) { return [ (n >> 8) & 0xFF, n & 0xFF ]; }
+                function be32(n) { return [ (n >>> 24) & 0xFF, (n >>> 16) & 0xFF, (n >>> 8) & 0xFF, n & 0xFF ]; }
+
+                // Use CharacterRandomGenerator to build a valid random appearance
+                const rng = new CharacterRandomGenerator();
+                const cfg = rng.generateRandomCharacter();
+                const tempChar = rng.createCharacterFromConfig('Test_1', cfg);
+                const appr1 = tempChar.appr1 >>> 0;
+                const appr2 = tempChar.appr2 >>> 0;
+                const appr3 = tempChar.appr3 >>> 0;
+                const appr4 = tempChar.appr4 >>> 0;
+                const speed = 0;
+
+                const payload = new Uint8Array(21);
+                const xBytes = be16(centerGX);
+                const yBytes = be16(centerGY);
+                const appr1_16 = be16(appr1 & 0xFFFF);
+                const appr2_16 = be16(appr2 & 0xFFFF);
+                const appr3_16 = be16(appr3 & 0xFFFF);
+                const appr4_16 = be16(appr4 & 0xFFFF);
+                const apprColor32 = be32((tempChar.apprColor >>> 0));
+                const directionByte = (tempChar.direction != null ? (tempChar.direction & 0xFF) : 4) & 0xFF;
+                const poseByte = (tempChar.pose != null ? (tempChar.pose & 0xFF) : 0) & 0xFF;
+                const speedByte = speed & 0xFF;
+
+                // Layout (21 bytes total):
+                // 0-1: x(2), 2-3: y(2), 4-5: appr1(2), 6-7: appr2(2), 8-9: appr3(2), 10-11: appr4(2)
+                // 12-15: apprColor(4), 16: direction(1), 17: pose(1), 18: speed(1), 19-20: reserved(0)
+                payload.set(xBytes, 0);
+                payload.set(yBytes, 2);
+                payload.set(appr1_16, 4);
+                payload.set(appr2_16, 6);
+                payload.set(appr3_16, 8);
+                payload.set(appr4_16, 10);
+                payload.set(apprColor32, 12);
+                payload[16] = directionByte;
+                payload[17] = poseByte;
+                payload[18] = speedByte;
+                payload[19] = 0;
+                payload[20] = 0;
+
+                const deltas = [ { id: dynId, op: 'i0', value: payload } ];
+                self.manager.apply(deltas);
+
+                // Auto updates (paused by default). Toggle enableAutoRandom true to run.
+                function scheduleRandomUpdates() {
+                    var delay = 1000 + Math.floor(Math.random() * 2000);
+                    setTimeout(function () {
+                        var updates = [];
+                        var changeDir = Math.random() < 0.5;
+                        var changePose = Math.random() < 0.5;
+                        if (!changeDir && !changePose) changeDir = true;
+                        if (changeDir) {
+                            var dir = (Math.floor(Math.random() * 8)) & 7;
+                            updates.push({ id: dynId, op: 'ud', value: dir });
+                        }
+                        if (changePose) {
+                            var poses = [0,1,2,3,4,5,6,7,8];
+                            var pose = poses[Math.floor(Math.random() * poses.length)] & 0xFF;
+                            updates.push({ id: dynId, op: 'up', value: pose });
+                        }
+                        if (updates.length > 0) {
+                            self.manager.apply(updates);
+                        }
+                        scheduleRandomUpdates();
+                    }, delay);
+                }
+                var enableAutoRandom = false;
+                if (enableAutoRandom) scheduleRandomUpdates();
+
+                self.app.ticker.add(function (ticker) {
+                    const dt = ticker.deltaMS || 16;
+                    self.manager.stepAll(dt);
+                    const list = self.manager.dynamicObjects.filter(Boolean);
+                    self.dynRenderer.render(list);
+
+                    // FPS meter (updates once per second)
+                    if (typeof self._fpsLast !== 'number') {
+                        self._fpsLast = performance.now();
+                        self._fpsFrames = 0;
+                    }
+                    self._fpsFrames++;
+                    var nowTs = performance.now();
+                    var elapsed = nowTs - self._fpsLast;
+                    if (elapsed >= 1000) {
+                        var fpsVal = Math.round(self._fpsFrames * 1000 / elapsed);
+                        var fpsEl = document.getElementById('fps-val');
+                        if (fpsEl) fpsEl.textContent = String(fpsVal);
+                        self._fpsFrames = 0;
+                        self._fpsLast = nowTs;
+                    }
+                });
+
+                self.info.textContent = 'Scene: ' + self.sceneWidth + 'x' + self.sceneHeight +
+                    ' | Grid: ' + self.gridsHorizontal + 'x' + self.gridsVertical +
+                    ' | Spawned 1 @ (' + centerGX + ', ' + centerGY + ')';
+                // Add FPS line under the scene info
+                var fpsLine = document.createElement('div');
+                fpsLine.id = 'fps-line';
+                fpsLine.innerHTML = 'FPS: <span id="fps-val">0</span>';
+                self.info.appendChild(fpsLine);
+
+                // Wire manual delta sender UI
+                self._dynId = dynId;
+                var btnSend = document.getElementById('btn-send');
+                var chkDir = document.getElementById('chk-dir');
+                var chkPose = document.getElementById('chk-pose');
+                var inpDir = document.getElementById('inp-dir');
+                var inpPose = document.getElementById('inp-pose');
+                var sendStatus = document.getElementById('send-status');
+                if (btnSend) {
+                    btnSend.addEventListener('click', function () {
+                        var updates = [];
+                        if (chkDir && chkDir.checked) {
+                            var dval = parseInt(inpDir.value, 10);
+                            if (isNaN(dval)) dval = 0;
+                            dval = Math.max(0, Math.min(7, dval)) & 7;
+                            updates.push({ id: self._dynId, op: 'ud', value: dval });
+                        }
+                        if (chkPose && chkPose.checked) {
+                            var pval = parseInt(inpPose.value, 10);
+                            if (isNaN(pval)) pval = 0;
+                            pval = Math.max(0, Math.min(12, pval)) & 0xFF;
+                            updates.push({ id: self._dynId, op: 'up', value: pval });
+                        }
+                        if (updates.length > 0) {
+                            self.manager.apply(updates);
+                            if (sendStatus) {
+                                sendStatus.textContent = 'Sent ' + updates.length + ' update(s) at ' + new Date().toLocaleTimeString();
+                            }
+                        } else {
+                            if (sendStatus) {
+                                sendStatus.textContent = 'No fields selected.';
+                            }
+                        }
+                    });
+                }
+            }).catch(function (err) {
+                console.error('Failed to init Pixi Application', err);
+            });
+        }
+    }
+
+    (function () {
+        var test = new DynamicObjectsManagerTest();
+        test.init().then(function () { test.start(); }).catch(function (e) {
+            console.error('Init failed', e);
+            test.start();
+        });
+    })();
+    </script>
+</body>
+</html>
+

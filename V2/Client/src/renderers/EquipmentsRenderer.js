@@ -230,8 +230,8 @@ class EquipmentsRenderer {
         
         // Draw afterimage with reduced opacity (0.5) and no shadow for ghostly effect
         const options = weaponColor ? 
-            { tint: ColorMapper.WEAPON_COLOR_OFFSETS[weaponColor], zIndex: zIndex - 1, opacity: 0.5, renderShadow: false } : 
-            { zIndex: zIndex - 1, opacity: 0.5, renderShadow: false };
+            { tint: ColorMapper.WEAPON_COLOR_OFFSETS[weaponColor], zIndex: zIndex - 1, opacity: 0.2, renderShadow: false } : 
+            { zIndex: zIndex - 1, opacity: 0.2, renderShadow: false };
         
         weaponSprite.draw(ctx, x, y, weaponFrame, options);
     }
