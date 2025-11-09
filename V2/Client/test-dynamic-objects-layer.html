@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DynamicObjectsLayer Camera View Test</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            background: #0a0f18;
+            color: #f0f6ff;
+            font-family: "Segoe UI", Tahoma, sans-serif;
+        }
+
+        #app {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #hud {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            padding: 10px 14px;
+            background: rgba(0, 0, 0, 0.55);
+            border-radius: 6px;
+            line-height: 1.5;
+            font-size: 13px;
+        }
+
+        canvas {
+            image-rendering: pixelated;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div id="hud">
+            <div><strong>DynamicObjectsLayer Camera View Test</strong></div>
+            <div>Arrow Keys → Move camera</div>
+            <div id="camera-readout"></div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/pixi.js@8/dist/pixi.min.js"></script>
+
+    <!-- Geometry and camera -->
+    <script src="src/math/Rect.js"></script>
+    <script src="src/math/GridRect.js"></script>
+    <script src="src/systems/Camera.js"></script>
+
+    <!-- Animation systems and supporting entities -->
+    <script src="src/systems/BodyAnimation.js"></script>
+    <script src="src/systems/EquipmentsAnimation.js"></script>
+    <script src="src/systems/BodyFrameMapper.js"></script>
+    <script src="src/systems/EquipmentsFrameMapper.js"></script>
+    <script src="src/systems/CharacterRandomGenerator.js"></script>
+    <script src="src/systems/Movement.js"></script>
+    <script src="src/systems/DynamicObject.js"></script>
+    <script src="src/entities/Character.js"></script>
+    <script src="src/entities/EquipmentSystem.js"></script>
+
+    <!-- Graphics infrastructure -->
+    <script src="src/graphics/ColorMapper.js"></script>
+    <script src="src/graphics/Sprite.js"></script>
+    <script src="src/graphics/Tile.js"></script>
+    <script src="src/graphics/Shadow.js"></script>
+    <script src="src/graphics/SpritePoolManager.js"></script>
+    <script src="src/core/Constants.js"></script>
+    <script src="src/core/Utils.js"></script>
+    <script src="src/resources/CharacterPakMapping.js"></script>
+    <script src="src/resources/EquipmentPakMapping.js"></script>
+    <script src="src/resources/EquipmentPakNames.js"></script>
+    <script src="src/resources/CharacterImagePool.js"></script>
+    <script src="src/resources/EquipmentsImagePool.js"></script>
+    <script src="src/resources/PakLoader.js"></script>
+
+    <!-- Drawers and stage -->
+    <script src="src/render/drawers/BodyDrawer.js"></script>
+    <script src="src/render/drawers/EquipmentsDrawer.js"></script>
+    <script src="src/render/drawers/CharacterDrawer.js"></script>
+    <script src="src/graphics/PixiStage.js"></script>
+    <script src="src/render/layers/DynamicObjectsLayer.js"></script>
+
+    <script>
+    window.CHARACTER_SPRITE_MANAGER = new CharacterSpriteManager();
+    window.EQUIPMENTS_SPRITE_MANAGER = new EquipmentsSpriteManager();
+    const CHARACTER_SPRITE_MANAGER = window.CHARACTER_SPRITE_MANAGER;
+    const EQUIPMENTS_SPRITE_MANAGER = window.EQUIPMENTS_SPRITE_MANAGER;
+    const SPRITE_POOL_MANAGER = new SpritePoolManager();
+    window.PIXI_SPRITE_POOL = {
+        get() {
+            return SPRITE_POOL_MANAGER.get('normal');
+        },
+        release(sprite) {
+            SPRITE_POOL_MANAGER.release(sprite, 'normal');
+        }
+    };
+    window.PIXI_SHADOW_SPRITE_POOL = {
+        get() {
+            return SPRITE_POOL_MANAGER.get('shadow');
+        },
+        release(sprite) {
+            SPRITE_POOL_MANAGER.release(sprite, 'shadow');
+        }
+    };
+
+    (async function run() {
+        const appRoot = document.getElementById('app');
+        const cameraReadout = document.getElementById('camera-readout');
+
+        const GRID_SIZE = 32;
+        const GRID_NUM_X = 36;
+        const GRID_NUM_Y = 24;
+        const WORLD_PIXEL_WIDTH = GRID_NUM_X * GRID_SIZE;
+        const WORLD_PIXEL_HEIGHT = GRID_NUM_Y * GRID_SIZE;
+
+        const CAMERA_VIEWPORT_WIDTH = GRID_SIZE * 12;
+        const CAMERA_VIEWPORT_HEIGHT = GRID_SIZE * 8;
+
+        const stage = new PixiStage({
+            width: 960,
+            height: 720,
+            backgroundColor: 0x111b2b,
+            shadowAlpha: 0.35
+        });
+
+        await stage.initialize(appRoot);
+        if (stage.tileContainer) {
+            stage.tileContainer.sortableChildren = true;
+        }
+        await CHARACTER_SPRITE_MANAGER.loadAll();
+        await EQUIPMENTS_SPRITE_MANAGER.loadAll();
+
+        const camera = new Camera(
+            CAMERA_VIEWPORT_WIDTH,
+            CAMERA_VIEWPORT_HEIGHT,
+            {
+                x: GRID_SIZE * 4,
+                y: GRID_SIZE * 3,
+                gridWidth: GRID_SIZE,
+                gridHeight: GRID_SIZE,
+                gridNumX: GRID_NUM_X,
+                gridNumY: GRID_NUM_Y
+            }
+        );
+        camera.setLocation(camera.x, camera.y);
+
+        const rng = new CharacterRandomGenerator();
+
+        const dynamicObjects = new Array(GRID_NUM_X * GRID_NUM_Y);
+        for (let gridY = 0; gridY < GRID_NUM_Y; gridY++) {
+            for (let gridX = 0; gridX < GRID_NUM_X; gridX++) {
+                const index = gridY * GRID_NUM_X + gridX;
+                const dynamicObj = new DynamicObject();
+                dynamicObj.x = gridX;
+                dynamicObj.y = gridY;
+                const characterConfig = rng.generateRandomCharacter();
+                const character = rng.createCharacterFromConfig(`NPC_${gridX}_${gridY}`, characterConfig);
+
+                dynamicObj.offlineX = gridX * GRID_SIZE + GRID_SIZE * 0.5;
+                dynamicObj.offlineY = gridY * GRID_SIZE + GRID_SIZE * 0.75;
+                dynamicObj.appr1 = character.appr1 >>> 0;
+                dynamicObj.appr2 = character.appr2 >>> 0;
+                dynamicObj.appr3 = character.appr3 >>> 0;
+                dynamicObj.appr4 = character.appr4 >>> 0;
+                dynamicObj.apprColor = character.apprColor >>> 0;
+                dynamicObj.gender = character.gender;
+                dynamicObj.skin = character.skin;
+                dynamicObj.direction = (gridX + gridY) % 8;
+                dynamicObj.pose = 0;
+                dynamicObj.speed = 0;
+                dynamicObj.boundAnimations = [
+                    new BodyAnimation(),
+                    new EquipmentsAnimation()
+                ];
+                dynamicObj.bodyAnimation = dynamicObj.boundAnimations[0];
+                dynamicObj.equipmentsAnimation = dynamicObj.boundAnimations[1];
+                dynamicObj.boundAnimations[0].setMode('idle', dynamicObj.appr2);
+                dynamicObj.boundAnimations[1].setMode('idle', dynamicObj.appr2);
+                dynamicObjects[index] = dynamicObj;
+            }
+        }
+
+        // Draw the world grid so it is easy to see camera clipping.
+        if (stage.tileContainer) {
+            const gridLines = new PIXI.Graphics();
+            gridLines.lineStyle(1, 0x0f2d46, 0.3);
+            for (let x = 0; x <= WORLD_PIXEL_WIDTH; x += GRID_SIZE) {
+                gridLines.moveTo(x, 0);
+                gridLines.lineTo(x, WORLD_PIXEL_HEIGHT);
+            }
+            for (let y = 0; y <= WORLD_PIXEL_HEIGHT; y += GRID_SIZE) {
+                gridLines.moveTo(0, y);
+                gridLines.lineTo(WORLD_PIXEL_WIDTH, y);
+            }
+            stage.tileContainer.addChild(gridLines);
+        }
+
+        const cameraDebugRect = new PIXI.Graphics();
+        cameraDebugRect.zIndex = 999;
+        if (stage.tileContainer) {
+            stage.tileContainer.addChild(cameraDebugRect);
+        }
+
+        const dynamicLayer = new DynamicObjectsLayer(
+            stage.app,
+            stage.dynamicContainer,
+            stage.shadowContainer,
+            stage.shadowRenderTexture,
+            camera
+        );
+
+        const cameraFrame = new PIXI.Graphics();
+        cameraFrame.lineStyle(3, 0x00ff5f, 0.95);
+        cameraFrame.drawRect(0, 0, CAMERA_VIEWPORT_WIDTH, CAMERA_VIEWPORT_HEIGHT);
+        cameraFrame.zIndex = 100;
+        stage.app.stage.addChild(cameraFrame);
+        stage.app.stage.sortChildren();
+
+        function updateCameraFrame() {
+            const screen = stage.app.screen;
+            cameraFrame.x = Math.round(screen.width * 0.5 - CAMERA_VIEWPORT_WIDTH * 0.5);
+            cameraFrame.y = Math.round(screen.height * 0.5 - CAMERA_VIEWPORT_HEIGHT * 0.5);
+        }
+
+        const keys = new Set();
+        window.addEventListener('keydown', (event) => {
+            keys.add(event.code);
+        });
+        window.addEventListener('keyup', (event) => {
+            keys.delete(event.code);
+        });
+
+        const CAMERA_SPEED = 4;
+
+        function clamp(value, min, max) {
+            return Math.max(min, Math.min(max, value));
+        }
+
+        function updateCameraReadout() {
+            const viewRect = camera.viewPixelRect;
+            cameraReadout.textContent = `Camera World Position: (${viewRect.x1.toFixed(1)}, ${viewRect.y1.toFixed(1)})  |  View Size: ${viewRect.w} x ${viewRect.h}`;
+        }
+
+        stage.app.ticker.add(() => {
+            let nextX = camera.x;
+            let nextY = camera.y;
+
+            if (keys.has('KeyA')) nextX -= CAMERA_SPEED;
+            if (keys.has('KeyD')) nextX += CAMERA_SPEED;
+            if (keys.has('KeyW')) nextY -= CAMERA_SPEED;
+            if (keys.has('KeyS')) nextY += CAMERA_SPEED;
+
+            nextX = clamp(nextX, 0, WORLD_PIXEL_WIDTH - CAMERA_VIEWPORT_WIDTH);
+            nextY = clamp(nextY, 0, WORLD_PIXEL_HEIGHT - CAMERA_VIEWPORT_HEIGHT);
+
+            if (nextX !== camera.x || nextY !== camera.y) {
+                camera.setLocation(nextX, nextY);
+            }
+
+            if (stage.tileContainer) {
+                const screen = stage.app.screen;
+                stage.tileContainer.x = Math.round(screen.width * 0.5 - (camera.viewPixelRect.x1 + camera.viewPixelRect.w * 0.5));
+                stage.tileContainer.y = Math.round(screen.height * 0.5 - (camera.viewPixelRect.y1 + camera.viewPixelRect.h * 0.5));
+            }
+
+            dynamicLayer.renderDynamicObjects(dynamicObjects);
+
+            cameraDebugRect.clear();
+            cameraDebugRect.lineStyle(2, 0x00ff4a, 0.9);
+            cameraDebugRect.beginFill(0x00ff4a, 0.08);
+            cameraDebugRect.drawRect(
+                camera.viewPixelRect.x1,
+                camera.viewPixelRect.y1,
+                camera.viewPixelRect.w,
+                camera.viewPixelRect.h
+            );
+            cameraDebugRect.endFill();
+
+            updateCameraReadout();
+            updateCameraFrame();
+        });
+
+        updateCameraReadout();
+        updateCameraFrame();
+    })().catch((err) => {
+        console.error('Failed to start DynamicObjectsLayer test harness', err);
+    });
+    </script>
+</body>
+</html>
+

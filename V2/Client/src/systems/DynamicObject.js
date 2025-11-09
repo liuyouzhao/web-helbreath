@@ -3,6 +3,8 @@ class DynamicObject {
         this.id = 0;
         this.x = 0; //gridx
         this.y = 0; //gridy
+        this.gender = "m";
+        this.body = "w";
         this.appr1 = 0;
         this.appr2 = 0;
         this.appr3 = 0;

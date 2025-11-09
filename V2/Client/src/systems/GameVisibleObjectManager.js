@@ -1,6 +1,6 @@
-
 class GameVisibleObjectManager {
-    constructor(options) {
+    constructor(camera, options) {
+        this.camera = camera;
         this.dynamicVisibleRefs = []; // Visible Area grid level indexes
         this.staticVisibleRefs = [];
         this.effectVisibleRefs = [];
@@ -32,19 +32,31 @@ class GameVisibleObjectManager {
         }
     }
 
-    stepAll(frameTime) {
-        for (const dynamicObj of this.dynamicVisibleRefs) {
-            if (!dynamicObj) continue;
-            if (Array.isArray(dynamicObj.boundAnimations)) {
-                for (const animation of dynamicObj.boundAnimations) {
-                    if (animation && typeof animation.update === 'function') {
-                        animation.update(frameTime);
-                    }
+    stepVisible(frameTime, begins = [], hooks = [], ends = []) {
+        const viewGridRect = this.camera.getGridRect();
+        const stride = this.camera.gridNumX;
+        const gridLeft = viewGridRect.x;
+        const gridTop = viewGridRect.y;
+        const gridRight = Math.min(stride, gridLeft + viewGridRect.w + 1);
+        const gridBottom = Math.min(this.camera.gridNumY, gridTop + viewGridRect.h + 1);
+
+        for (const begin of begins) {
+            if (begin) begin();
+        }
+
+        for (let gridY = gridTop; gridY <= gridBottom; gridY++) {
+            const rowOffset = gridY * stride;
+            for (let gridX = gridLeft; gridX <= gridRight; gridX++) {
+                const index = rowOffset + gridX;
+                const obj = this.dynamicObjects[index];
+                for (const hook of hooks) {
+                    if (hook) hook(obj, frameTime);
                 }
-                const newXy = this.movementSystem.move(dynamicObj.offlineX, dynamicObj.offlineY, dynamicObj.speed, dynamicObj.direction);
-                dynamicObj.offlineX = newXy.x;
-                dynamicObj.offlineY = newXy.y;
             }
+        }
+
+        for(const end of ends) {
+            if (end) end();
         }
     }
 
@@ -100,17 +112,21 @@ class GameVisibleObjectManager {
                 const bytes = this._toByteArray(rawValue, 21);
                 const x = this._readU16BE(bytes, 0);
                 const y = this._readU16BE(bytes, 2);
-                const appr1 = this._readU16BE(bytes, 4);
-                const appr2 = this._readU16BE(bytes, 6);
-                const appr3 = this._readU16BE(bytes, 8);
-                const appr4 = this._readU16BE(bytes, 10);
-                const apprColor = this._readU32BE(bytes, 12);
-                const direction = bytes[16] || 0;
-                const pose = bytes[17] || 0;
-                const speed = bytes[18] || 0;
+                const genderByte = bytes[4] || 0;
+                const bodyByte = bytes[5] || 0;
+                const appr1 = this._readU16BE(bytes, 6);
+                const appr2 = this._readU16BE(bytes, 8);
+                const appr3 = this._readU16BE(bytes, 10);
+                const appr4 = this._readU16BE(bytes, 12);
+                const apprColor = this._readU32BE(bytes, 14);
+                const direction = bytes[18] || 0;
+                const pose = bytes[19] || 0;
+                const speed = bytes[20] || 0;
 
                 obj.x = x;
                 obj.y = y;
+                obj.gender = String.fromCharCode(genderByte);
+                obj.skin = String.fromCharCode(bodyByte);
                 obj.appr1 = appr1;
                 obj.appr2 = appr2;
                 obj.appr3 = appr3;
@@ -127,10 +143,11 @@ class GameVisibleObjectManager {
 
                 // Enrich offline attributes
                 // Bind animations (provided externally)
-                obj.boundAnimations = [
-                    new BodyAnimation(),
-                    new EquipmentsAnimation()
-                ];
+                const bodyAnimation = new BodyAnimation();
+                const equipmentsAnimation = new EquipmentsAnimation();
+                bodyAnimation.setMode(obj.pose);
+                equipmentsAnimation.setMode(obj.pose);
+                obj.boundAnimations = [ bodyAnimation, equipmentsAnimation ];
                 obj.offlineX = this.options.gridWidth * obj.x;
                 obj.offlineY = this.options.gridHeight * obj.y;
                 this.dynamicVisibleRefs[y * this.options.horizontalGrids + x] = obj;

@@ -163,11 +163,44 @@
     <script src="src/resources/EffectsImagePool.js"></script>
     <script src="src/graphics/Particle.js"></script>
     <script src="src/graphics/ParticleEmitter.js"></script>
-    <script src="src/renderers/EffectRenderer.js"></script>
-    <script src="src/renderers/ParticleSystemRenderer.js"></script>
+    <script src="src/render/drawers/EffectDrawer.js"></script>
+    <script>
+        if (!window.EFFECT_RENDERER && window.EFFECT_DRAWER) {
+            window.EFFECT_RENDERER = window.EFFECT_DRAWER;
+        }
+    </script>
+    <script src="src/render/drawers/ParticleSystemDrawer.js"></script>
+    <script>
+        if (!window.PARTICLE_SYSTEM_RENDERER && window.PARTICLE_SYSTEM_DRAWER) {
+            window.PARTICLE_SYSTEM_RENDERER = window.PARTICLE_SYSTEM_DRAWER;
+        }
+    </script>
     <script src="src/systems/EffectSystem.js"></script>
 
     <script>
+        const SPRITE_POOL_MANAGER = new SpritePoolManager();
+        window.PIXI_SPRITE_POOL = {
+            get() {
+                return SPRITE_POOL_MANAGER.get('normal');
+            },
+            release(sprite) {
+                SPRITE_POOL_MANAGER.release(sprite, 'normal');
+            }
+        };
+        window.PIXI_SHADOW_SPRITE_POOL = {
+            get() {
+                return SPRITE_POOL_MANAGER.get('shadow');
+            },
+            release(sprite) {
+                SPRITE_POOL_MANAGER.release(sprite, 'shadow');
+            }
+        };
+        if (!window.EFFECT_RENDERER && window.EFFECT_DRAWER) {
+            window.EFFECT_RENDERER = window.EFFECT_DRAWER;
+        }
+        if (!window.PARTICLE_SYSTEM_RENDERER && window.PARTICLE_SYSTEM_DRAWER) {
+            window.PARTICLE_SYSTEM_RENDERER = window.PARTICLE_SYSTEM_DRAWER;
+        }
         class EffectSystemTest {
             constructor() {
                 this.app = new PIXI.Application();

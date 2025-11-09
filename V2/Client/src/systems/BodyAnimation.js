@@ -40,26 +40,42 @@ class BodyAnimation {
         this.mode = mode;
         this.frame = 0;
         this.totalElapsed = 0;
-        const hasWeapon = (appr2 & 0xF000) !== 0;
         const weaponType = (appr2 & 0x0FF0) >> 4;
         const isBow = (weaponType >= 40 && weaponType <= 43);
         switch (mode) {
+            case 100:
+                this.currentPose = 0;
+                this.maxFrames = 8;
+                this.animSpeed = 100;
+                this.frame = 0;
+                break;
+            case 101:
+                this.currentPose = 5;
+                this.maxFrames = 8;
+                this.animSpeed = 50;
+                this.frame = 0;
+                break;
+            case 102:
+                this.currentPose = 2;
+                this.maxFrames = 8;
+                this.animSpeed = 80;
+                this.frame = 0;
+                break;
             case 'idle'|0:
-                this.currentPose = hasWeapon ? 1 : 0;
+                this.currentPose = 1;
                 this.maxFrames = 8;
                 this.animSpeed = 100;
                 this.frame = 0;
                 break;
             case 'attacking'|1:
-                if (!hasWeapon) this.currentPose = 5;
-                else if (isBow) this.currentPose = 7;
+                if (isBow) this.currentPose = 7;
                 else this.currentPose = 6;
                 this.maxFrames = 8;
                 this.animSpeed = 50;
                 this.frame = 0;
                 break;
             case 'walking'|2:
-                this.currentPose = hasWeapon ? 3 : 2;
+                this.currentPose = 3;
                 this.maxFrames = 8;
                 this.animSpeed = 80;
                 this.frame = 0;

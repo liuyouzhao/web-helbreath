@@ -1,6 +1,6 @@
 /**
  * CharacterSynchronizer for Helbreath Web Client
- * Synchronizes state changes between Character, BodyAnimation, and BodyRenderer
+ * Synchronizes state changes between Character, BodyAnimation, and BodyDrawer
  * Managed by outer system
  */
 
@@ -14,7 +14,7 @@ class CharacterSynchronizer {
      * Bind character with animation and renderer
      * @param {Character} character
      * @param {BodyAnimation} animation - Optional, creates new if not provided
-     * @param {BodyRenderer} renderer - Optional, uses shared if not provided
+     * @param {BodyDrawer} renderer - Optional, uses shared if not provided
      * @returns {Object} - Binding object { character, animation, renderer }
      */
     bind(character, animation = null, renderer = null) {
@@ -25,7 +25,7 @@ class CharacterSynchronizer {
         
         // Renderer is typically shared, but can be per-character
         if (!renderer) {
-            renderer = window.SHARED_CHARACTER_RENDERER || new BodyRenderer();
+            renderer = window.SHARED_BODY_DRAWER || new BodyDrawer();
         }
         
         const binding = { character, animation, renderer };
@@ -58,7 +58,7 @@ class CharacterSynchronizer {
     /**
      * Get renderer for character
      * @param {Character} character
-     * @returns {CharacterRenderer}
+     * @returns {CharacterDrawer}
      */
     getRenderer(character) {
         return this.get(character).renderer;
