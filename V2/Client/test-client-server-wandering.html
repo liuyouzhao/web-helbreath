@@ -2,16 +2,25 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Server-Driven GameVisibleObjectManager Test</title>
     <style>
         html, body {
             margin: 0;
             padding: 0;
             height: 100%;
+            width: 100%;
+            overflow: hidden;
             background: #050b14;
             color: #e4f2ff;
             font-family: "Segoe UI", Tahoma, sans-serif;
+            touch-action: none;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
         }
         #app {
             position: relative;
@@ -20,53 +29,62 @@
             display: flex;
             justify-content: center;
             align-items: center;
+            overflow: hidden;
         }
         #hud {
             position: absolute;
-            top: 12px;
-            left: 12px;
-            padding: 12px 16px;
-            background: rgba(0, 0, 0, 0.55);
+            top: 8px;
+            left: 8px;
+            padding: 8px 12px;
+            background: rgba(0, 0, 0, 0.7);
             border-radius: 6px;
-            font-size: 13px;
-            line-height: 1.6;
-            min-width: 240px;
+            font-size: 11px;
+            line-height: 1.4;
+            min-width: 180px;
+            max-width: calc(100vw - 16px);
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
         }
         #controls {
             position: absolute;
-            top: 12px;
-            right: 12px;
-            padding: 16px;
-            background: rgba(7, 14, 28, 0.8);
+            top: 8px;
+            right: 8px;
+            padding: 12px;
+            background: rgba(7, 14, 28, 0.85);
             border: 1px solid rgba(0, 255, 143, 0.35);
             border-radius: 8px;
-            font-size: 13px;
-            max-width: 280px;
+            font-size: 11px;
+            max-width: calc(100vw - 16px);
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
         }
         #controls h3 {
-            margin: 0 0 10px 0;
+            margin: 0 0 8px 0;
             color: #74f5c0;
-            font-size: 15px;
+            font-size: 13px;
         }
         label {
             display: block;
-            margin-top: 10px;
+            margin-top: 8px;
             color: #afd8ff;
-            font-size: 12px;
+            font-size: 11px;
         }
         input[type="number"] {
             width: 100%;
-            padding: 6px 8px;
-            margin-top: 4px;
+            padding: 5px 6px;
+            margin-top: 3px;
             border-radius: 4px;
             border: 1px solid rgba(116, 245, 192, 0.35);
             background: rgba(255, 255, 255, 0.05);
             color: #e4f2ff;
+            font-size: 11px;
         }
         button {
             width: 100%;
-            margin-top: 10px;
-            padding: 10px;
+            margin-top: 8px;
+            padding: 8px;
             border-radius: 4px;
             border: none;
             background: linear-gradient(135deg, #1f8fff, #19cf9f);
@@ -74,25 +92,136 @@
             cursor: pointer;
             font-weight: 600;
             transition: opacity 0.2s;
+            font-size: 11px;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
         button:hover { opacity: 0.85; }
+        button:active { opacity: 0.7; }
         button.stop { background: linear-gradient(135deg, #ff5964, #ff9a5a); }
         button.clear { background: linear-gradient(135deg, #565b66, #828792); }
         #stats {
-            margin-top: 14px;
-            font-size: 12px;
-            line-height: 1.5;
+            margin-top: 10px;
+            font-size: 10px;
+            line-height: 1.4;
             color: #98b6ff;
         }
         canvas {
             image-rendering: pixelated;
+            touch-action: none;
+        }
+        
+        /* Mobile-specific styles */
+        @media (max-width: 768px) {
+            #hud {
+                top: 4px;
+                left: 4px;
+                padding: 6px 10px;
+                font-size: 10px;
+                min-width: 140px;
+            }
+            #hud div:first-child {
+                font-size: 9px;
+            }
+            #controls {
+                top: 4px;
+                right: 4px;
+                padding: 10px;
+                font-size: 10px;
+                max-width: calc(50vw - 8px);
+            }
+            #controls h3 {
+                font-size: 11px;
+                margin: 0 0 6px 0;
+            }
+            label {
+                font-size: 10px;
+                margin-top: 6px;
+            }
+            input[type="number"] {
+                padding: 4px 5px;
+                font-size: 10px;
+            }
+            button {
+                padding: 6px;
+                font-size: 10px;
+                margin-top: 6px;
+            }
+            #stats {
+                font-size: 9px;
+                margin-top: 8px;
+            }
+        }
+        
+        /* Landscape orientation on mobile */
+        @media (max-width: 768px) and (orientation: landscape) {
+            #hud {
+                font-size: 9px;
+                padding: 4px 8px;
+            }
+            #hud div:first-child {
+                font-size: 8px;
+            }
+            #controls {
+                font-size: 9px;
+                padding: 8px;
+                max-width: 200px;
+            }
+            #controls h3 {
+                font-size: 10px;
+            }
+            label, input[type="number"], button {
+                font-size: 9px;
+            }
+            #stats {
+                font-size: 8px;
+            }
+        }
+        
+        /* Very small screens */
+        @media (max-width: 480px) {
+            #hud {
+                font-size: 9px;
+                padding: 4px 8px;
+                min-width: 120px;
+            }
+            #hud div:first-child {
+                font-size: 8px;
+            }
+            #controls {
+                font-size: 9px;
+                padding: 8px;
+                max-width: calc(50vw - 6px);
+            }
+        }
+        
+        /* Touch instructions for mobile */
+        #touch-hint {
+            display: none;
+            position: absolute;
+            bottom: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 8px 12px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 6px;
+            font-size: 10px;
+            color: #98b6ff;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        @media (max-width: 768px) {
+            #touch-hint {
+                display: block;
+            }
         }
     </style>
 </head>
 <body>
     <div id="app">
         <div id="hud">
-            <div><strong>Server Wandering</strong> — WASD to move camera</div>
+            <div><strong>Server Wandering</strong> <span class="desktop-hint">— WASD to move</span><span class="mobile-hint" style="display:none;">— Touch & drag to move</span></div>
             <div id="camera-readout"></div>
             <div id="fps-readout"></div>
             <div id="frame-readout"></div>
@@ -111,6 +240,7 @@
                 <div>Last delta: <span id="last-msg">--</span></div>
             </div>
         </div>
+        <div id="touch-hint">Touch and drag to move camera</div>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/pixi.js@8/dist/pixi.min.js"></script>
@@ -179,15 +309,31 @@
         const connStatus = document.getElementById('conn-status');
         const lastMsg = document.getElementById('last-msg');
 
+        // Detect mobile device
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || 
+                        (window.matchMedia && window.matchMedia('(max-width: 768px)').matches);
+        
+        // Update HUD hints based on device type
+        if (isMobile) {
+            const desktopHint = document.querySelector('.desktop-hint');
+            const mobileHint = document.querySelector('.mobile-hint');
+            if (desktopHint) desktopHint.style.display = 'none';
+            if (mobileHint) mobileHint.style.display = 'inline';
+        }
+
         const GRID_SIZE = 32;
         const GRID_NUM_X = 512;
         const GRID_NUM_Y = 512;
         const WORLD_PIXEL_WIDTH = GRID_NUM_X * GRID_SIZE;
         const WORLD_PIXEL_HEIGHT = GRID_NUM_Y * GRID_SIZE;
-        const CAMERA_VIEWPORT_WIDTH = GRID_SIZE * 40;
-        const CAMERA_VIEWPORT_HEIGHT = GRID_SIZE * 22;
-        const GAME_SCREEN_WIDTH = 1280;
-        const GAME_SCREEN_HEIGHT = 720;
+        
+        // Smaller viewport for mobile devices for better performance
+        const CAMERA_VIEWPORT_WIDTH = isMobile ? GRID_SIZE * 24 : GRID_SIZE * 40;
+        const CAMERA_VIEWPORT_HEIGHT = isMobile ? GRID_SIZE * 16 : GRID_SIZE * 22;
+        
+        // Responsive screen size - use actual viewport on mobile, fixed on desktop
+        const GAME_SCREEN_WIDTH = isMobile ? window.innerWidth : 1280;
+        const GAME_SCREEN_HEIGHT = isMobile ? window.innerHeight : 720;
 
         const stage = new PixiStage({
             width: GAME_SCREEN_WIDTH,
@@ -224,9 +370,44 @@
             speedTiltMult: 1.414
         });
 
-        const eventHandler = new EventHandler('ws://localhost:8088');
+        // Construct WebSocket URL from current page location
+        // This allows mobile devices to connect to the same server as the webpage
+        function getWebSocketUrl() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const hostname = window.location.hostname;
+            const port = 8088; // WebSocket server port
+            return `${protocol}//${hostname}:${port}`;
+        }
+        
+        const wsUrl = getWebSocketUrl();
+        console.log('[Client] Connecting to WebSocket server:', wsUrl);
+        
+        // Update connection status in UI
+        connStatus.textContent = `Connecting to ${wsUrl}...`;
+        connStatus.style.color = '#ffa500';
+        
+        const eventHandler = new EventHandler(wsUrl);
+        
+        // Monitor connection state
+        let connectionCheckInterval = setInterval(() => {
+            if (eventHandler.socket) {
+                const state = eventHandler.socket.readyState;
+                if (state === WebSocket.CONNECTING) {
+                    connStatus.textContent = `Connecting to ${wsUrl}...`;
+                    connStatus.style.color = '#ffa500';
+                } else if (state === WebSocket.OPEN) {
+                    // onHello will update the status when connection is confirmed
+                } else if (state === WebSocket.CLOSED) {
+                    connStatus.textContent = `Disconnected from ${wsUrl}. Retrying...`;
+                    connStatus.style.color = '#ffa500';
+                }
+            }
+        }, 1000);
+        
         eventHandler.onHello = (payload) => {
+            clearInterval(connectionCheckInterval);
             connStatus.textContent = `Connected (${payload.gridNumX || '?'}×${payload.gridNumY || '?'})`;
+            connStatus.style.color = '#74f5c0';
             lastMsg.textContent = 'Snapshot received';
         };
 
@@ -418,6 +599,23 @@
             cameraFrame.x = Math.round(screen.width * 0.5 - CAMERA_VIEWPORT_WIDTH * 0.5);
             cameraFrame.y = Math.round(screen.height * 0.5 - CAMERA_VIEWPORT_HEIGHT * 0.5);
         }
+        
+        // Handle window resize for mobile (after camera frame is created)
+        if (isMobile) {
+            function handleResize() {
+                const newWidth = window.innerWidth;
+                const newHeight = window.innerHeight;
+                if (stage.app && stage.app.renderer) {
+                    stage.app.renderer.resize(newWidth, newHeight);
+                }
+                // Update camera frame after resize
+                updateCameraFrame();
+            }
+            window.addEventListener('resize', handleResize);
+            window.addEventListener('orientationchange', () => {
+                setTimeout(handleResize, 100);
+            });
+        }
 
         const keys = new Set();
         window.addEventListener('keydown', (event) => { keys.add(event.code); });
@@ -426,6 +624,79 @@
         const CAMERA_SPEED = 4;
         function clamp(value, min, max) {
             return Math.max(min, Math.min(max, value));
+        }
+        
+        // Touch controls for mobile (set up after camera is initialized)
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let cameraStartX = 0;
+        let cameraStartY = 0;
+        let isDragging = false;
+        
+        function handleTouchStart(e) {
+            // Don't interfere with button clicks
+            if (e.target.tagName === 'BUTTON' || e.target.closest('button') || e.target.closest('#controls') || e.target.closest('#hud')) {
+                return;
+            }
+            if (e.touches.length === 1) {
+                e.preventDefault();
+                const touch = e.touches[0];
+                touchStartX = touch.clientX;
+                touchStartY = touch.clientY;
+                cameraStartX = camera.x;
+                cameraStartY = camera.y;
+                isDragging = true;
+            }
+        }
+        
+        function handleTouchMove(e) {
+            if (isDragging && e.touches.length === 1) {
+                e.preventDefault();
+                const touch = e.touches[0];
+                const deltaX = touchStartX - touch.clientX;
+                const deltaY = touchStartY - touch.clientY;
+                
+                // Convert screen delta to world delta (inverse of camera movement)
+                let newX = cameraStartX + deltaX;
+                let newY = cameraStartY + deltaY;
+                
+                newX = clamp(newX, 0, WORLD_PIXEL_WIDTH - CAMERA_VIEWPORT_WIDTH);
+                newY = clamp(newY, 0, WORLD_PIXEL_HEIGHT - CAMERA_VIEWPORT_HEIGHT);
+                
+                camera.setLocation(newX, newY);
+            }
+        }
+        
+        function handleTouchEnd(e) {
+            if (isDragging) {
+                e.preventDefault();
+                isDragging = false;
+            }
+        }
+        
+        // Set up touch event listeners for mobile (after camera is created)
+        if (isMobile && stage.app && stage.app.view) {
+            const canvas = stage.app.view;
+            canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
+            canvas.addEventListener('touchmove', handleTouchMove, { passive: false });
+            canvas.addEventListener('touchend', handleTouchEnd, { passive: false });
+            canvas.addEventListener('touchcancel', handleTouchEnd, { passive: false });
+            
+            // Hide touch hint after first touch or after 5 seconds
+            const touchHint = document.getElementById('touch-hint');
+            let hintHidden = false;
+            function hideHint() {
+                if (!hintHidden && touchHint) {
+                    touchHint.style.opacity = '0';
+                    touchHint.style.transition = 'opacity 0.5s';
+                    setTimeout(() => {
+                        if (touchHint) touchHint.style.display = 'none';
+                    }, 500);
+                    hintHidden = true;
+                }
+            }
+            canvas.addEventListener('touchstart', hideHint, { once: true });
+            setTimeout(hideHint, 5000);
         }
 
         function updateCameraReadout() {
