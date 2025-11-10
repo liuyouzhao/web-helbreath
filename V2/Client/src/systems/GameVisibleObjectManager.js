@@ -150,8 +150,8 @@ class GameVisibleObjectManager {
                 bodyAnimation.setMode(obj.pose);
                 equipmentsAnimation.setMode(obj.pose);
                 obj.boundAnimations = [ bodyAnimation, equipmentsAnimation ];
-                obj.offlineX = this.options.gridWidth * obj.x;
-                obj.offlineY = this.options.gridHeight * obj.y;
+                obj.offlineX = (obj.x + 0.5) * this.options.gridWidth;
+                obj.offlineY = (obj.y + 0.5) * this.options.gridHeight;
                 this.dynamicVisibleRefs[y * this.options.horizontalGrids + x] = obj;
                 break;
             }
@@ -276,20 +276,34 @@ class GameVisibleObjectManager {
                 const x = (value >>> 16) & 0xFFFF;
                 const y = value & 0xFFFF;
 
+                // Only update if grid position actually changed
+                if (obj.x === x && obj.y === y) {
+                    break;
+                }
+
                 const oldIndex = obj.y * this.options.horizontalGrids + obj.x;
                 const existing = this.dynamicVisibleRefs[oldIndex];
                 if (existing && existing.id === obj.id) {
                     this.dynamicVisibleRefs[oldIndex] = null;
                 }
+
+                // Update grid position
                 obj.x = x;
                 obj.y = y;
                 const newIndex = obj.y * this.options.horizontalGrids + obj.x;
                 this.dynamicVisibleRefs[newIndex] = obj;
 
-                const newOfflineX = obj.x * this.options.gridWidth;
-                const newOfflineY = obj.y * this.options.gridHeight;
-                if(newOfflineX - obj.offlineX >= 32) obj.offlineX = newOfflineX; //(obj.offlineX + newOfflineX) >> 1;
-                if(newOfflineY - obj.offlineY >= 32) obj.offlineY = newOfflineY; //(obj.offlineY + newOfflineY) >> 1;
+                // For pixel position (offlineX/offlineY), we let the client's prediction system
+                // handle it via offlineSyncHook. This ensures smooth diagonal movement without
+                // jumping cell issues. Only initialize if not already set.
+                if (obj.offlineX === undefined || obj.offlineY === undefined) {
+                    const newCenterX = (obj.x + 0.5) * this.options.gridWidth;
+                    const newCenterY = (obj.y + 0.5) * this.options.gridHeight;
+                    obj.offlineX = newCenterX;
+                    obj.offlineY = newCenterY;
+                }
+                // If offlineX/offlineY already exist, they will be updated by offlineSyncHook
+                // based on the predictedState which tracks the exact pixel position.
                 break;
             }
             case '1':
