@@ -445,6 +445,8 @@ class EquipmentsSpriteManager {
                         // Mantles have dirty 1px borders - clear them
                         if (pakInfo.category === 'mantle') {
                             options.clearBorder = 1;
+                            if(pakInfo.pakName === 'Mmantle03.pak')
+                                options.filterBlackPixels = true;
                         }
                         
                         const spriteObj = new Sprite(imageData, `${pakInfo.pakName}[${pakIndex}]`, options);

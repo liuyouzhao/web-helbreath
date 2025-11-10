@@ -91,7 +91,7 @@ class Sprite {
         if (this.options.filterBlackPixels) {
             for (let i = 0; i < data.length; i += 4) {
                 // Check if pixel is pure black (0,0,0) and not already transparent
-                if (data[i] <= 7 && data[i + 1] === 0 && data[i + 2] === 0 && data[i + 3] > 0) {
+                if (data[i] <= 24 && data[i + 1] === 0 && data[i + 2] === 0 && data[i + 3] > 0) {
                     data[i + 3] = 0; // Make it transparent
                 }
             }

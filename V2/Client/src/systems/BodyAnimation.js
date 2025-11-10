@@ -43,19 +43,19 @@ class BodyAnimation {
         const weaponType = (appr2 & 0x0FF0) >> 4;
         const isBow = (weaponType >= 40 && weaponType <= 43);
         switch (mode) {
-            case 100:
+            case 100: /// Idle Peacefully
                 this.currentPose = 0;
                 this.maxFrames = 8;
                 this.animSpeed = 100;
                 this.frame = 0;
                 break;
-            case 101:
+            case 101: /// Attacking Peacefully
                 this.currentPose = 5;
                 this.maxFrames = 8;
                 this.animSpeed = 50;
                 this.frame = 0;
                 break;
-            case 102:
+            case 102: /// Walking peacefully
                 this.currentPose = 2;
                 this.maxFrames = 8;
                 this.animSpeed = 80;

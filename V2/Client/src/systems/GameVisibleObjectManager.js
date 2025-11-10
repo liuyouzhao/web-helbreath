@@ -34,11 +34,13 @@ class GameVisibleObjectManager {
 
     stepVisible(frameTime, begins = [], hooks = [], ends = []) {
         const viewGridRect = this.camera.getGridRect();
+        if (!viewGridRect) return;
         const stride = this.camera.gridNumX;
-        const gridLeft = viewGridRect.x;
-        const gridTop = viewGridRect.y;
-        const gridRight = Math.min(stride, gridLeft + viewGridRect.w + 1);
-        const gridBottom = Math.min(this.camera.gridNumY, gridTop + viewGridRect.h + 1);
+        if (!stride) return;
+        const gridLeft = Math.max(0, viewGridRect.x);
+        const gridTop = Math.max(0, viewGridRect.y);
+        const gridRight = Math.min(stride - 1, gridLeft + viewGridRect.w - 1);
+        const gridBottom = Math.min(this.camera.gridNumY - 1, gridTop + viewGridRect.h - 1);
 
         for (const begin of begins) {
             if (begin) begin();
@@ -48,7 +50,7 @@ class GameVisibleObjectManager {
             const rowOffset = gridY * stride;
             for (let gridX = gridLeft; gridX <= gridRight; gridX++) {
                 const index = rowOffset + gridX;
-                const obj = this.dynamicObjects[index];
+                const obj = this.dynamicVisibleRefs[index];
                 for (const hook of hooks) {
                     if (hook) hook(obj, frameTime);
                 }
@@ -274,15 +276,20 @@ class GameVisibleObjectManager {
                 const x = (value >>> 16) & 0xFFFF;
                 const y = value & 0xFFFF;
 
-                if(this.dynamicVisibleRefs[obj.y * this.options.horizontalGrids + obj.x].id == obj.id) {
-                    this.dynamicVisibleRefs[obj.y * this.options.horizontalGrids + obj.x] = null;
-                }                
+                const oldIndex = obj.y * this.options.horizontalGrids + obj.x;
+                const existing = this.dynamicVisibleRefs[oldIndex];
+                if (existing && existing.id === obj.id) {
+                    this.dynamicVisibleRefs[oldIndex] = null;
+                }
                 obj.x = x;
                 obj.y = y;
-                this.dynamicVisibleRefs[obj.y * this.options.horizontalGrids + obj.x] = obj;
+                const newIndex = obj.y * this.options.horizontalGrids + obj.x;
+                this.dynamicVisibleRefs[newIndex] = obj;
 
-                obj.offlineX = obj.x * this.options.gridWidth;
-                obj.offlineY = obj.y * this.options.gridHeight;
+                const newOfflineX = obj.x * this.options.gridWidth;
+                const newOfflineY = obj.y * this.options.gridHeight;
+                if(newOfflineX - obj.offlineX >= 32) obj.offlineX = newOfflineX; //(obj.offlineX + newOfflineX) >> 1;
+                if(newOfflineY - obj.offlineY >= 32) obj.offlineY = newOfflineY; //(obj.offlineY + newOfflineY) >> 1;
                 break;
             }
             case '1':
