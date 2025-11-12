@@ -75,6 +75,27 @@ class EventHandler {
         this.socket.send(JSON.stringify(packet));
     }
 
+    /// Send player status update
+    sendPlayerStatus(status) {
+        if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return;
+        const packet = { type: 'playerStatus', status };
+        this.socket.send(JSON.stringify(packet));
+    }
+
+    /// Send player heartbeat
+    sendPlayerHeartbeat() {
+        if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return;
+        const packet = { type: 'playerHeartbeat' };
+        this.socket.send(JSON.stringify(packet));
+    }
+
+    /// Send player operation (instant)
+    sendPlayerOperation(operation) {
+        if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return;
+        const packet = { type: 'playerOperation', operation };
+        this.socket.send(JSON.stringify(packet));
+    }
+
     drain() {
         return this.queue.drain();
     }

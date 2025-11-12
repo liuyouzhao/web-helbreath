@@ -125,6 +125,25 @@ class GameVisibleObjectManager {
                 const pose = bytes[19] || 0;
                 const speed = bytes[20] || 0;
 
+                // Save old grid position before updating (needed to clear old grid reference)
+                // Only clear if the object already has a valid position and it's different from the new one
+                const oldX = (obj.x !== undefined && obj.x !== null) ? obj.x : null;
+                const oldY = (obj.y !== undefined && obj.y !== null) ? obj.y : null;
+                const oldIndex = (oldX !== null && oldY !== null) 
+                    ? (oldY * this.options.horizontalGrids + oldX) 
+                    : -1;
+                const newIndex = y * this.options.horizontalGrids + x;
+
+                // Clear old grid reference if object was in a different cell
+                // This prevents objects from being referenced in multiple grid cells simultaneously
+                if (oldIndex >= 0 && oldIndex !== newIndex) {
+                    const oldRef = this.dynamicVisibleRefs[oldIndex];
+                    if (oldRef && oldRef.id === obj.id) {
+                        this.dynamicVisibleRefs[oldIndex] = null;
+                    }
+                }
+                const oldGridX = obj.x;
+                const oldGridY = obj.y;
                 obj.x = x;
                 obj.y = y;
                 obj.gender = String.fromCharCode(genderByte);
@@ -143,16 +162,25 @@ class GameVisibleObjectManager {
                 obj.direction = (obj.direction === null || obj.direction === undefined) ? 0 : obj.direction;
                 obj.pose = (obj.pose === null || obj.pose === undefined) ? 0 : obj.pose;
 
-                // Enrich offline attributes
-                // Bind animations (provided externally)
-                const bodyAnimation = new BodyAnimation();
-                const equipmentsAnimation = new EquipmentsAnimation();
-                bodyAnimation.setMode(obj.pose);
-                equipmentsAnimation.setMode(obj.pose);
-                obj.boundAnimations = [ bodyAnimation, equipmentsAnimation ];
-                obj.offlineX = (obj.x + 0.5) * this.options.gridWidth;
-                obj.offlineY = (obj.y + 0.5) * this.options.gridHeight;
-                this.dynamicVisibleRefs[y * this.options.horizontalGrids + x] = obj;
+                if (!obj.boundAnimations || obj.boundAnimations.length < 2) {
+                    const bodyAnimation = new BodyAnimation();
+                    const equipmentsAnimation = new EquipmentsAnimation();
+                    obj.boundAnimations = [ bodyAnimation, equipmentsAnimation ];
+                }
+
+                if (obj.boundAnimations[0]) {
+                    obj.boundAnimations[0].setMode(obj.pose, obj.appr2 || 0);
+                }
+                if (obj.boundAnimations[1]) {
+                    obj.boundAnimations[1].setMode(obj.pose, obj.appr2 || 0);
+                }
+
+                obj.offlineX = (x + 0.5) * this.options.gridWidth;
+                obj.offlineY = (y + 0.5) * this.options.gridHeight;
+                obj.gridX = x;
+                obj.gridY = y;
+
+                this.dynamicVisibleRefs[newIndex] = obj;
                 break;
             }
             case 'static': {
@@ -275,35 +303,18 @@ class GameVisibleObjectManager {
             case 'g': {
                 const x = (value >>> 16) & 0xFFFF;
                 const y = value & 0xFFFF;
-
-                // Only update if grid position actually changed
-                if (obj.x === x && obj.y === y) {
-                    break;
-                }
+                const newIndex = y * this.options.horizontalGrids + x;
 
                 const oldIndex = obj.y * this.options.horizontalGrids + obj.x;
-                const existing = this.dynamicVisibleRefs[oldIndex];
-                if (existing && existing.id === obj.id) {
+                if (this.dynamicVisibleRefs[oldIndex])
                     this.dynamicVisibleRefs[oldIndex] = null;
-                }
-
-                // Update grid position
+               
+                obj.oldX = obj.x;
+                obj.oldY = obj.y;
                 obj.x = x;
                 obj.y = y;
-                const newIndex = obj.y * this.options.horizontalGrids + obj.x;
-                this.dynamicVisibleRefs[newIndex] = obj;
 
-                // For pixel position (offlineX/offlineY), we let the client's prediction system
-                // handle it via offlineSyncHook. This ensures smooth diagonal movement without
-                // jumping cell issues. Only initialize if not already set.
-                if (obj.offlineX === undefined || obj.offlineY === undefined) {
-                    const newCenterX = (obj.x + 0.5) * this.options.gridWidth;
-                    const newCenterY = (obj.y + 0.5) * this.options.gridHeight;
-                    obj.offlineX = newCenterX;
-                    obj.offlineY = newCenterY;
-                }
-                // If offlineX/offlineY already exist, they will be updated by offlineSyncHook
-                // based on the predictedState which tracks the exact pixel position.
+                this.dynamicVisibleRefs[newIndex] = obj;
                 break;
             }
             case '1':

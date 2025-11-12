@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Server-Driven GameVisibleObjectManager Test - Network Jam Simulator</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            background: #050b14;
+            color: #e4f2ff;
+            font-family: "Segoe UI", Tahoma, sans-serif;
+            touch-action: none;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        #app {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+        #hud {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            padding: 8px 12px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 6px;
+            font-size: 11px;
+            line-height: 1.4;
+            min-width: 180px;
+            max-width: calc(100vw - 16px);
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        #controls {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            padding: 12px;
+            background: rgba(7, 14, 28, 0.85);
+            border: 1px solid rgba(0, 255, 143, 0.35);
+            border-radius: 8px;
+            font-size: 11px;
+            max-width: calc(100vw - 16px);
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        #controls h3 {
+            margin: 0 0 8px 0;
+            color: #74f5c0;
+            font-size: 13px;
+        }
+        label {
+            display: block;
+            margin-top: 8px;
+            color: #afd8ff;
+            font-size: 11px;
+        }
+        label input[type="checkbox"] {
+            margin-right: 6px;
+            vertical-align: middle;
+        }
+        input[type="number"] {
+            width: 100%;
+            padding: 5px 6px;
+            margin-top: 3px;
+            border-radius: 4px;
+            border: 1px solid rgba(116, 245, 192, 0.35);
+            background: rgba(255, 255, 255, 0.05);
+            color: #e4f2ff;
+            font-size: 11px;
+        }
+        button {
+            width: 100%;
+            margin-top: 8px;
+            padding: 8px;
+            border-radius: 4px;
+            border: none;
+            background: linear-gradient(135deg, #1f8fff, #19cf9f);
+            color: #fff;
+            cursor: pointer;
+            font-weight: 600;
+            transition: opacity 0.2s;
+            font-size: 11px;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        button:hover { opacity: 0.85; }
+        button:active { opacity: 0.7; }
+        button.stop { background: linear-gradient(135deg, #ff5964, #ff9a5a); }
+        button.clear { background: linear-gradient(135deg, #565b66, #828792); }
+        #stats {
+            margin-top: 10px;
+            font-size: 10px;
+            line-height: 1.4;
+            color: #98b6ff;
+        }
+        canvas {
+            image-rendering: pixelated;
+            touch-action: none;
+        }
+        
+        /* Mobile-specific styles */
+        @media (max-width: 768px) {
+            #hud {
+                top: 4px;
+                left: 4px;
+                padding: 6px 10px;
+                font-size: 10px;
+                min-width: 140px;
+            }
+            #hud div:first-child {
+                font-size: 9px;
+            }
+            #controls {
+                top: 4px;
+                right: 4px;
+                padding: 10px;
+                font-size: 10px;
+                max-width: calc(50vw - 8px);
+            }
+            #controls h3 {
+                font-size: 11px;
+                margin: 0 0 6px 0;
+            }
+            label {
+                font-size: 10px;
+                margin-top: 6px;
+            }
+            input[type="number"] {
+                padding: 4px 5px;
+                font-size: 10px;
+            }
+            button {
+                padding: 6px;
+                font-size: 10px;
+                margin-top: 6px;
+            }
+            #stats {
+                font-size: 9px;
+                margin-top: 8px;
+            }
+        }
+        
+        /* Landscape orientation on mobile */
+        @media (max-width: 768px) and (orientation: landscape) {
+            #hud {
+                font-size: 9px;
+                padding: 4px 8px;
+            }
+            #hud div:first-child {
+                font-size: 8px;
+            }
+            #controls {
+                font-size: 9px;
+                padding: 8px;
+                max-width: 200px;
+            }
+            #controls h3 {
+                font-size: 10px;
+            }
+            label, input[type="number"], button {
+                font-size: 9px;
+            }
+            #stats {
+                font-size: 8px;
+            }
+        }
+        
+        /* Very small screens */
+        @media (max-width: 480px) {
+            #hud {
+                font-size: 9px;
+                padding: 4px 8px;
+                min-width: 120px;
+            }
+            #hud div:first-child {
+                font-size: 8px;
+            }
+            #controls {
+                font-size: 9px;
+                padding: 8px;
+                max-width: calc(50vw - 6px);
+            }
+        }
+        
+        /* Touch instructions for mobile */
+        #touch-hint {
+            display: none;
+            position: absolute;
+            bottom: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 8px 12px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 6px;
+            font-size: 10px;
+            color: #98b6ff;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        @media (max-width: 768px) {
+            #touch-hint {
+                display: block;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div id="hud">
+            <div><strong>Server Wandering</strong> <span style="color: #ffa500; font-size: 0.9em;">🌐 Jam Sim</span></div>
+            <div style="font-size: 0.85em; color: #98b6ff;"><span class="desktop-hint">WASD to move</span><span class="mobile-hint" style="display:none;">Touch & drag to move</span></div>
+            <div id="camera-readout"></div>
+            <div id="fps-readout"></div>
+            <div id="frame-readout"></div>
+            <div id="population-readout"></div>
+            <div id="jam-stats" style="margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(116, 245, 192, 0.2);">
+                <div>Jam Queue: <span id="jam-queue-size">0</span></div>
+                <div>Processed: <span id="jam-processed">0</span></div>
+                <div>Avg Delay: <span id="jam-avg-delay">0</span>ms</div>
+                <div id="jam-recovery-status" style="font-size: 0.9em; color: #74f5c0; display: none;">🟢 Recovery Active</div>
+            </div>
+        </div>
+        <div id="controls">
+            <h3>🛰 Server Control</h3>
+            <label for="spawn-count">Characters to spawn</label>
+            <input type="number" id="spawn-count" value="200" min="1" max="2000">
+            <button id="spawn-btn">Spawn Characters</button>
+            <button id="start-btn">Start Server</button>
+            <button id="stop-btn" class="stop">Stop Server</button>
+            <button id="clear-btn" class="clear">Clear All</button>
+            <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(116, 245, 192, 0.2);">
+                <h3 style="margin-top: 0; font-size: 12px;">🌐 Network Jam Simulator</h3>
+                <label for="jam-enabled">
+                    <input type="checkbox" id="jam-enabled" checked> Enable Jam Simulation
+                </label>
+                <label for="jam-min-delay">Min Delay (ms)</label>
+                <input type="number" id="jam-min-delay" value="50" min="0" max="5000" step="10">
+                <label for="jam-max-delay">Max Delay (ms)</label>
+                <input type="number" id="jam-max-delay" value="500" min="0" max="10000" step="50">
+                <label for="jam-batch-min">Batch Min (messages)</label>
+                <input type="number" id="jam-batch-min" value="1" min="1" max="100">
+                <label for="jam-batch-max">Batch Max (messages)</label>
+                <input type="number" id="jam-batch-max" value="10" min="1" max="100">
+                <label for="jam-process-interval">Process Interval (ms)</label>
+                <input type="number" id="jam-process-interval" value="100" min="10" max="1000" step="10">
+            </div>
+            <div id="stats">
+                <div>Connection: <span id="conn-status">Connecting...</span></div>
+                <div>Last delta: <span id="last-msg">--</span></div>
+            </div>
+        </div>
+        <div id="touch-hint">Touch and drag to move camera</div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/pixi.js@8/dist/pixi.min.js"></script>
+
+    <!-- Geometry and camera -->
+    <script src="src/math/Rect.js"></script>
+    <script src="src/math/GridRect.js"></script>
+    <script src="src/systems/Camera.js"></script>
+
+    <!-- Animation systems and supporting entities -->
+    <script src="src/systems/BodyAnimation.js"></script>
+    <script src="src/systems/EquipmentsAnimation.js"></script>
+    <script src="src/systems/BodyFrameMapper.js"></script>
+    <script src="src/systems/EquipmentsFrameMapper.js"></script>
+    <script src="src/systems/CharacterRandomGenerator.js"></script>
+    <script src="src/systems/Movement.js"></script>
+    <script src="src/systems/DynamicObject.js"></script>
+    <script src="src/entities/Character.js"></script>
+    <script src="src/entities/EquipmentSystem.js"></script>
+
+    <!-- Graphics infrastructure -->
+    <script src="src/graphics/ColorMapper.js"></script>
+    <script src="src/graphics/Sprite.js"></script>
+    <script src="src/graphics/Tile.js"></script>
+    <script src="src/graphics/Shadow.js"></script>
+    <script src="src/graphics/SpritePoolManager.js"></script>
+    <script src="src/core/Constants.js"></script>
+    <script src="src/core/Utils.js"></script>
+    <script src="src/resources/CharacterPakMapping.js"></script>
+    <script src="src/resources/EquipmentPakMapping.js"></script>
+    <script src="src/resources/EquipmentPakNames.js"></script>
+    <script src="src/resources/CharacterImagePool.js"></script>
+    <script src="src/resources/EquipmentsImagePool.js"></script>
+    <script src="src/resources/PakLoader.js"></script>
+
+    <!-- Network -->
+    <script src="src/network/EventHandler.js"></script>
+
+    <!-- Drawers, systems and stage -->
+    <script src="src/render/drawers/BodyDrawer.js"></script>
+    <script src="src/render/drawers/EquipmentsDrawer.js"></script>
+    <script src="src/render/drawers/CharacterDrawer.js"></script>
+    <script src="src/graphics/PixiStage.js"></script>
+    <script src="src/render/layers/DynamicObjectsLayer.js"></script>
+    <script src="src/systems/GameVisibleObjectManager.js"></script>
+
+    <script>
+    window.CHARACTER_SPRITE_MANAGER = new CharacterSpriteManager();
+    window.EQUIPMENTS_SPRITE_MANAGER = new EquipmentsSpriteManager();
+    const SPRITE_POOL_MANAGER = new SpritePoolManager();
+    window.PIXI_SPRITE_POOL = {
+        get() { return SPRITE_POOL_MANAGER.get('normal'); },
+        release(sprite) { SPRITE_POOL_MANAGER.release(sprite, 'normal'); }
+    };
+    window.PIXI_SHADOW_SPRITE_POOL = {
+        get() { return SPRITE_POOL_MANAGER.get('shadow'); },
+        release(sprite) { SPRITE_POOL_MANAGER.release(sprite, 'shadow'); }
+    };
+
+    (async function run() {
+        const appRoot = document.getElementById('app');
+        const cameraReadout = document.getElementById('camera-readout');
+        const fpsReadout = document.getElementById('fps-readout');
+        const frameReadout = document.getElementById('frame-readout');
+        const populationReadout = document.getElementById('population-readout');
+        const connStatus = document.getElementById('conn-status');
+        const lastMsg = document.getElementById('last-msg');
+
+        // Detect mobile device
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || 
+                        (window.matchMedia && window.matchMedia('(max-width: 768px)').matches);
+        
+        // Update HUD hints based on device type
+        if (isMobile) {
+            const desktopHint = document.querySelector('.desktop-hint');
+            const mobileHint = document.querySelector('.mobile-hint');
+            if (desktopHint) desktopHint.style.display = 'none';
+            if (mobileHint) mobileHint.style.display = 'inline';
+        }
+
+        const GRID_SIZE = 32;
+        const GRID_NUM_X = 512;
+        const GRID_NUM_Y = 512;
+        const WORLD_PIXEL_WIDTH = GRID_NUM_X * GRID_SIZE;
+        const WORLD_PIXEL_HEIGHT = GRID_NUM_Y * GRID_SIZE;
+        
+        // Smaller viewport for mobile devices for better performance
+        const CAMERA_VIEWPORT_WIDTH = isMobile ? GRID_SIZE * 24 : GRID_SIZE * 40;
+        const CAMERA_VIEWPORT_HEIGHT = isMobile ? GRID_SIZE * 16 : GRID_SIZE * 22;
+        
+        // Responsive screen size - use actual viewport on mobile, fixed on desktop
+        const GAME_SCREEN_WIDTH = isMobile ? window.innerWidth : 1280;
+        const GAME_SCREEN_HEIGHT = isMobile ? window.innerHeight : 720;
+
+        const stage = new PixiStage({
+            width: GAME_SCREEN_WIDTH,
+            height: GAME_SCREEN_HEIGHT,
+            backgroundColor: 0x111b2b,
+            shadowAlpha: 0.35
+        });
+
+        await stage.initialize(appRoot);
+        if (stage.tileContainer) {
+            stage.tileContainer.sortableChildren = true;
+        }
+        await CHARACTER_SPRITE_MANAGER.loadAll();
+        await EQUIPMENTS_SPRITE_MANAGER.loadAll();
+
+        const camera = new Camera(
+            CAMERA_VIEWPORT_WIDTH,
+            CAMERA_VIEWPORT_HEIGHT,
+            {
+                x: GRID_SIZE * 4,
+                y: GRID_SIZE * 3,
+                gridWidth: GRID_SIZE,
+                gridHeight: GRID_SIZE,
+                gridNumX: GRID_NUM_X,
+                gridNumY: GRID_NUM_Y
+            }
+        );
+        camera.setLocation(camera.x, camera.y);
+
+        const manager = new GameVisibleObjectManager(camera, {
+            gridWidth: GRID_SIZE,
+            gridHeight: GRID_SIZE,
+            horizontalGrids: GRID_NUM_X,
+            speedTiltMult: 1.414
+        });
+
+        // Construct WebSocket URL from current page location
+        // This allows mobile devices to connect to the same server as the webpage
+        function getWebSocketUrl() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const hostname = window.location.hostname;
+            const port = 8088; // WebSocket server port
+            return `${protocol}//${hostname}:${port}`;
+        }
+        
+        const wsUrl = getWebSocketUrl();
+        console.log('[Client] Connecting to WebSocket server:', wsUrl);
+        
+        // Update connection status in UI
+        connStatus.textContent = `Connecting to ${wsUrl}...`;
+        connStatus.style.color = '#ffa500';
+        
+        const eventHandler = new EventHandler(wsUrl);
+        
+        // Monitor connection state
+        let connectionCheckInterval = setInterval(() => {
+            if (eventHandler.socket) {
+                const state = eventHandler.socket.readyState;
+                if (state === WebSocket.CONNECTING) {
+                    connStatus.textContent = `Connecting to ${wsUrl}...`;
+                    connStatus.style.color = '#ffa500';
+                } else if (state === WebSocket.OPEN) {
+                    // onHello will update the status when connection is confirmed
+                } else if (state === WebSocket.CLOSED) {
+                    connStatus.textContent = `Disconnected from ${wsUrl}. Retrying...`;
+                    connStatus.style.color = '#ffa500';
+                }
+            }
+        }, 1000);
+        
+        eventHandler.onHello = (payload) => {
+            clearInterval(connectionCheckInterval);
+            connStatus.textContent = `Connected (${payload.gridNumX || '?'}×${payload.gridNumY || '?'})`;
+            connStatus.style.color = '#74f5c0';
+            lastMsg.textContent = 'Snapshot received';
+        };
+
+        // ===== NETWORK JAM SIMULATOR =====
+        class JamQueue {
+            constructor() {
+                this.queue = [];
+                this.processedCount = 0;
+                this.totalDelay = 0;
+                this.processingTimeouts = [];
+                this.enabled = true;
+                this.minDelay = 50;
+                this.maxDelay = 500;
+                this.maxDelayCap = 3000; // Maximum delay cap (3 seconds)
+                this.batchMin = 1;
+                this.batchMax = 10;
+                this.processInterval = 100;
+                this.processTimer = null;
+                this.lastMessageTime = performance.now(); // Initialize to current time
+                this.recoveryCheckInterval = 500; // Check for recovery every 500ms
+                this.recoverySilenceTime = 1000; // If no messages for 1 second, consider recovery
+                this.recoveryTimer = null;
+                this.lastRecoveryTime = 0;
+                this.recoveryCooldown = 2000; // Don't trigger recovery again for 2 seconds after last recovery
+                this.stats = {
+                    queueSize: 0,
+                    processed: 0,
+                    avgDelay: 0
+                };
+            }
+
+            setEnabled(enabled) {
+                this.enabled = enabled;
+                if (!enabled) {
+                    // If disabled, process all queued messages immediately
+                    this.stopProcessing();
+                    this.flush();
+                } else {
+                    this.startProcessing();
+                }
+            }
+
+            setMinDelay(ms) {
+                this.minDelay = Math.max(0, Number(ms) || 50);
+            }
+
+            setMaxDelay(ms) {
+                this.maxDelay = Math.min(
+                    this.maxDelayCap,
+                    Math.max(this.minDelay, Number(ms) || 500)
+                );
+            }
+            
+            setMaxDelayCap(ms) {
+                this.maxDelayCap = Math.max(100, Number(ms) || 3000);
+                // Ensure maxDelay doesn't exceed cap
+                if (this.maxDelay > this.maxDelayCap) {
+                    this.maxDelay = this.maxDelayCap;
+                }
+            }
+
+            setBatchMin(count) {
+                this.batchMin = Math.max(1, Number(count) || 1);
+            }
+
+            setBatchMax(count) {
+                this.batchMax = Math.max(this.batchMin, Number(count) || 10);
+            }
+
+            setProcessInterval(ms) {
+                this.processInterval = Math.max(10, Number(ms) || 100);
+                if (this.processTimer) {
+                    clearInterval(this.processTimer);
+                    this.startProcessing();
+                }
+            }
+
+            add(deltas) {
+                if (!Array.isArray(deltas) || deltas.length === 0) return;
+                
+                const timestamp = performance.now();
+                this.lastMessageTime = timestamp;
+                
+                for (const delta of deltas) {
+                    this.queue.push({
+                        delta,
+                        timestamp,
+                        queuedAt: timestamp
+                    });
+                }
+                
+                // Update stats
+                this.updateStats();
+            }
+
+            flush() {
+                // Clear all processing timeouts
+                for (const timeout of this.processingTimeouts) {
+                    clearTimeout(timeout);
+                }
+                this.processingTimeouts = [];
+                
+                // Stop recovery check
+                this.stopRecoveryCheck();
+                
+                // Process all queued messages immediately (return as delta objects)
+                const allDeltas = this.queue.map(item => item.delta);
+                this.queue = [];
+                this.updateStats();
+                return allDeltas;
+            }
+
+            startProcessing() {
+                if (this.processTimer) {
+                    clearInterval(this.processTimer);
+                }
+                
+                if (!this.enabled) return;
+                
+                this.processTimer = setInterval(() => {
+                    this.processBatch();
+                }, this.processInterval);
+                
+                // Start recovery check
+                this.startRecoveryCheck();
+            }
+            
+            stopProcessing() {
+                if (this.processTimer) {
+                    clearInterval(this.processTimer);
+                    this.processTimer = null;
+                }
+                this.stopRecoveryCheck();
+            }
+
+            processBatch() {
+                if (!this.enabled || this.queue.length === 0) return;
+                
+                // Random batch size (but don't exceed queue size)
+                const available = this.queue.length;
+                if (available === 0) return;
+                
+                const batchSize = Math.min(
+                    available,
+                    Math.floor(Math.random() * (this.batchMax - this.batchMin + 1)) + this.batchMin
+                );
+                
+                // Random delay for this batch (simulating network latency)
+                // Cap delay at maxDelayCap (3 seconds)
+                let delay = Math.random() * (this.maxDelay - this.minDelay) + this.minDelay;
+                delay = Math.min(delay, this.maxDelayCap);
+                
+                // Capture the items to process NOW (before they might be processed by another batch)
+                // This simulates messages being in-flight with different delays
+                const itemsToProcess = this.queue.splice(0, batchSize);
+                
+                if (itemsToProcess.length === 0) return;
+                
+                // Schedule processing after delay
+                const timeout = setTimeout(() => {
+                    // Remove this timeout from the list
+                    const index = this.processingTimeouts.indexOf(timeout);
+                    if (index > -1) {
+                        this.processingTimeouts.splice(index, 1);
+                    }
+                    
+                    const now = performance.now();
+                    const deltas = itemsToProcess.map(item => {
+                        const actualDelay = now - item.queuedAt;
+                        this.totalDelay += actualDelay;
+                        this.processedCount++;
+                        return item.delta;
+                    });
+                    
+                    // Update stats
+                    this.updateStats();
+                    
+                    // Process the deltas
+                    if (deltas.length > 0 && this.onProcess) {
+                        this.onProcess(deltas);
+                    }
+                }, delay);
+                
+                this.processingTimeouts.push(timeout);
+            }
+            
+            checkRecovery() {
+                if (!this.enabled || this.queue.length === 0) return;
+                
+                const now = performance.now();
+                const timeSinceLastMessage = now - this.lastMessageTime;
+                const timeSinceLastRecovery = now - this.lastRecoveryTime;
+                
+                // Check if recovery conditions are met:
+                // 1. No new messages for recoverySilenceTime (network recovered)
+                // 2. Queue has messages to process
+                // 3. Haven't triggered recovery recently (cooldown)
+                if (timeSinceLastMessage >= this.recoverySilenceTime && 
+                    this.queue.length > 0 && 
+                    timeSinceLastRecovery >= this.recoveryCooldown) {
+                    this.triggerRecovery();
+                }
+            }
+            
+            triggerRecovery() {
+                if (this.queue.length === 0) return;
+                
+                const now = performance.now();
+                this.lastRecoveryTime = now;
+                
+                // Process 50-100% of queued messages
+                const recoveryPercent = 0.5 + Math.random() * 0.5; // 50% to 100%
+                const recoveryCount = Math.max(1, Math.floor(this.queue.length * recoveryPercent));
+                
+                console.log(`[JamQueue] Recovery triggered! Processing ${recoveryCount} of ${this.queue.length} messages (${Math.round(recoveryPercent * 100)}%)`);
+                
+                const itemsToProcess = this.queue.splice(0, recoveryCount);
+                const deltas = itemsToProcess.map(item => {
+                    const actualDelay = now - item.queuedAt;
+                    this.totalDelay += actualDelay;
+                    this.processedCount++;
+                    return item.delta;
+                });
+                
+                // Update stats
+                this.updateStats();
+                
+                // Process the deltas immediately (recovery burst)
+                if (deltas.length > 0 && this.onProcess) {
+                    this.onProcess(deltas);
+                }
+            }
+            
+            startRecoveryCheck() {
+                if (this.recoveryTimer) {
+                    clearInterval(this.recoveryTimer);
+                }
+                
+                if (!this.enabled) return;
+                
+                this.recoveryTimer = setInterval(() => {
+                    this.checkRecovery();
+                }, this.recoveryCheckInterval);
+            }
+            
+            stopRecoveryCheck() {
+                if (this.recoveryTimer) {
+                    clearInterval(this.recoveryTimer);
+                    this.recoveryTimer = null;
+                }
+            }
+
+            updateStats() {
+                this.stats.queueSize = this.queue.length;
+                this.stats.processed = this.processedCount;
+                this.stats.avgDelay = this.processedCount > 0 
+                    ? Math.round(this.totalDelay / this.processedCount) 
+                    : 0;
+            }
+
+            getStats() {
+                this.updateStats();
+                return this.stats;
+            }
+
+            onProcess(deltas) {
+                // Override this to handle processed deltas
+                console.warn('[JamQueue] onProcess not implemented');
+            }
+        }
+
+        // Create jam queue instance
+        const jamQueue = new JamQueue();
+        const jamQueueSizeEl = document.getElementById('jam-queue-size');
+        const jamProcessedEl = document.getElementById('jam-processed');
+        const jamAvgDelayEl = document.getElementById('jam-avg-delay');
+        const jamEnabledEl = document.getElementById('jam-enabled');
+        const jamMinDelayEl = document.getElementById('jam-min-delay');
+        const jamMaxDelayEl = document.getElementById('jam-max-delay');
+        const jamBatchMinEl = document.getElementById('jam-batch-min');
+        const jamBatchMaxEl = document.getElementById('jam-batch-max');
+        const jamProcessIntervalEl = document.getElementById('jam-process-interval');
+
+        // Configure jam queue from UI
+        jamQueue.setEnabled(jamEnabledEl.checked);
+        jamQueue.setMinDelay(jamMinDelayEl.value);
+        jamQueue.setMaxDelay(jamMaxDelayEl.value);
+        jamQueue.setBatchMin(jamBatchMinEl.value);
+        jamQueue.setBatchMax(jamBatchMaxEl.value);
+        jamQueue.setProcessInterval(jamProcessIntervalEl.value);
+
+        // Update jam queue when settings change
+        jamEnabledEl.addEventListener('change', (e) => {
+            jamQueue.setEnabled(e.target.checked);
+        });
+        jamMinDelayEl.addEventListener('change', (e) => {
+            jamQueue.setMinDelay(e.target.value);
+        });
+        jamMaxDelayEl.addEventListener('change', (e) => {
+            jamQueue.setMaxDelay(e.target.value);
+        });
+        jamBatchMinEl.addEventListener('change', (e) => {
+            jamQueue.setBatchMin(e.target.value);
+        });
+        jamBatchMaxEl.addEventListener('change', (e) => {
+            jamQueue.setBatchMax(e.target.value);
+        });
+        jamProcessIntervalEl.addEventListener('change', (e) => {
+            jamQueue.setProcessInterval(e.target.value);
+        });
+
+        // Store original drain function
+        const originalDrain = eventHandler.drain.bind(eventHandler);
+        
+        // Override eventHandler.drain to intercept messages
+        eventHandler.drain = function() {
+            if (!jamQueue.enabled) {
+                // If jam is disabled, work normally
+                return originalDrain();
+            }
+            
+            // When jam is enabled, we don't drain from eventHandler directly
+            // Instead, jamQueue will process messages with delays
+            return [];
+        };
+
+        // Intercept messages from EventHandler and add to jam queue
+        const originalQueuePush = eventHandler.queue.push.bind(eventHandler.queue);
+        eventHandler.queue.push = function(deltas) {
+            if (jamQueue.enabled) {
+                // Add to jam queue instead of processing immediately
+                jamQueue.add(deltas);
+            } else {
+                // Normal processing
+                originalQueuePush(deltas);
+            }
+        };
+
+        // Set up jam queue processor
+        const processedDeltas = [];
+        jamQueue.onProcess = function(deltas) {
+            // Add processed deltas to a temporary array that will be consumed by the game loop
+            if (Array.isArray(deltas) && deltas.length > 0) {
+                processedDeltas.push(...deltas);
+            }
+        };
+
+        // Handle jam queue flush when disabled
+        const originalSetEnabled = jamQueue.setEnabled.bind(jamQueue);
+        jamQueue.setEnabled = function(enabled) {
+            if (!enabled) {
+                // Flush all queued messages immediately
+                const flushed = this.flush();
+                if (flushed.length > 0) {
+                    processedDeltas.push(...flushed);
+                }
+            }
+            originalSetEnabled(enabled);
+        };
+
+        // Start jam queue processing
+        jamQueue.startProcessing();
+
+        if (stage.tileContainer) {
+            const gridLines = new PIXI.Graphics();
+            gridLines.lineStyle(1, 0x0f2d46, 0.2);
+            for (let x = 0; x <= WORLD_PIXEL_WIDTH; x += GRID_SIZE) {
+                gridLines.moveTo(x, 0);
+                gridLines.lineTo(x, WORLD_PIXEL_HEIGHT);
+            }
+            for (let y = 0; y <= WORLD_PIXEL_HEIGHT; y += GRID_SIZE) {
+                gridLines.moveTo(0, y);
+                gridLines.lineTo(WORLD_PIXEL_WIDTH, y);
+            }
+            stage.tileContainer.addChild(gridLines);
+        }
+
+        const cameraDebugRect = new PIXI.Graphics();
+        cameraDebugRect.zIndex = 999;
+        if (stage.tileContainer) {
+            stage.tileContainer.addChild(cameraDebugRect);
+        }
+
+        const dynamicLayer = new DynamicObjectsLayer(
+            stage.app,
+            stage.dynamicContainer,
+            stage.shadowContainer,
+            stage.shadowRenderTexture,
+            camera
+        );
+
+        const predictedStates = new Map();
+
+        function toByteArray(value, expectedLen) {
+            const out = new Uint8Array(expectedLen);
+            if (value == null) return out;
+            if (value instanceof Uint8Array) {
+                out.set(value.subarray(0, expectedLen));
+                return out;
+            }
+            if (Array.isArray(value)) {
+                const len = Math.min(expectedLen, value.length);
+                for (let i = 0; i < len; i++) out[i] = Number(value[i]) & 0xFF;
+                return out;
+            }
+            if (typeof value === 'string') {
+                const hex = value.replace(/[^0-9a-fA-F]/g, '');
+                const byteLen = Math.min(expectedLen, Math.floor(hex.length / 2));
+                for (let i = 0; i < byteLen; i++) {
+                    out[i] = parseInt(hex.substr(i * 2, 2), 16) & 0xFF;
+                }
+                return out;
+            }
+            return out;
+        }
+
+        function readU16BE(bytes, offset) {
+            const b0 = bytes[offset] || 0;
+            const b1 = bytes[offset + 1] || 0;
+            return ((b0 << 8) | b1) >>> 0;
+        }
+
+        function readU32BE(bytes, offset) {
+            const b0 = bytes[offset] || 0;
+            const b1 = bytes[offset + 1] || 0;
+            const b2 = bytes[offset + 2] || 0;
+            const b3 = bytes[offset + 3] || 0;
+            return (((b0 << 24) >>> 0) | (b1 << 16) | (b2 << 8) | b3) >>> 0;
+        }
+
+        function ensurePredictedState(id) {
+            let state = predictedStates.get(id);
+            if (!state) {
+                state = {
+                    id,
+                    gridX: 0,
+                    gridY: 0,
+                    direction: 4,
+                    pose: 0,
+                    speed: 0,
+                    offlineX: 0,
+                    offlineY: 0,
+                    gender: 'm',
+                    skin: 'w',
+                    appr1: 0,
+                    appr2: 0,
+                    appr3: 0,
+                    appr4: 0,
+                    apprColor: 0
+                };
+                predictedStates.set(id, state);
+            }
+            return state;
+        }
+
+        function removePredictedState(id) {
+            predictedStates.delete(id);
+        }
+
+        function updatePredictions(deltaMS) {
+            const dt = deltaMS / 1000;
+            if (dt <= 0) return;
+            for (const state of predictedStates.values()) {
+                if (!state || state.speed <= 0) continue;
+                // Match server's movement calculation exactly
+                const distance = state.speed * dt;
+                let dx = 0;
+                let dy = 0;
+                const diag = distance * Math.SQRT1_2;
+                switch (state.direction & 7) {
+                    case 0: dy -= distance; break;
+                    case 1: dx += diag; dy -= diag; break;
+                    case 2: dx += distance; break;
+                    case 3: dx += diag; dy += diag; break;
+                    case 4: dy += distance; break;
+                    case 5: dx -= diag; dy += diag; break;
+                    case 6: dx -= distance; break;
+                    case 7: dx -= diag; dy -= diag; break;
+                    default: break;
+                }
+                state.offlineX += dx;
+                state.offlineY += dy;
+                // Clamp to world bounds (matching server logic)
+                const maxPixelX = (GRID_NUM_X - 1) * GRID_SIZE;
+                const maxPixelY = (GRID_NUM_Y - 1) * GRID_SIZE;
+                if (state.offlineX < 0) state.offlineX = 0;
+                if (state.offlineY < 0) state.offlineY = 0;
+                if (state.offlineX > maxPixelX) state.offlineX = maxPixelX;
+                if (state.offlineY > maxPixelY) state.offlineY = maxPixelY;
+            }
+        }
+
+        const begins = [dynamicLayer.begin ? dynamicLayer.begin.bind(dynamicLayer) : null].filter(Boolean);
+        const ends = [dynamicLayer.end ? dynamicLayer.end.bind(dynamicLayer) : null].filter(Boolean);
+        const hooks = [
+            function animationHook(obj, frameTime) {
+                if (!obj || !Array.isArray(obj.boundAnimations)) return;
+                for (let idx = 0; idx < obj.boundAnimations.length; idx++) {
+                    const anim = obj.boundAnimations[idx];
+                    if (anim && typeof anim.update === 'function') {
+                        anim.update(frameTime);
+                    }
+                }
+            },
+            function offlineSyncHook(obj) {
+                if (!obj) return;
+                const state = predictedStates.get(obj.id);
+                if (state) {
+                    // Sync all properties from predicted state (movement first)
+                    obj.offlineX = state.offlineX;
+                    obj.offlineY = state.offlineY;
+                    obj.x = state.gridX;
+                    obj.y = state.gridY;
+                    obj.gridX = state.gridX;
+                    obj.gridY = state.gridY;
+                    obj.direction = state.direction;
+                    obj.pose = state.pose;
+                    obj.speed = state.speed;
+                    // Sync appearance data if available in predicted state
+                    if (state.gender !== undefined) obj.gender = state.gender;
+                    if (state.skin !== undefined) obj.skin = state.skin;
+                    if (state.appr1 !== undefined) obj.appr1 = state.appr1;
+                    if (state.appr2 !== undefined) obj.appr2 = state.appr2;
+                    if (state.appr3 !== undefined) obj.appr3 = state.appr3;
+                    if (state.appr4 !== undefined) obj.appr4 = state.appr4;
+                    if (state.apprColor !== undefined) obj.apprColor = state.apprColor;
+                } else if (typeof obj.x === 'number' && typeof obj.y === 'number') {
+                    // Fallback: center on grid cell
+                    obj.offlineX = (obj.x + 0.5) * GRID_SIZE;
+                    obj.offlineY = (obj.y + 0.5) * GRID_SIZE;
+                    obj.gridX = obj.x;
+                    obj.gridY = obj.y;
+                }
+            },
+            function renderHook(obj) {
+                if (obj) dynamicLayer.render(obj);
+            }
+        ];
+
+        const cameraFrame = new PIXI.Graphics();
+        cameraFrame.lineStyle(3, 0x00ff5f, 0.95);
+        cameraFrame.drawRect(0, 0, CAMERA_VIEWPORT_WIDTH, CAMERA_VIEWPORT_HEIGHT);
+        cameraFrame.zIndex = 100;
+        stage.app.stage.addChild(cameraFrame);
+        stage.app.stage.sortChildren();
+
+        function updateCameraFrame() {
+            const screen = stage.app.screen;
+            cameraFrame.x = Math.round(screen.width * 0.5 - CAMERA_VIEWPORT_WIDTH * 0.5);
+            cameraFrame.y = Math.round(screen.height * 0.5 - CAMERA_VIEWPORT_HEIGHT * 0.5);
+        }
+        
+        // Handle window resize for mobile (after camera frame is created)
+        if (isMobile) {
+            function handleResize() {
+                const newWidth = window.innerWidth;
+                const newHeight = window.innerHeight;
+                if (stage.app && stage.app.renderer) {
+                    stage.app.renderer.resize(newWidth, newHeight);
+                }
+                // Update camera frame after resize
+                updateCameraFrame();
+            }
+            window.addEventListener('resize', handleResize);
+            window.addEventListener('orientationchange', () => {
+                setTimeout(handleResize, 100);
+            });
+        }
+
+        const keys = new Set();
+        window.addEventListener('keydown', (event) => { keys.add(event.code); });
+        window.addEventListener('keyup', (event) => { keys.delete(event.code); });
+
+        const CAMERA_SPEED = 4;
+        function clamp(value, min, max) {
+            return Math.max(min, Math.min(max, value));
+        }
+        
+        // Touch controls for mobile (set up after camera is initialized)
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let cameraStartX = 0;
+        let cameraStartY = 0;
+        let isDragging = false;
+        
+        function handleTouchStart(e) {
+            // Don't interfere with button clicks
+            if (e.target.tagName === 'BUTTON' || e.target.closest('button') || e.target.closest('#controls') || e.target.closest('#hud')) {
+                return;
+            }
+            if (e.touches.length === 1) {
+                e.preventDefault();
+                const touch = e.touches[0];
+                touchStartX = touch.clientX;
+                touchStartY = touch.clientY;
+                cameraStartX = camera.x;
+                cameraStartY = camera.y;
+                isDragging = true;
+            }
+        }
+        
+        function handleTouchMove(e) {
+            if (isDragging && e.touches.length === 1) {
+                e.preventDefault();
+                const touch = e.touches[0];
+                const deltaX = touchStartX - touch.clientX;
+                const deltaY = touchStartY - touch.clientY;
+                
+                // Convert screen delta to world delta (inverse of camera movement)
+                let newX = cameraStartX + deltaX;
+                let newY = cameraStartY + deltaY;
+                
+                newX = clamp(newX, 0, WORLD_PIXEL_WIDTH - CAMERA_VIEWPORT_WIDTH);
+                newY = clamp(newY, 0, WORLD_PIXEL_HEIGHT - CAMERA_VIEWPORT_HEIGHT);
+                
+                camera.setLocation(newX, newY);
+            }
+        }
+        
+        function handleTouchEnd(e) {
+            if (isDragging) {
+                e.preventDefault();
+                isDragging = false;
+            }
+        }
+        
+        // Set up touch event listeners for mobile (after camera is created)
+        if (isMobile && stage.app && stage.app.view) {
+            const canvas = stage.app.view;
+            canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
+            canvas.addEventListener('touchmove', handleTouchMove, { passive: false });
+            canvas.addEventListener('touchend', handleTouchEnd, { passive: false });
+            canvas.addEventListener('touchcancel', handleTouchEnd, { passive: false });
+            
+            // Hide touch hint after first touch or after 5 seconds
+            const touchHint = document.getElementById('touch-hint');
+            let hintHidden = false;
+            function hideHint() {
+                if (!hintHidden && touchHint) {
+                    touchHint.style.opacity = '0';
+                    touchHint.style.transition = 'opacity 0.5s';
+                    setTimeout(() => {
+                        if (touchHint) touchHint.style.display = 'none';
+                    }, 500);
+                    hintHidden = true;
+                }
+            }
+            canvas.addEventListener('touchstart', hideHint, { once: true });
+            setTimeout(hideHint, 5000);
+        }
+
+        function updateCameraReadout() {
+            const viewRect = camera.viewPixelRect;
+            cameraReadout.textContent = `Camera World Position: (${viewRect.x1.toFixed(1)}, ${viewRect.y1.toFixed(1)})  •  View Size: ${viewRect.w} × ${viewRect.h}`;
+        }
+
+        let fpsAccumulator = 0;
+        let fpsFrames = 0;
+        let fpsValue = 0;
+        let lastTimestamp = performance.now();
+
+        stage.app.ticker.add((ticker) => {
+            const deltaTime = ticker.deltaMS || 16.6667;
+            const now = performance.now();
+            const elapsed = now - lastTimestamp;
+            lastTimestamp = now;
+
+            let nextX = camera.x;
+            let nextY = camera.y;
+
+            if (keys.has('KeyA')) nextX -= CAMERA_SPEED;
+            if (keys.has('KeyD')) nextX += CAMERA_SPEED;
+            if (keys.has('KeyW')) nextY -= CAMERA_SPEED;
+            if (keys.has('KeyS')) nextY += CAMERA_SPEED;
+
+            nextX = clamp(nextX, 0, WORLD_PIXEL_WIDTH - CAMERA_VIEWPORT_WIDTH);
+            nextY = clamp(nextY, 0, WORLD_PIXEL_HEIGHT - CAMERA_VIEWPORT_HEIGHT);
+
+            if (nextX !== camera.x || nextY !== camera.y) {
+                camera.setLocation(nextX, nextY);
+            }
+
+            // Get pending deltas - either from jam queue (if enabled) or directly from eventHandler
+            let pending = [];
+            if (jamQueue.enabled) {
+                // Process deltas from jam queue
+                pending = processedDeltas.splice(0, processedDeltas.length);
+            } else {
+                // Normal processing - get directly from eventHandler
+                pending = originalDrain();
+            }
+            
+            if (pending.length) {
+                for (const delta of pending) {
+                    const { id, op, value } = delta;
+                    if (!op) continue;
+                    const opcode = String(op).charAt(0);
+                    const fieldCode = String(op).charAt(1) || null;
+                    if (opcode === 'i') {
+                        const bytes = toByteArray(value, 21);
+                        const gridX = readU16BE(bytes, 0);
+                        const gridY = readU16BE(bytes, 2);
+                        const genderByte = bytes[4] || 0;
+                        const skinByte = bytes[5] || 0;
+                        const appr1 = readU16BE(bytes, 6);
+                        const appr2 = readU16BE(bytes, 8);
+                        const appr3 = readU16BE(bytes, 10);
+                        const appr4 = readU16BE(bytes, 12);
+                        const apprColor = readU32BE(bytes, 14);
+                        const direction = bytes[18] || 0;
+                        const pose = bytes[19] || 0;
+                        const speed = bytes[20] || 0;
+                        const state = ensurePredictedState(id);
+                        state.gridX = gridX;
+                        state.gridY = gridY;
+                        state.direction = direction & 0xFF;
+                        state.pose = pose & 0xFF;
+                        // Speed in insert payload is in pixels per second (0-255 range)
+                        state.speed = speed & 0xFF;
+                        // Store appearance data in predicted state
+                        state.gender = String.fromCharCode(genderByte);
+                        state.skin = String.fromCharCode(skinByte);
+                        state.appr1 = appr1;
+                        state.appr2 = appr2;
+                        state.appr3 = appr3;
+                        state.appr4 = appr4;
+                        state.apprColor = apprColor >>> 0;
+                        // Initialize offline position at grid center
+                        state.offlineX = (gridX + 0.5) * GRID_SIZE;
+                        state.offlineY = (gridY + 0.5) * GRID_SIZE;
+                    } else if (opcode === 'r') {
+                        removePredictedState(id);
+                    } else if (opcode === 'u') {
+                        const state = ensurePredictedState(id);
+                        switch (fieldCode) {
+                            case 'g': {
+                                const numeric = Number(value) >>> 0;
+                                const gridX = (numeric >>> 16) & 0xFFFF;
+                                const gridY = numeric & 0xFFFF;
+                                // Only adjust if grid position actually changed
+                                if (gridX !== state.gridX || gridY !== state.gridY) {
+                                    // Update grid position - pixel position (offlineX/offlineY) is in world coordinates
+                                    // and should NOT be adjusted when grid changes. The prediction system is already
+                                    // tracking the exact pixel position, so we keep it as-is for smooth diagonal movement.
+                                    state.gridX = gridX;
+                                    state.gridY = gridY;
+                                    // Only initialize pixel position if it doesn't exist or is invalid
+                                    if (state.offlineX === undefined || state.offlineY === undefined ||
+                                        state.offlineX < 0 || state.offlineY < 0 ||
+                                        state.offlineX > (GRID_NUM_X - 1) * GRID_SIZE ||
+                                        state.offlineY > (GRID_NUM_Y - 1) * GRID_SIZE) {
+                                        // Snap to center of new grid cell only if position is invalid
+                                        state.offlineX = (gridX + 0.5) * GRID_SIZE;
+                                        state.offlineY = (gridY + 0.5) * GRID_SIZE;
+                                    }
+                                    // Otherwise, keep the existing pixel position - it's already correct in world coordinates
+                                }
+                                break;
+                            }
+                            case 'd':
+                                state.direction = Number(value) & 0xFF;
+                                break;
+                            case 'p':
+                                state.pose = Number(value) & 0xFF;
+                                break;
+                            case 's': {
+                                // Speed is in pixels per second (from server: gridSize * multiplier)
+                                const speedValue = Number(value);
+                                state.speed = speedValue;
+                                // If speed becomes 0, snap to grid center to prevent drift
+                                if (speedValue === 0) {
+                                    state.offlineX = (state.gridX + 0.5) * GRID_SIZE;
+                                    state.offlineY = (state.gridY + 0.5) * GRID_SIZE;
+                                }
+                                break;
+                            }
+                            default:
+                                break;
+                        }
+                    }
+                }
+                manager.apply(pending);
+                lastMsg.textContent = `${pending.length} deltas @ ${new Date().toLocaleTimeString()}`;
+            }
+
+            updatePredictions(deltaTime);
+            manager.stepVisible(deltaTime, begins, hooks, ends);
+
+            if (stage.tileContainer) {
+                const screen = stage.app.screen;
+                stage.tileContainer.x = Math.round(screen.width * 0.5 - (camera.viewPixelRect.x1 + camera.viewPixelRect.w * 0.5));
+                stage.tileContainer.y = Math.round(screen.height * 0.5 - (camera.viewPixelRect.y1 + camera.viewPixelRect.h * 0.5));
+            }
+
+            cameraDebugRect.clear();
+            cameraDebugRect.lineStyle(2, 0x00ff4a, 0.85);
+            cameraDebugRect.beginFill(0x00ff4a, 0.08);
+            cameraDebugRect.drawRect(
+                camera.viewPixelRect.x1,
+                camera.viewPixelRect.y1,
+                camera.viewPixelRect.w,
+                camera.viewPixelRect.h
+            );
+            cameraDebugRect.endFill();
+
+            fpsAccumulator += deltaTime;
+            fpsFrames += 1;
+            if (fpsAccumulator >= 1000) {
+                fpsValue = Math.round((fpsFrames * 1000) / fpsAccumulator);
+                fpsAccumulator = 0;
+                fpsFrames = 0;
+            }
+
+            fpsReadout.textContent = `FPS: ${fpsValue}`;
+            frameReadout.textContent = `Frame Δ: ${elapsed.toFixed(2)} ms`;
+            populationReadout.textContent = `Characters: ${predictedStates.size}`;
+
+            // Update jam queue stats
+            const jamStats = jamQueue.getStats();
+            jamQueueSizeEl.textContent = jamStats.queueSize;
+            jamProcessedEl.textContent = jamStats.processed;
+            jamAvgDelayEl.textContent = jamStats.avgDelay;
+            
+            // Update recovery status
+            const recoveryStatusEl = document.getElementById('jam-recovery-status');
+            if (recoveryStatusEl && jamQueue.enabled) {
+                const now = performance.now();
+                const timeSinceLastMessage = now - jamQueue.lastMessageTime;
+                const timeSinceLastRecovery = now - jamQueue.lastRecoveryTime;
+                
+                // Show recovery status if we recently triggered a recovery
+                if (jamQueue.lastRecoveryTime > 0 && timeSinceLastRecovery < jamQueue.recoveryCooldown) {
+                    recoveryStatusEl.style.display = 'block';
+                    recoveryStatusEl.textContent = '🟢 Recovery Active';
+                    recoveryStatusEl.style.color = '#74f5c0';
+                } else if (jamStats.queueSize > 0) {
+                    // Show jam status if queue has messages
+                    recoveryStatusEl.style.display = 'block';
+                    recoveryStatusEl.textContent = '🟡 Jam Active';
+                    recoveryStatusEl.style.color = '#ffa500';
+                } else {
+                    recoveryStatusEl.style.display = 'none';
+                }
+            } else if (recoveryStatusEl) {
+                recoveryStatusEl.style.display = 'none';
+            }
+
+            updateCameraReadout();
+            updateCameraFrame();
+        });
+
+        updateCameraReadout();
+        updateCameraFrame();
+
+        document.getElementById('spawn-btn').addEventListener('click', () => {
+            const count = Math.max(1, Math.min(2000, Number(document.getElementById('spawn-count').value) || 0));
+            const viewRect = camera.viewGridRect || camera.getGridRect();
+            const centerGX = viewRect ? viewRect.x + Math.floor(viewRect.w / 2) : Math.floor(GRID_NUM_X / 2);
+            const centerGY = viewRect ? viewRect.y + Math.floor(viewRect.h / 2) : Math.floor(GRID_NUM_Y / 2);
+            const radiusX = viewRect ? Math.max(8, Math.ceil(viewRect.w / 2)) : 40;
+            const radiusY = viewRect ? Math.max(6, Math.ceil(viewRect.h / 2)) : 24;
+            eventHandler.sendCommand('spawn', {
+                count,
+                centerGX,
+                centerGY,
+                radiusX,
+                radiusY
+            });
+        });
+        document.getElementById('start-btn').addEventListener('click', () => {
+            eventHandler.sendCommand('start');
+        });
+        document.getElementById('stop-btn').addEventListener('click', () => {
+            eventHandler.sendCommand('stop');
+        });
+        document.getElementById('clear-btn').addEventListener('click', () => {
+            eventHandler.sendCommand('clear');
+        });
+    })().catch((err) => {
+        console.error('Failed to start server-driven wandering harness', err);
+    });
+    </script>
+</body>
+</html>
+

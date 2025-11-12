@@ -230,7 +230,7 @@
         <div id="controls">
             <h3>🛰 Server Control</h3>
             <label for="spawn-count">Characters to spawn</label>
-            <input type="number" id="spawn-count" value="200" min="1" max="2000">
+            <input type="number" id="spawn-count" value="1000" min="1" max="2000">
             <button id="spawn-btn">Spawn Characters</button>
             <button id="start-btn">Start Server</button>
             <button id="stop-btn" class="stop">Stop Server</button>
@@ -238,6 +238,7 @@
             <div id="stats">
                 <div>Connection: <span id="conn-status">Connecting...</span></div>
                 <div>Last delta: <span id="last-msg">--</span></div>
+                <div>Deltas/sec: <span id="deltas-per-sec">0</span></div>
             </div>
         </div>
         <div id="touch-hint">Touch and drag to move camera</div>
@@ -308,6 +309,7 @@
         const populationReadout = document.getElementById('population-readout');
         const connStatus = document.getElementById('conn-status');
         const lastMsg = document.getElementById('last-msg');
+        const deltasPerSec = document.getElementById('deltas-per-sec');
 
         // Detect mobile device
         const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || 
@@ -404,25 +406,246 @@
             }
         }, 1000);
         
+        // Store player ID from server
+        let playerId = null;
+        
         eventHandler.onHello = (payload) => {
             clearInterval(connectionCheckInterval);
-            connStatus.textContent = `Connected (${payload.gridNumX || '?'}×${payload.gridNumY || '?'})`;
+            playerId = payload.playerId || null;
+            connStatus.textContent = `Connected (${payload.gridNumX || '?'}×${payload.gridNumY || '?'})${playerId ? ` [${playerId}]` : ''}`;
             connStatus.style.color = '#74f5c0';
             lastMsg.textContent = 'Snapshot received';
+            
+            // Send initial player status after a short delay to ensure camera is initialized
+            setTimeout(() => {
+                sendPlayerStatusUpdate();
+            }, 100);
         };
 
+        // Enhanced grid visualization with occupied cell highlighting
+        const gridLines = new PIXI.Graphics();
+        gridLines.zIndex = 1;
         if (stage.tileContainer) {
-            const gridLines = new PIXI.Graphics();
-            gridLines.lineStyle(1, 0x0f2d46, 0.2);
-            for (let x = 0; x <= WORLD_PIXEL_WIDTH; x += GRID_SIZE) {
-                gridLines.moveTo(x, 0);
-                gridLines.lineTo(x, WORLD_PIXEL_HEIGHT);
-            }
-            for (let y = 0; y <= WORLD_PIXEL_HEIGHT; y += GRID_SIZE) {
-                gridLines.moveTo(0, y);
-                gridLines.lineTo(WORLD_PIXEL_WIDTH, y);
-            }
             stage.tileContainer.addChild(gridLines);
+        }
+        
+        // Grid occupancy visualization
+        const gridOccupancyGraphics = new PIXI.Graphics();
+        gridOccupancyGraphics.zIndex = 2;
+        if (stage.tileContainer) {
+            stage.tileContainer.addChild(gridOccupancyGraphics);
+        }
+        
+        function drawGridVisualization() {
+            // Clear previous drawings
+            gridLines.clear();
+            gridOccupancyGraphics.clear();
+            
+            // Draw grid lines (more visible)
+            gridLines.lineStyle(1, 0x4a90e2, 0.4);
+            const cameraViewRect = camera.viewPixelRect;
+            const startGridX = Math.max(0, Math.floor(cameraViewRect.x1 / GRID_SIZE) - 5);
+            const endGridX = Math.min(GRID_NUM_X, Math.ceil(cameraViewRect.x2 / GRID_SIZE) + 5);
+            const startGridY = Math.max(0, Math.floor(cameraViewRect.y1 / GRID_SIZE) - 5);
+            const endGridY = Math.min(GRID_NUM_Y, Math.ceil(cameraViewRect.y2 / GRID_SIZE) + 5);
+            
+            // Draw vertical lines
+            for (let gx = startGridX; gx <= endGridX; gx++) {
+                const x = gx * GRID_SIZE;
+                gridLines.moveTo(x, startGridY * GRID_SIZE);
+                gridLines.lineTo(x, endGridY * GRID_SIZE);
+            }
+            
+            // Draw horizontal lines
+            for (let gy = startGridY; gy <= endGridY; gy++) {
+                const y = gy * GRID_SIZE;
+                gridLines.moveTo(startGridX * GRID_SIZE, y);
+                gridLines.lineTo(endGridX * GRID_SIZE, y);
+            }
+            
+            // Track occupied cells by checking all objects
+            const cellOccupancy = new Map();
+            
+            // Get all dynamic objects and check their grid positions
+            const allDynamicObjects = manager.getDynamicObjects ? manager.getDynamicObjects() : [];
+            
+            // Check each object's grid position
+            for (let i = 0; i < allDynamicObjects.length; i++) {
+                const obj = allDynamicObjects[i];
+                if (!obj || !obj.id || typeof obj.x !== 'number' || typeof obj.y !== 'number') {
+                    continue;
+                }
+                
+                // Get grid position from object
+                const gridX = obj.x;
+                const gridY = obj.y;
+                
+                // Only check objects in visible area (with some margin)
+                const objPixelX = (gridX + 0.5) * GRID_SIZE;
+                const objPixelY = (gridY + 0.5) * GRID_SIZE;
+                
+                // Include objects slightly outside view for overlap detection
+                const margin = GRID_SIZE * 2;
+                if (objPixelX < cameraViewRect.x1 - margin || objPixelX > cameraViewRect.x2 + margin ||
+                    objPixelY < cameraViewRect.y1 - margin || objPixelY > cameraViewRect.y2 + margin) {
+                    continue;
+                }
+                
+                const cellKey = `${gridX},${gridY}`;
+                if (!cellOccupancy.has(cellKey)) {
+                    cellOccupancy.set(cellKey, []);
+                }
+                cellOccupancy.get(cellKey).push({
+                    id: obj.id,
+                    gridX: gridX,
+                    gridY: gridY
+                });
+            }
+            
+            // Also check dynamicVisibleRefs to catch any mismatches
+            const viewGridRect = camera.getGridRect();
+            if (viewGridRect && manager.dynamicVisibleRefs) {
+                const stride = camera.gridNumX;
+                const gridLeft = Math.max(0, viewGridRect.x);
+                const gridTop = Math.max(0, viewGridRect.y);
+                const gridRight = Math.min(stride - 1, gridLeft + viewGridRect.w - 1);
+                const gridBottom = Math.min(camera.gridNumY - 1, gridTop + viewGridRect.h - 1);
+                
+                for (let gridY = gridTop; gridY <= gridBottom; gridY++) {
+                    const rowOffset = gridY * stride;
+                    for (let gridX = gridLeft; gridX <= gridRight; gridX++) {
+                        const index = rowOffset + gridX;
+                        const obj = manager.dynamicVisibleRefs[index];
+                        if (obj && obj.id) {
+                            const cellKey = `${gridX},${gridY}`;
+                            
+                            // Check if object's actual grid position matches the ref index
+                            if (obj.x !== gridX || obj.y !== gridY) {
+                                console.warn(`MISMATCH: Object ${obj.id} in dynamicVisibleRefs[${index}] has grid pos [${obj.x}, ${obj.y}], but index suggests [${gridX}, ${gridY}]`);
+                            }
+                            
+                            if (!cellOccupancy.has(cellKey)) {
+                                cellOccupancy.set(cellKey, []);
+                            }
+                            // Check if this ID is already in the cell
+                            const existing = cellOccupancy.get(cellKey).find(e => e.id === obj.id);
+                            if (!existing) {
+                                cellOccupancy.get(cellKey).push({
+                                    id: obj.id,
+                                    gridX: gridX,
+                                    gridY: gridY,
+                                    fromRefs: true
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // Draw occupied cells and check for position offsets
+            let overlapCount = 0;
+            let offsetCount = 0;
+            for (const [cellKey, entities] of cellOccupancy.entries()) {
+                const [gridX, gridY] = cellKey.split(',').map(Number);
+                const x = gridX * GRID_SIZE;
+                const y = gridY * GRID_SIZE;
+                const expectedCenterX = (gridX + 0.5) * GRID_SIZE;
+                const expectedCenterY = (gridY + 0.5) * GRID_SIZE;
+                
+                // Get unique entity IDs (in case we counted the same entity twice)
+                const uniqueIds = [...new Set(entities.map(e => e.id))];
+                
+                // Check each entity for position offsets
+                for (const entity of entities) {
+                    // Find the actual object to check its offlineX/Y
+                    let obj = null;
+                    if (manager.dynamicVisibleRefs) {
+                        const index = gridY * camera.gridNumX + gridX;
+                        obj = manager.dynamicVisibleRefs[index];
+                        // Also check if object is in the objects array
+                        if (!obj || obj.id !== entity.id) {
+                            const allObjs = manager.getDynamicObjects ? manager.getDynamicObjects() : [];
+                            for (let i = 0; i < allObjs.length; i++) {
+                                if (allObjs[i] && allObjs[i].id === entity.id) {
+                                    obj = allObjs[i];
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    
+                    // Check if object's pixel position matches grid center
+                    if (obj && typeof obj.offlineX === 'number' && typeof obj.offlineY === 'number') {
+                        const offsetX = Math.abs(obj.offlineX - expectedCenterX);
+                        const offsetY = Math.abs(obj.offlineY - expectedCenterY);
+                        const maxOffset = GRID_SIZE * 0.4; // Allow up to 40% of grid size offset
+                        
+                        if (offsetX > maxOffset || offsetY > maxOffset) {
+                            offsetCount++;
+                            // Draw yellow highlight for position offset
+                            gridOccupancyGraphics.beginFill(0xffff00, 0.4);
+                            gridOccupancyGraphics.drawRect(x, y, GRID_SIZE, GRID_SIZE);
+                            gridOccupancyGraphics.endFill();
+                            
+                            // Draw line from grid center to actual position
+                            gridOccupancyGraphics.lineStyle(1, 0xffff00, 0.8);
+                            gridOccupancyGraphics.moveTo(expectedCenterX, expectedCenterY);
+                            gridOccupancyGraphics.lineTo(obj.offlineX, obj.offlineY);
+                            gridOccupancyGraphics.lineStyle(0);
+                            
+                            // Draw circle at actual position
+                            gridOccupancyGraphics.beginFill(0xffff00, 0.8);
+                            gridOccupancyGraphics.drawCircle(obj.offlineX, obj.offlineY, 2);
+                            gridOccupancyGraphics.endFill();
+                            
+                            // Log offset (throttled)
+                            // if (Math.random() < 0.05) {
+                            //     console.warn(`POSITION OFFSET: Entity ${entity.id} at grid [${gridX}, ${gridY}] has pixel pos (${obj.offlineX.toFixed(1)}, ${obj.offlineY.toFixed(1)}), expected (${expectedCenterX.toFixed(1)}, ${expectedCenterY.toFixed(1)}), offset: (${offsetX.toFixed(1)}, ${offsetY.toFixed(1)})`);
+                            //     console.warn(`Object x/y: [${obj.x}, ${obj.y}], gridX/gridY: [${obj.gridX}, ${obj.gridY}]`);
+                            // }
+                        }
+                    }
+                }
+                
+                if (uniqueIds.length === 1) {
+                    // Single entity - draw light green highlight (only if no offset)
+                    if (offsetCount === 0 || !entities.find(e => {
+                        const index = gridY * camera.gridNumX + gridX;
+                        const obj = manager.dynamicVisibleRefs ? manager.dynamicVisibleRefs[index] : null;
+                        return obj && obj.id === e.id && (
+                            Math.abs(obj.offlineX - expectedCenterX) > GRID_SIZE * 0.4 ||
+                            Math.abs(obj.offlineY - expectedCenterY) > GRID_SIZE * 0.4
+                        );
+                    })) {
+                        gridOccupancyGraphics.beginFill(0x00ff00, 0.15);
+                        gridOccupancyGraphics.drawRect(x, y, GRID_SIZE, GRID_SIZE);
+                        gridOccupancyGraphics.endFill();
+                    }
+                } else {
+                    // Multiple entities (OVERLAP!) - draw red highlight
+                    overlapCount++;
+                    gridOccupancyGraphics.beginFill(0xff0000, 0.6);
+                    gridOccupancyGraphics.drawRect(x, y, GRID_SIZE, GRID_SIZE);
+                    gridOccupancyGraphics.endFill();
+                    
+                    // Draw thick border to make it more obvious
+                    gridOccupancyGraphics.lineStyle(3, 0xff0000, 1.0);
+                    gridOccupancyGraphics.drawRect(x, y, GRID_SIZE, GRID_SIZE);
+                    gridOccupancyGraphics.lineStyle(0); // Reset
+                    
+                    // Log overlap for debugging (throttled to avoid spam)
+                    if (Math.random() < 0.01) {
+                        console.warn(`OVERLAP DETECTED at grid [${gridX}, ${gridY}]: ${uniqueIds.length} entities - IDs: ${uniqueIds.join(', ')}`);
+                        console.warn(`Entity details:`, entities);
+                    }
+                }
+            }
+            
+            // Display counts in console periodically
+            if ((overlapCount > 0 || offsetCount > 0) && Math.random() < 0.01) {
+                if (overlapCount > 0) console.warn(`Total overlaps: ${overlapCount} cells`);
+                if (offsetCount > 0) console.warn(`Total position offsets: ${offsetCount} entities`);
+            }
         }
 
         const cameraDebugRect = new PIXI.Graphics();
@@ -478,6 +701,7 @@
             return (((b0 << 24) >>> 0) | (b1 << 16) | (b2 << 8) | b3) >>> 0;
         }
 
+        
         function ensurePredictedState(id) {
             let state = predictedStates.get(id);
             if (!state) {
@@ -507,42 +731,94 @@
             predictedStates.delete(id);
         }
 
-        function updatePredictions(deltaMS) {
-            const dt = deltaMS / 1000;
-            if (dt <= 0) return;
-            for (const state of predictedStates.values()) {
-                if (!state || state.speed <= 0) continue;
-                // Match server's movement calculation exactly
-                const distance = state.speed * dt;
-                let dx = 0;
-                let dy = 0;
-                const diag = distance * Math.SQRT1_2;
-                switch (state.direction & 7) {
-                    case 0: dy -= distance; break;
-                    case 1: dx += diag; dy -= diag; break;
-                    case 2: dx += distance; break;
-                    case 3: dx += diag; dy += diag; break;
-                    case 4: dy += distance; break;
-                    case 5: dx -= diag; dy += diag; break;
-                    case 6: dx -= distance; break;
-                    case 7: dx -= diag; dy -= diag; break;
-                    default: break;
-                }
-                state.offlineX += dx;
-                state.offlineY += dy;
-                // Clamp to world bounds (matching server logic)
-                const maxPixelX = (GRID_NUM_X - 1) * GRID_SIZE;
-                const maxPixelY = (GRID_NUM_Y - 1) * GRID_SIZE;
-                if (state.offlineX < 0) state.offlineX = 0;
-                if (state.offlineY < 0) state.offlineY = 0;
-                if (state.offlineX > maxPixelX) state.offlineX = maxPixelX;
-                if (state.offlineY > maxPixelY) state.offlineY = maxPixelY;
+         /**
+         * Update offline position based on direction, speed, and delta time.
+         * @param {Object} obj - The object with direction, speed, offlineX, offlineY properties
+         * @param {number} dt - Delta time in milliseconds
+         */
+        function updateOfflinePosition(obj, dt) {
+            if (!obj || typeof obj.speed !== 'number' || obj.speed <= 0) {
+                return;
+            }
+
+            // Speed is in grids per second, multiply by grid size (32) to get pixels per second
+            // dt is in milliseconds, convert to seconds: dt / 1000
+            const pixelsPerSecond = obj.speed * GRID_SIZE; // speed * 32
+            const pixelsPerMS = pixelsPerSecond / 1000;
+            const distance = pixelsPerMS * dt;
+
+            // For diagonal movements, use sqrt(2) multiplier (same as Movement.js speedTiltMult)
+            // This makes diagonal movement cover more pixels while maintaining visual consistency
+            const diagDistance = distance * 1; // Approximately distance * 1.414
+
+            let dx = 0;
+            let dy = 0;
+
+            // Direction mapping (0-7):
+            // 0: UP, 1: UP-RIGHT, 2: RIGHT, 3: DOWN-RIGHT
+            // 4: DOWN, 5: DOWN-LEFT, 6: LEFT, 7: UP-LEFT
+            const dir = (obj.direction | 0) & 7;
+
+            switch (dir) {
+                case 0: // UP
+                    dy = -distance;
+                    break;
+                case 1: // UP-RIGHT
+                    dx = diagDistance;
+                    dy = -diagDistance;
+                    break;
+                case 2: // RIGHT
+                    dx = distance;
+                    break;
+                case 3: // DOWN-RIGHT
+                    dx = diagDistance;
+                    dy = diagDistance;
+                    break;
+                case 4: // DOWN
+                    dy = distance;
+                    break;
+                case 5: // DOWN-LEFT
+                    dx = -diagDistance;
+                    dy = diagDistance;
+                    break;
+                case 6: // LEFT
+                    dx = -distance;
+                    break;
+                case 7: // UP-LEFT
+                    dx = -diagDistance;
+                    dy = -diagDistance;
+                    break;
+                default:
+                    break;
+            }
+
+            // Update offline position
+            if (typeof obj.offlineX === 'number' && typeof obj.offlineY === 'number') {
+                obj.offlineX += dx;
+                obj.offlineY += dy;
             }
         }
 
         const begins = [dynamicLayer.begin ? dynamicLayer.begin.bind(dynamicLayer) : null].filter(Boolean);
         const ends = [dynamicLayer.end ? dynamicLayer.end.bind(dynamicLayer) : null].filter(Boolean);
         const hooks = [
+            // CRITICAL: offlineSyncHook must run FIRST to ensure positions are correct before rendering
+            function offlineSyncHook(obj, frameTime) {
+                if (!obj) return;
+
+                /// Smooth process
+                if(obj.oldX == obj.x && obj.oldY == obj.y && obj.speed > 0) {
+                    updateOfflinePosition(obj, frameTime);
+                }
+                else {
+                    const gridCenterX = (obj.x + 0.5) * GRID_SIZE;
+                    const gridCenterY = (obj.y + 0.5) * GRID_SIZE;
+                    obj.offlineX = gridCenterX;
+                    obj.offlineY = gridCenterY;
+                    obj.oldX = obj.x;
+                    obj.oldY = obj.y;
+                }
+            },
             function animationHook(obj, frameTime) {
                 if (!obj || !Array.isArray(obj.boundAnimations)) return;
                 for (let idx = 0; idx < obj.boundAnimations.length; idx++) {
@@ -550,36 +826,6 @@
                     if (anim && typeof anim.update === 'function') {
                         anim.update(frameTime);
                     }
-                }
-            },
-            function offlineSyncHook(obj) {
-                if (!obj) return;
-                const state = predictedStates.get(obj.id);
-                if (state) {
-                    // Sync all properties from predicted state (movement first)
-                    obj.offlineX = state.offlineX;
-                    obj.offlineY = state.offlineY;
-                    obj.x = state.gridX;
-                    obj.y = state.gridY;
-                    obj.gridX = state.gridX;
-                    obj.gridY = state.gridY;
-                    obj.direction = state.direction;
-                    obj.pose = state.pose;
-                    obj.speed = state.speed;
-                    // Sync appearance data if available in predicted state
-                    if (state.gender !== undefined) obj.gender = state.gender;
-                    if (state.skin !== undefined) obj.skin = state.skin;
-                    if (state.appr1 !== undefined) obj.appr1 = state.appr1;
-                    if (state.appr2 !== undefined) obj.appr2 = state.appr2;
-                    if (state.appr3 !== undefined) obj.appr3 = state.appr3;
-                    if (state.appr4 !== undefined) obj.appr4 = state.appr4;
-                    if (state.apprColor !== undefined) obj.apprColor = state.apprColor;
-                } else if (typeof obj.x === 'number' && typeof obj.y === 'number') {
-                    // Fallback: center on grid cell
-                    obj.offlineX = (obj.x + 0.5) * GRID_SIZE;
-                    obj.offlineY = (obj.y + 0.5) * GRID_SIZE;
-                    obj.gridX = obj.x;
-                    obj.gridY = obj.y;
                 }
             },
             function renderHook(obj) {
@@ -593,6 +839,13 @@
         cameraFrame.zIndex = 100;
         stage.app.stage.addChild(cameraFrame);
         stage.app.stage.sortChildren();
+        
+        // Debug graphics container for drawing debug lines (position differences)
+        const debugGraphics = new PIXI.Graphics();
+        debugGraphics.zIndex = 999;
+        if (stage.tileContainer) {
+            stage.tileContainer.addChild(debugGraphics);
+        }
 
         function updateCameraFrame() {
             const screen = stage.app.screen;
@@ -621,7 +874,7 @@
         window.addEventListener('keydown', (event) => { keys.add(event.code); });
         window.addEventListener('keyup', (event) => { keys.delete(event.code); });
 
-        const CAMERA_SPEED = 4;
+        const CAMERA_SPEED = 2; // Reduced from 4 to make camera movement slower
         function clamp(value, min, max) {
             return Math.max(min, Math.min(max, value));
         }
@@ -664,6 +917,8 @@
                 newY = clamp(newY, 0, WORLD_PIXEL_HEIGHT - CAMERA_VIEWPORT_HEIGHT);
                 
                 camera.setLocation(newX, newY);
+                // Send status update when camera moves via touch
+                sendPlayerStatusUpdate();
             }
         }
         
@@ -708,6 +963,59 @@
         let fpsFrames = 0;
         let fpsValue = 0;
         let lastTimestamp = performance.now();
+        
+        // Deltas per second tracking
+        let deltasReceived = 0;
+        let deltasPerSecond = 0;
+        let lastDeltasResetTime = performance.now();
+        
+        // Player status update tracking
+        let lastPlayerStatusSendTime = 0;
+        let lastViewGridPort = null;
+        const PLAYER_STATUS_UPDATE_INTERVAL = 500; // Send status every 500ms
+        const PLAYER_HEARTBEAT_INTERVAL = 5000; // Send heartbeat every 5 seconds
+        let lastHeartbeatTime = 0;
+        
+        // Function to send player status update
+        function sendPlayerStatusUpdate() {
+            if (!eventHandler || !camera || !camera.viewGridRect) return;
+            
+            const viewGridRect = camera.viewGridRect;
+            const viewGridPort = {
+                left: viewGridRect.x,
+                top: viewGridRect.y,
+                width: viewGridRect.w,
+                height: viewGridRect.h
+            };
+            
+            // Send if viewGridPort changed (at least 1 grid difference) or if it's the first time
+            const hasChanged = !lastViewGridPort ||
+                Math.abs(lastViewGridPort.left - viewGridPort.left) >= 1 ||
+                Math.abs(lastViewGridPort.top - viewGridPort.top) >= 1 ||
+                Math.abs(lastViewGridPort.width - viewGridPort.width) >= 1 ||
+                Math.abs(lastViewGridPort.height - viewGridPort.height) >= 1;
+            
+            if (hasChanged) {
+                eventHandler.sendPlayerStatus({
+                    cameraLocation: {
+                        x: camera.x,
+                        y: camera.y
+                    },
+                    viewGridPort: viewGridPort
+                });
+                lastViewGridPort = { ...viewGridPort };
+                lastPlayerStatusSendTime = performance.now();
+                // Debug: log viewGridPort updates
+                console.log(`[Client] Sent viewGridPort update: ${viewGridPort.left},${viewGridPort.top} ${viewGridPort.width}x${viewGridPort.height}`);
+            }
+        }
+        
+        // Function to send player heartbeat
+        function sendPlayerHeartbeat() {
+            if (!eventHandler) return;
+            eventHandler.sendPlayerHeartbeat();
+            lastHeartbeatTime = performance.now();
+        }
 
         stage.app.ticker.add((ticker) => {
             const deltaTime = ticker.deltaMS || 16.6667;
@@ -728,10 +1036,25 @@
 
             if (nextX !== camera.x || nextY !== camera.y) {
                 camera.setLocation(nextX, nextY);
+                // Send status update immediately when camera moves
+                sendPlayerStatusUpdate();
+            }
+            
+            // Send periodic status updates (even if camera didn't move, in case of other changes)
+            if (now - lastPlayerStatusSendTime >= PLAYER_STATUS_UPDATE_INTERVAL) {
+                sendPlayerStatusUpdate();
+            }
+            
+            // Send periodic heartbeat
+            if (now - lastHeartbeatTime >= PLAYER_HEARTBEAT_INTERVAL) {
+                sendPlayerHeartbeat();
             }
 
             const pending = eventHandler.drain();
             if (pending.length) {
+                // Track deltas received
+                deltasReceived += pending.length;
+                
                 for (const delta of pending) {
                     const { id, op, value } = delta;
                     if (!op) continue;
@@ -767,8 +1090,12 @@
                         state.appr4 = appr4;
                         state.apprColor = apprColor >>> 0;
                         // Initialize offline position at grid center
-                        state.offlineX = (gridX + 0.5) * GRID_SIZE;
-                        state.offlineY = (gridY + 0.5) * GRID_SIZE;
+                        const centerX = (gridX + 0.5) * GRID_SIZE;
+                        const centerY = (gridY + 0.5) * GRID_SIZE;
+                        state.offlineX = centerX;
+                        state.offlineY = centerY;
+                        state.targetOfflineX = centerX;
+                        state.targetOfflineY = centerY;
                     } else if (opcode === 'r') {
                         removePredictedState(id);
                     } else if (opcode === 'u') {
@@ -778,24 +1105,26 @@
                                 const numeric = Number(value) >>> 0;
                                 const gridX = (numeric >>> 16) & 0xFFFF;
                                 const gridY = numeric & 0xFFFF;
-                                // Only adjust if grid position actually changed
-                                if (gridX !== state.gridX || gridY !== state.gridY) {
-                                    // Update grid position - pixel position (offlineX/offlineY) is in world coordinates
-                                    // and should NOT be adjusted when grid changes. The prediction system is already
-                                    // tracking the exact pixel position, so we keep it as-is for smooth diagonal movement.
-                                    state.gridX = gridX;
-                                    state.gridY = gridY;
-                                    // Only initialize pixel position if it doesn't exist or is invalid
-                                    if (state.offlineX === undefined || state.offlineY === undefined ||
-                                        state.offlineX < 0 || state.offlineY < 0 ||
-                                        state.offlineX > (GRID_NUM_X - 1) * GRID_SIZE ||
-                                        state.offlineY > (GRID_NUM_Y - 1) * GRID_SIZE) {
-                                        // Snap to center of new grid cell only if position is invalid
-                                        state.offlineX = (gridX + 0.5) * GRID_SIZE;
-                                        state.offlineY = (gridY + 0.5) * GRID_SIZE;
-                                    }
-                                    // Otherwise, keep the existing pixel position - it's already correct in world coordinates
-                                }
+                                // Always snap pixel position to grid center when grid position changes
+                                // Server uses grid-based movement only, so client must always match grid center
+                                // if (gridX !== state.gridX || gridY !== state.gridY) {
+                                //     state.gridX = gridX;
+                                //     state.gridY = gridY;
+                                //     // Always snap to exact center of grid cell
+                                //     state.offlineX = (gridX + 0.5) * GRID_SIZE;
+                                //     state.offlineY = (gridY + 0.5) * GRID_SIZE;
+                                // } else {
+                                //     // Even if grid hasn't changed, ensure pixel position matches grid center
+                                //     // This prevents drift from any client-side calculations
+                                //     const expectedX = (gridX + 0.5) * GRID_SIZE;
+                                //     const expectedY = (gridY + 0.5) * GRID_SIZE;
+                                //     if (Math.abs(state.offlineX - expectedX) > 0.1 || Math.abs(state.offlineY - expectedY) > 0.1) {
+                                //         state.offlineX = expectedX;
+                                //         state.offlineY = expectedY;
+                                //     }
+                                // }
+                                state.x = gridX;
+                                state.y = gridY;
                                 break;
                             }
                             case 'd':
@@ -805,14 +1134,13 @@
                                 state.pose = Number(value) & 0xFF;
                                 break;
                             case 's': {
-                                // Speed is in pixels per second (from server: gridSize * multiplier)
+                                // Speed is in grids per second (0 = stopped, 1 = walking, 2 = running)
                                 const speedValue = Number(value);
                                 state.speed = speedValue;
-                                // If speed becomes 0, snap to grid center to prevent drift
-                                if (speedValue === 0) {
-                                    state.offlineX = (state.gridX + 0.5) * GRID_SIZE;
-                                    state.offlineY = (state.gridY + 0.5) * GRID_SIZE;
-                                }
+                                // Always snap to grid center - server uses grid-based movement only
+                                // Client should never predict/interpolate movement
+                                state.offlineX = (state.gridX + 0.5) * GRID_SIZE;
+                                state.offlineY = (state.gridY + 0.5) * GRID_SIZE;
                                 break;
                             }
                             default:
@@ -823,8 +1151,18 @@
                 manager.apply(pending);
                 lastMsg.textContent = `${pending.length} deltas @ ${new Date().toLocaleTimeString()}`;
             }
+            
+            // Update deltas per second every second
+            const currentTime = performance.now();
+            const elapsedSinceLastReset = currentTime - lastDeltasResetTime;
+            if (elapsedSinceLastReset >= 1000) {
+                deltasPerSecond = Math.round((deltasReceived * 1000) / elapsedSinceLastReset);
+                deltasReceived = 0;
+                lastDeltasResetTime = currentTime;
+                deltasPerSec.textContent = deltasPerSecond;
+            }
 
-            updatePredictions(deltaTime);
+            //updatePredictions(deltaTime);
             manager.stepVisible(deltaTime, begins, hooks, ends);
 
             if (stage.tileContainer) {
@@ -832,6 +1170,9 @@
                 stage.tileContainer.x = Math.round(screen.width * 0.5 - (camera.viewPixelRect.x1 + camera.viewPixelRect.w * 0.5));
                 stage.tileContainer.y = Math.round(screen.height * 0.5 - (camera.viewPixelRect.y1 + camera.viewPixelRect.h * 0.5));
             }
+
+            // Update grid visualization
+            drawGridVisualization();
 
             cameraDebugRect.clear();
             cameraDebugRect.lineStyle(2, 0x00ff4a, 0.85);
@@ -843,6 +1184,48 @@
                 camera.viewPixelRect.h
             );
             cameraDebugRect.endFill();
+            
+            // Draw debug lines for objects with huge position differences
+            debugGraphics.clear();
+            
+            // Iterate through visible grid cells to find objects with debug lines
+            const viewGridRect = camera.getGridRect();
+            if (viewGridRect) {
+                const stride = camera.gridNumX;
+                const gridLeft = Math.max(0, viewGridRect.x);
+                const gridTop = Math.max(0, viewGridRect.y);
+                const gridRight = Math.min(stride - 1, gridLeft + viewGridRect.w - 1);
+                const gridBottom = Math.min(camera.gridNumY - 1, gridTop + viewGridRect.h - 1);
+                
+                for (let gridY = gridTop; gridY <= gridBottom; gridY++) {
+                    const rowOffset = gridY * stride;
+                    for (let gridX = gridLeft; gridX <= gridRight; gridX++) {
+                        const index = rowOffset + gridX;
+                        // Access dynamicVisibleRefs through the manager
+                        const obj = manager.dynamicVisibleRefs ? manager.dynamicVisibleRefs[index] : null;
+                        if (!obj || !obj.debugLine) continue;
+                        
+                        const { fromX, fromY, toX, toY } = obj.debugLine;
+                        
+                        // Since debugGraphics is in tileContainer which is already camera-transformed,
+                        // we can draw directly in world coordinates (pixel coordinates)
+                        // Draw line from newCenterX/Y (new position) to old offlineX/Y (old position)
+                        debugGraphics.lineStyle(2, 0xff0000, 0.8); // Red line for debug
+                        debugGraphics.moveTo(fromX, fromY);
+                        debugGraphics.lineTo(toX, toY);
+                        
+                        // Draw small circle at the start (new position - green)
+                        debugGraphics.beginFill(0xff0000, 0.6);
+                        debugGraphics.drawCircle(fromX, fromY, 3);
+                        debugGraphics.endFill();
+                        
+                        // Draw small circle at the end (old position - red)
+                        debugGraphics.beginFill(0x00ff00, 0.6);
+                        debugGraphics.drawCircle(toX, toY, 3);
+                        debugGraphics.endFill();
+                    }
+                }
+            }
 
             fpsAccumulator += deltaTime;
             fpsFrames += 1;

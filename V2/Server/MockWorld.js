@@ -8,13 +8,12 @@ class MockWorld extends EventEmitter {
         this.gridNumX = options.gridNumX || 512;
         this.gridNumY = options.gridNumY || 512;
         this.behaviorInterval = options.behaviorInterval || 1200;
+        this.updateInterval = options.updateInterval || 2000; // Default 2000ms timer for periodic updates
         this.grid = new Array(this.gridNumX * this.gridNumY).fill(0);
         this.entities = new Map();
         this.dynamicIdCounter = 65536;
         this.random = Math.random;
         this.characterGenerator = new CharacterRandomGenerator();
-
-        this.locationAccumulator = 0;
         this.movementInterval = null;
         this.behaviorTimer = null;
     }
@@ -47,17 +46,26 @@ class MockWorld extends EventEmitter {
 
     spawn(count, centerGX = Math.floor(this.gridNumX / 2), centerGY = Math.floor(this.gridNumY / 2), radiusX = 40, radiusY = 24) {
         const deltas = [];
-        for (let i = 0; i < count; i++) {
+        let attempts = 0;
+        const maxAttempts = count * 10; // Try up to 10x the count to find empty spaces
+        
+        for (let i = 0; i < count && attempts < maxAttempts; attempts++) {
             const gridX = Math.max(0, Math.min(this.gridNumX - 1, centerGX + Math.floor((this.random() * 2 - 1) * radiusX)));
             const gridY = Math.max(0, Math.min(this.gridNumY - 1, centerGY + Math.floor((this.random() * 2 - 1) * radiusY)));
             const index = gridY * this.gridNumX + gridX;
-            if (this.grid[index]) {
+            
+            // Double-check grid is empty before spawning
+            const existingId = this.grid[index];
+            if (existingId && existingId !== 0) {
+                // Grid is occupied, skip this attempt
                 continue;
             }
+            
             const config = this.characterGenerator.generateRandomCharacter({ fullEquipment: true });
             const character = this.characterGenerator.createCharacterFromConfig(`NPC_${gridX}_${gridY}_${Date.now()}_${i}`, config);
             const payload = this._buildInsertPayload(character, gridX, gridY);
             const id = this.dynamicIdCounter++;
+            
             // Convert Uint8Array to Array for JSON serialization (same as getSnapshot)
             deltas.push({ id, op: 'i0', value: Array.from(payload) });
             this.entities.set(id, {
@@ -66,20 +74,30 @@ class MockWorld extends EventEmitter {
                 gridY,
                 direction: 4,
                 pose: 0,
-                speed: 0,
+                speed: 0, // Grids per second: 0 = stopped, 1 = walking, 2 = running
                 speedMultiplier: 0,
-                offlineX: (gridX + 0.5) * this.gridSize,
-                offlineY: (gridY + 0.5) * this.gridSize,
                 gender: character.gender === 'female' ? 'f' : 'm',
                 skin: character.skin === 'yellow' ? 'y' : (character.skin === 'black' ? 'b' : 'w'),
                 appr1: character.appr1 >>> 0,
                 appr2: character.appr2 >>> 0,
                 appr3: character.appr3 >>> 0,
                 appr4: character.appr4 >>> 0,
-                apprColor: character.apprColor >>> 0
+                apprColor: character.apprColor >>> 0,
+                updateTimer: this.updateInterval, // Timer for periodic state updates
+                movementTimer: 0 // Accumulator for grid movement (in milliseconds)
             });
+            
+            // Set grid position atomically (should be empty at this point)
+            if (this.grid[index] && this.grid[index] !== 0) {
+                console.warn(`Race condition detected: grid[${index}] was set to ${this.grid[index]} while spawning entity ${id}`);
+                // Don't spawn here, try next iteration
+                this.entities.delete(id);
+                continue;
+            }
             this.grid[index] = id;
+            i++; // Only increment spawn counter on successful spawn
         }
+        
         if (deltas.length) {
             this.emit('delta', deltas);
         }
@@ -161,31 +179,43 @@ class MockWorld extends EventEmitter {
         if (this.entities.size === 0) return;
         const sampleSize = Math.max(1, Math.floor(this.entities.size * 0.25));
         const entries = Array.from(this.entities.values());
-        const deltas = [];
+        const charactersHavingDeltas = [];
+        
         for (let i = 0; i < sampleSize; i++) {
             const entity = entries[Math.floor(this.random() * entries.length)];
             if (!entity) continue;
+            const updatedFields = [];
+            
             const newDirection = Math.floor(this.random() * 8);
             if (newDirection !== entity.direction) {
                 entity.direction = newDirection;
-                deltas.push({ id: entity.id, op: 'ud', value: entity.direction });
+                updatedFields.push('d'); // direction
             }
+            
             const poseInfo = this._choosePose();
-            if (poseInfo.speedMultiplier > 0) {
-                const speedValue = poseInfo.speedMultiplier * this.gridSize;
-                entity.speed = speedValue;
+            // Convert speedMultiplier to grids per second: 1 = walking, 2+ = running
+            const gridSpeed = poseInfo.speedMultiplier > 0 ? Math.min(2, poseInfo.speedMultiplier) : 0;
+            if (entity.speed !== gridSpeed) {
+                entity.speed = gridSpeed;
                 entity.speedMultiplier = poseInfo.speedMultiplier;
-                deltas.push({ id: entity.id, op: 'us', value: speedValue });
-            } else if (entity.speed !== 0) {
-                entity.speed = 0;
-                entity.speedMultiplier = 0;
-                deltas.push({ id: entity.id, op: 'us', value: 0 });
+                updatedFields.push('s'); // speed
             }
-            entity.pose = poseInfo.value;
-            deltas.push({ id: entity.id, op: 'up', value: poseInfo.value });
+            
+            if (entity.pose !== poseInfo.value) {
+                entity.pose = poseInfo.value;
+                updatedFields.push('p'); // pose
+            }
+            
+            if (updatedFields.length > 0) {
+                charactersHavingDeltas.push({
+                    character: entity,
+                    updatedFields: updatedFields
+                });
+            }
         }
-        if (deltas.length) {
-            this.emit('delta', deltas);
+        
+        if (charactersHavingDeltas.length > 0) {
+            this.emit('charactersHavingDeltas', charactersHavingDeltas);
         }
     }
 
@@ -212,90 +242,424 @@ class MockWorld extends EventEmitter {
         return { value: 0, speedMultiplier: 0 };
     }
 
+
     _updateMovement(deltaMS) {
-        const dtSeconds = deltaMS / 1000;
-        if (dtSeconds <= 0) return;
-        const deltas = [];
-        const directionUpdates = [];
-        this.locationAccumulator += deltaMS;
+        if (deltaMS <= 0) return;
+        const charactersHavingDeltas = [];
+        const MOVEMENT_INTERVAL_MS = 1000; // 1 second = 1 grid movement cycle
+        
         for (const state of this.entities.values()) {
-            if (!state || state.speed <= 0) continue;
-            const previousIndex = state.gridY * this.gridNumX + state.gridX;
-            const distance = state.speed * dtSeconds;
-            let dx = 0;
-            let dy = 0;
-            const diag = distance * Math.SQRT1_2;
-            switch (state.direction & 7) {
-                case 0: dy -= distance; break;
-                case 1: dx += diag; dy -= diag; break;
-                case 2: dx += distance; break;
-                case 3: dx += diag; dy += diag; break;
-                case 4: dy += distance; break;
-                case 5: dx -= diag; dy += diag; break;
-                case 6: dx -= distance; break;
-                case 7: dx -= diag; dy -= diag; break;
+            if (!state) continue;
+            const updatedFields = [];
+            
+            // Initialize timers if not set
+            if (state.updateTimer === undefined) {
+                state.updateTimer = this.updateInterval;
             }
-            state.offlineX += dx;
-            state.offlineY += dy;
+            if (state.movementTimer === undefined) {
+                state.movementTimer = 0;
+            }
+            
+            // Decrement update timer (for periodic state updates)
+            state.updateTimer -= deltaMS;
+            const timerExpired = state.updateTimer <= 0;
+            
+            // If timer expired, reset it
+            if (timerExpired) {
+                state.updateTimer = this.updateInterval;
+            }
+            
+            // Grid-based movement: move 1 grid at a time based on speed
+            // Speed 1 = 1 grid per second (1000ms per grid)
+            // Speed 2 = 2 grids per second (500ms per grid)
+            if (state.speed > 0) {
+                const movementInterval = MOVEMENT_INTERVAL_MS / state.speed; // Time per grid movement
+                state.movementTimer += deltaMS;
+                
+                // Move one grid at a time until timer is exhausted
+                while (state.movementTimer >= movementInterval) {
+                    state.movementTimer -= movementInterval;
+                    
+                    // Store current position BEFORE any updates
+                    const currentGridX = state.gridX;
+                    const currentGridY = state.gridY;
+                    const currentIndex = currentGridY * this.gridNumX + currentGridX;
+                    
+                    // Verify the grid is consistent (defensive check)
+                    if (this.grid[currentIndex] !== state.id && this.grid[currentIndex] !== 0) {
+                        // Grid inconsistency detected - entity is not where it should be
+                        // This shouldn't happen, but if it does, fix it
+                        console.warn(`Grid inconsistency for entity ${state.id}: grid[${currentIndex}] = ${this.grid[currentIndex]}, expected ${state.id}`);
+                        // Clear the incorrect entry if it's a different entity
+                        if (this.grid[currentIndex] !== state.id) {
+                            this.grid[currentIndex] = 0;
+                        }
+                    }
+                    
+                    // Calculate movement delta based on direction (1 grid per move)
+                    const dir = state.direction & 7;
+                    let deltaGridX = 0;
+                    let deltaGridY = 0;
+                    
+                    switch (dir) {
+                        case 0: // UP
+                            deltaGridY = -1;
+                            break;
+                        case 1: // UP-RIGHT
+                            deltaGridX = 1;
+                            deltaGridY = -1;
+                            break;
+                        case 2: // RIGHT
+                            deltaGridX = 1;
+                            break;
+                        case 3: // DOWN-RIGHT
+                            deltaGridX = 1;
+                            deltaGridY = 1;
+                            break;
+                        case 4: // DOWN
+                            deltaGridY = 1;
+                            break;
+                        case 5: // DOWN-LEFT
+                            deltaGridX = -1;
+                            deltaGridY = 1;
+                            break;
+                        case 6: // LEFT
+                            deltaGridX = -1;
+                            break;
+                        case 7: // UP-LEFT
+                            deltaGridX = -1;
+                            deltaGridY = -1;
+                            break;
+                    }
+                    
+                    // Calculate new grid position
+                    let newGridX = currentGridX + deltaGridX;
+                    let newGridY = currentGridY + deltaGridY;
+                    
+                    // Clamp to world bounds
+                    newGridX = Math.max(0, Math.min(this.gridNumX - 1, newGridX));
+                    newGridY = Math.max(0, Math.min(this.gridNumY - 1, newGridY));
+                    
+                    // Check if new position is valid (not occupied and within bounds)
+                    if (newGridX !== currentGridX || newGridY !== currentGridY) {
+                        const newIndex = newGridY * this.gridNumX + newGridX;
+                        
+                        // Check if target grid is occupied
+                        const occupyingId = this.grid[newIndex];
+                        if (occupyingId && occupyingId !== 0 && occupyingId !== state.id) {
+                            // Collision: another entity is already there
+                            state.direction = (state.direction + 4) % 8;
+                            updatedFields.push('d'); // direction changed
+                            // Stop movement on collision
+                            state.speed = 0;
+                            state.speedMultiplier = 0;
+                            state.pose = 0;
+                            updatedFields.push('s'); // speed changed
+                            updatedFields.push('p'); // pose changed
+                            state.movementTimer = 0; // Reset timer when stopped
+                            break; // Stop trying to move
+                        } else {
+                            // Move to new position: clear old, set new, update state
+                            // Verify we own the current position before clearing it
+                            if (this.grid[currentIndex] !== state.id && this.grid[currentIndex] !== 0) {
+                                // Grid inconsistency - another entity is in our expected position
+                                console.warn(`Grid inconsistency: Entity ${state.id} at [${currentGridX}, ${currentGridY}] but grid[${currentIndex}] = ${this.grid[currentIndex]}`);
+                            }
+                            
+                            // Clear old position only if it's ours
+                            if (this.grid[currentIndex] === state.id) {
+                                this.grid[currentIndex] = 0;
+                            } else if (this.grid[currentIndex] !== 0) {
+                                // Clear it anyway to prevent corruption (another entity shouldn't be here)
+                                this.grid[currentIndex] = 0;
+                            }
+                            
+                            // Double-check new position is still empty before setting
+                            if (this.grid[newIndex] && this.grid[newIndex] !== 0 && this.grid[newIndex] !== state.id) {
+                                // Race condition detected - another entity moved here
+                                console.warn(`Race condition: Entity ${state.id} moving to [${newGridX}, ${newGridY}] but grid[${newIndex}] = ${this.grid[newIndex]}`);
+                                // Bounce instead of overwriting
+                                state.direction = (state.direction + 4) % 8;
+                                updatedFields.push('d');
+                                state.movementTimer = 0;
+                                break;
+                            }
+                            
+                            // Set new position
+                            this.grid[newIndex] = state.id;
+                            state.gridX = newGridX;
+                            state.gridY = newGridY;
+                            updatedFields.push('g'); // grid position changed
+                        }
+                    } else {
+                        // Hit boundary (clamped to same position), bounce
+                        state.direction = (state.direction + 4) % 8;
+                        updatedFields.push('d'); // direction changed
+                        state.movementTimer = 0; // Reset timer when bouncing
+                        break; // Stop trying to move
+                    }
+                }
+            } else {
+                // Not moving, reset movement timer
+                state.movementTimer = 0;
+            }
+            
+            // If timer expired, send all fields (complete state update)
+            if (timerExpired) {
+                // Add all updateable fields when timer expires to ensure complete state sync
+                if (!updatedFields.includes('g')) {
+                    updatedFields.push('g'); // grid position
+                }
+                if (!updatedFields.includes('d')) {
+                    updatedFields.push('d'); // direction
+                }
+                if (!updatedFields.includes('s')) {
+                    updatedFields.push('s'); // speed
+                }
+                if (!updatedFields.includes('p')) {
+                    updatedFields.push('p'); // pose
+                }
+            }
+            
+            // Add character to updates if there are any field changes or timer expired
+            if (updatedFields.length > 0) {
+                charactersHavingDeltas.push({
+                    character: state,
+                    updatedFields: updatedFields
+                });
+            }
+        }
+        
+        if (charactersHavingDeltas.length > 0) {
+            this.emit('charactersHavingDeltas', charactersHavingDeltas);
+        }
+    }
 
-            let bounced = false;
-            if (state.offlineX < 0) {
-                state.offlineX = 0;
-                bounced = true;
+    /**
+     * Get all entity IDs that are within the judging area for a viewGridPort
+     * @param {Object} viewGridPort - View grid port {left, top, width, height, right, bottom}
+     * @returns {Set} Set of entity IDs within the judging area
+     */
+    getEntitiesInJudgingArea(viewGridPort) {
+        if (!viewGridPort || !viewGridPort.width || !viewGridPort.height) {
+            return new Set();
+        }
+
+        // Expand viewport to 2x size (2*width x 2*height), centered on the viewport
+        // Viewport spans from left to (left + width - 1) inclusive
+        // Calculate viewport center precisely, then expand by viewport width/height on each side
+        
+        // Calculate viewport bounds (inclusive)
+        const viewportRight = viewGridPort.left + viewGridPort.width - 1;
+        const viewportBottom = viewGridPort.top + viewGridPort.height - 1;
+        
+        // Calculate viewport center (using average for precise centering)
+        const viewportCenterX = (viewGridPort.left + viewportRight) / 2;
+        const viewportCenterY = (viewGridPort.top + viewportBottom) / 2;
+        
+        // Judging area is exactly 2x viewport size
+        // Extend by viewport width on each side horizontally, viewport height on each side vertically
+        const judgingLeft = Math.floor(viewportCenterX - viewGridPort.width * 2);
+        const judgingTop = Math.floor(viewportCenterY - viewGridPort.height * 2);
+        const judgingRight = Math.floor(viewportCenterX + viewGridPort.width * 2 - 1);
+        const judgingBottom = Math.floor(viewportCenterY + viewGridPort.height * 2 - 1);
+        
+        // Clamp to world bounds
+        const left = Math.max(0, judgingLeft);
+        const right = Math.min(this.gridNumX - 1, judgingRight);
+        const top = Math.max(0, judgingTop);
+        const bottom = Math.min(this.gridNumY - 1, judgingBottom);
+
+        const entityIds = new Set();
+        for (const entity of this.entities.values()) {
+            if (!entity) continue;
+            // Check if entity is within judging area bounds (inclusive on both ends)
+            if (entity.gridX >= left && entity.gridX <= right && 
+                entity.gridY >= top && entity.gridY <= bottom) {
+                entityIds.add(entity.id);
             }
-            if (state.offlineY < 0) {
-                state.offlineY = 0;
-                bounced = true;
-            }
-            if (state.offlineX > (this.gridNumX - 1) * this.gridSize) {
-                state.offlineX = (this.gridNumX - 1) * this.gridSize;
-                bounced = true;
-            }
-            if (state.offlineY > (this.gridNumY - 1) * this.gridSize) {
-                state.offlineY = (this.gridNumY - 1) * this.gridSize;
-                bounced = true;
-            }
-            if (bounced) {
-                state.direction = (state.direction + 4) % 8;
-                directionUpdates.push({ id: state.id, op: 'ud', value: state.direction });
+        }
+        return entityIds;
+    }
+
+    /**
+     * Create a full insert delta (i0) for an entity
+     * @param {number} entityId - Entity ID
+     * @returns {Object|null} Insert delta object or null if entity not found
+     */
+    createInsertDeltaForEntity(entityId) {
+        const entity = this.entities.get(entityId);
+        if (!entity) return null;
+
+        // Build payload directly from entity data (same as getSnapshot)
+        const payload = new Uint8Array(21);
+        payload[0] = (entity.gridX >> 8) & 0xFF;
+        payload[1] = entity.gridX & 0xFF;
+        payload[2] = (entity.gridY >> 8) & 0xFF;
+        payload[3] = entity.gridY & 0xFF;
+        payload[4] = entity.gender.charCodeAt(0);
+        payload[5] = entity.skin.charCodeAt(0);
+        payload[6] = (entity.appr1 >> 8) & 0xFF;
+        payload[7] = entity.appr1 & 0xFF;
+        payload[8] = (entity.appr2 >> 8) & 0xFF;
+        payload[9] = entity.appr2 & 0xFF;
+        payload[10] = (entity.appr3 >> 8) & 0xFF;
+        payload[11] = entity.appr3 & 0xFF;
+        payload[12] = (entity.appr4 >> 8) & 0xFF;
+        payload[13] = entity.appr4 & 0xFF;
+        payload[14] = (entity.apprColor >>> 24) & 0xFF;
+        payload[15] = (entity.apprColor >>> 16) & 0xFF;
+        payload[16] = (entity.apprColor >>> 8) & 0xFF;
+        payload[17] = entity.apprColor & 0xFF;
+        payload[18] = entity.direction & 0xFF;
+        payload[19] = entity.pose & 0xFF;
+        payload[20] = entity.speed & 0xFF;
+        
+        return { id: entity.id, op: 'i0', value: Array.from(payload) };
+    }
+
+    /**
+     * Filter deltas for a specific player based on their viewGridPort
+     * Only includes deltas for entities that are within the expanded judging area
+     * The judging area is 2x the viewport size (2*width x 2*height), centered on the viewport
+     * @param {Array} deltas - Array of delta objects
+     * @param {Object} viewGridPort - View grid port {left, top, width, height, right, bottom}
+     * @param {number} [margin=2] - Margin parameter (deprecated, kept for compatibility but not used)
+     * @returns {Array} Filtered array of deltas
+     */
+    filterDeltasForPlayer(deltas, viewGridPort, margin = 2) {
+        if (!deltas || deltas.length === 0) {
+            return [];
+        }
+
+        if (!viewGridPort || !viewGridPort.width || !viewGridPort.height) {
+            // If viewGridPort is invalid, return all deltas (fallback)
+            return deltas;
+        }
+
+        // Expand viewport to 2x size (2*width x 2*height), centered on the viewport
+        // Viewport spans from left to (left + width - 1) inclusive
+        // Calculate viewport center precisely, then expand by viewport width/height on each side
+        
+        // Calculate viewport bounds (inclusive)
+        const viewportRight = viewGridPort.left + viewGridPort.width - 1;
+        const viewportBottom = viewGridPort.top + viewGridPort.height - 1;
+        
+        // Calculate viewport center (using average for precise centering)
+        const viewportCenterX = (viewGridPort.left + viewportRight) / 2;
+        const viewportCenterY = (viewGridPort.top + viewportBottom) / 2;
+        
+        // Judging area is exactly 2x viewport size
+        // Extend by viewport width on each side horizontally, viewport height on each side vertically
+        const judgingLeft = Math.floor(viewportCenterX - viewGridPort.width);
+        const judgingTop = Math.floor(viewportCenterY - viewGridPort.height);
+        const judgingRight = Math.floor(viewportCenterX + viewGridPort.width - 1);
+        const judgingBottom = Math.floor(viewportCenterY + viewGridPort.height - 1);
+        
+        // Clamp to world bounds
+        const left = Math.max(0, judgingLeft);
+        const right = Math.min(this.gridNumX - 1, judgingRight);
+        const top = Math.max(0, judgingTop);
+        const bottom = Math.min(this.gridNumY - 1, judgingBottom);
+
+        const filtered = [];
+
+        for (const delta of deltas) {
+            if (!delta || !delta.id) {
+                continue;
             }
 
-            const newGridX = Math.max(0, Math.min(this.gridNumX - 1, Math.floor(state.offlineX / this.gridSize)));
-            const newGridY = Math.max(0, Math.min(this.gridNumY - 1, Math.floor(state.offlineY / this.gridSize)));
-            if (newGridX !== state.gridX || newGridY !== state.gridY) {
-                const newIndex = newGridY * this.gridNumX + newGridX;
-                if (this.grid[newIndex]) {
-                    state.offlineX = (state.gridX + 0.5) * this.gridSize;
-                    state.offlineY = (state.gridY + 0.5) * this.gridSize;
-                    state.speed = 0;
-                    state.speedMultiplier = 0;
-                    state.pose = 0;
-                    deltas.push({ id: state.id, op: 'us', value: 0 });
-                    deltas.push({ id: state.id, op: 'up', value: 0 });
-                    const packed = (state.gridX << 16) | state.gridY;
-                    deltas.push({ id: state.id, op: 'ug', value: packed });
-                } else {
-                    this.grid[previousIndex] = 0;
-                    this.grid[newIndex] = state.id;
-                    state.gridX = newGridX;
-                    state.gridY = newGridY;
-                    const packed = (newGridX << 16) | newGridY;
-                    deltas.push({ id: state.id, op: 'ug', value: packed });
+            let gridX = null;
+            let gridY = null;
+
+            // Extract grid position based on operation type
+            switch (delta.op) {
+                case 'i0': {
+                    // Insert operation: value is array with gridX at [0,1] and gridY at [2,3]
+                    if (delta.value && Array.isArray(delta.value) && delta.value.length >= 4) {
+                        gridX = (delta.value[0] << 8) | delta.value[1];
+                        gridY = (delta.value[2] << 8) | delta.value[3];
+                    }
+                    break;
+                }
+                case 'ug': {
+                    // Update grid operation: value is packed (gridX << 16) | gridY
+                    if (typeof delta.value === 'number') {
+                        gridX = (delta.value >> 16) & 0xFFFF;
+                        gridY = delta.value & 0xFFFF;
+                    }
+                    break;
+                }
+                case 'ud':
+                case 'us':
+                case 'up': {
+                    // Update direction/speed/pose: need to get grid position from entity
+                    const entity = this.entities.get(delta.id);
+                    if (entity) {
+                        gridX = entity.gridX;
+                        gridY = entity.gridY;
+                    }
+                    break;
+                }
+                case 'r0': {
+                    // Remove operation: need to get grid position from entity before removal
+                    const entity = this.entities.get(delta.id);
+                    if (entity) {
+                        gridX = entity.gridX;
+                        gridY = entity.gridY;
+                    }
+                    break;
+                }
+                default: {
+                    // For unknown operations, try to get grid position from entity
+                    const entity = this.entities.get(delta.id);
+                    if (entity) {
+                        gridX = entity.gridX;
+                        gridY = entity.gridY;
+                    }
+                    break;
+                }
+            }
+
+            // If we couldn't extract grid position, include the delta (better safe than sorry)
+            if (gridX === null || gridY === null) {
+                filtered.push(delta);
+                continue;
+            }
+            
+            // Check if position is within judging area bounds
+            const positionInJudgingArea = (gridX >= left && gridX <= right && gridY >= top && gridY <= bottom);
+            
+            if (positionInJudgingArea) {
+                // Position from delta is in judging area, include it
+                filtered.push(delta);
+            } else {
+                // Position from delta is outside judging area
+                // However, check the entity's actual current position in case there's a timing issue
+                // This is important because:
+                // 1. Delta position might be slightly stale
+                // 2. Entity might have moved since delta was generated
+                // 3. Viewport might have shifted slightly
+                const entity = this.entities.get(delta.id);
+                if (entity) {
+                    const entityInJudgingArea = (entity.gridX >= left && entity.gridX <= right && 
+                                                  entity.gridY >= top && entity.gridY <= bottom);
+                    if (entityInJudgingArea) {
+                        // Entity's actual position is in judging area, include the delta
+                        // This prevents entities from disappearing when they're still in the judging area
+                        filtered.push(delta);
+                    } else if (delta.op === 'r0') {
+                        // Always include remove operations to ensure proper cleanup
+                        filtered.push(delta);
+                    }
+                } else if (delta.op === 'r0') {
+                    // Entity doesn't exist but this is a remove operation, include it
+                    filtered.push(delta);
                 }
             }
         }
-        if (this.locationAccumulator >= 100) {
-            this.locationAccumulator = 0;
-            for (const state of this.entities.values()) {
-                if (!state || state.speed <= 0) continue;
-                const packed = (state.gridX << 16) | state.gridY;
-                deltas.push({ id: state.id, op: 'ug', value: packed });
-            }
-        }
-        const bundle = deltas.concat(directionUpdates);
-        if (bundle.length) {
-            this.emit('delta', bundle);
-        }
+
+        return filtered;
     }
 }
 
