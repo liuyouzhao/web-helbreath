@@ -3,6 +3,9 @@ const WebSocket = require('ws');
 const MockWorld = require('./MockWorld');
 const PlayerManager = require('./PlayerManager');
 const PlayerConnections = require('./PlayerConnections');
+const EventFactory = require('./events/EventFactory');
+const DeltaProtocolBuilder = require('./network/DeltaProtocolBuilder');
+const SyncValidator = require('./SyncValidator');
 
 const PORT = 8088;
 
@@ -19,6 +22,15 @@ const wss = new WebSocket.Server({ server });
 
 const playerManager = new PlayerManager();
 const playerConnections = new PlayerConnections();
+const eventFactory = new EventFactory();
+const deltaProtocolBuilder = new DeltaProtocolBuilder();
+const syncValidator = new SyncValidator({
+    maxPositionDiff: 5, // 最大允许位置差距5个grids
+    validationInterval: 5000 // 每5秒验证一次
+});
+
+// 启动同步验证器
+syncValidator.start(world, playerManager);
 
 // Player ID counter
 let playerIdCounter = 1;
@@ -31,6 +43,7 @@ setInterval(() => {
         // Also remove players for stale connections
         staleConnections.forEach(playerId => {
             playerManager.removePlayer(playerId);
+            syncValidator.removeClientState(playerId);
         });
     }
     
@@ -38,6 +51,9 @@ setInterval(() => {
     if (stalePlayers.length > 0) {
         console.log(`[Server] Cleaned up ${stalePlayers.length} stale players`);
     }
+    
+    // Cleanup stale client states in sync validator
+    syncValidator.cleanupStaleClientStates(30 * 1000); // 30 seconds
 }, 30 * 1000); // Run cleanup every 30 seconds
 
 function broadcast(message) {
@@ -68,12 +84,14 @@ wss.on('connection', (ws, req) => {
         console.log(`[Server] Player ${playerId} disconnected`);
         playerConnections.deleteConnection(playerId);
         playerManager.removePlayer(playerId);
+        syncValidator.removeClientState(playerId);
     });
 
     ws.on('error', (error) => {
         console.error(`[Server] WebSocket error for player ${playerId}:`, error);
         playerConnections.deleteConnection(playerId);
         playerManager.removePlayer(playerId);
+        syncValidator.removeClientState(playerId);
     });
 
     ws.on('message', (msg) => {
@@ -134,8 +152,54 @@ wss.on('connection', (ws, req) => {
                             status.viewGridPort.height
                         );
                         
-                        // Viewport updated - no need to send inserts here
-                        // Inserts are only sent when new characters are spawned (handled in 'delta' event)
+                        // CRITICAL: When viewport changes, check for entities that newly entered judging area
+                        // and send their complete state update immediately to prevent sync issues
+                        // Note: We don't need to check for inserts - inserts are only sent when:
+                        // 1. New characters are spawned
+                        // 2. New player connects (initial snapshot)
+                        // If entity is in judging area, client should already have received insert
+                        if (oldViewGridPort && oldViewGridPort.width && oldViewGridPort.height) {
+                            const oldJudgingArea = world.getEntitiesInJudgingArea(oldViewGridPort);
+                            const newJudgingArea = world.getEntitiesInJudgingArea(status.viewGridPort);
+                            
+                            // Find entities that newly entered judging area
+                            const newlyEnteredEntities = [];
+                            for (const entityId of newJudgingArea) {
+                                if (!oldJudgingArea.has(entityId)) {
+                                    const entity = world.entities.get(entityId);
+                                    if (entity) {
+                                        // Send complete state update for entities that newly entered judging area
+                                        newlyEnteredEntities.push({
+                                            character: entity,
+                                            updatedFields: ['g', 'd', 's', 'p'] // Send all fields for complete sync
+                                        });
+                                    }
+                                }
+                            }
+                            
+                            // Send updates for newly entered entities
+                            if (newlyEnteredEntities.length > 0) {
+                                const updateEvents = eventFactory.createUpdateEventsFromCharacters(newlyEnteredEntities);
+                                for (const { character, updatedFields } of newlyEnteredEntities) {
+                                    const characterUpdateEvents = updateEvents.filter(event => event.objectId === character.id);
+                                    const deltas = deltaProtocolBuilder.buildDeltasFromEvents(characterUpdateEvents);
+                                    
+                                    if (deltas.length > 0) {
+                                        const connection = playerConnections.getConnection(playerId);
+                                        if (connection && connection.socket && connection.socket.readyState === WebSocket.OPEN) {
+                                            try {
+                                                connection.socket.send(JSON.stringify({
+                                                    type: 'delta',
+                                                    payload: deltas
+                                                }));
+                                            } catch (error) {
+                                                console.error(`[Server] Error sending viewport-change update to player ${playerId}:`, error);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                     // Update character if provided
                     if (status.character) {
@@ -145,6 +209,14 @@ wss.on('connection', (ws, req) => {
                     playerManager.updatePlayerStatus(playerId, status);
                     // Update heartbeat
                     playerConnections.updateHeartbeat(playerId);
+                }
+                break;
+            }
+            case 'syncState': {
+                // Handle client sync state update (for validation)
+                const { characters } = packet;
+                if (Array.isArray(characters)) {
+                    syncValidator.updateClientState(playerId, characters);
                 }
                 break;
             }
@@ -215,6 +287,9 @@ world.on('charactersHavingDeltas', (charactersHavingDeltas) => {
     const playerIds = playerConnections.getAllPlayerIds();
     if (playerIds.length === 0) return;
     
+    // 使用EventFactory从characters创建更新事件
+    const updateEvents = eventFactory.createUpdateEventsFromCharacters(charactersHavingDeltas);
+    
     // For each character that has deltas
     for (const { character, updatedFields } of charactersHavingDeltas) {
         if (!character || !character.id || !updatedFields || updatedFields.length === 0) continue;
@@ -232,41 +307,28 @@ world.on('charactersHavingDeltas', (charactersHavingDeltas) => {
                 continue; // Character not in this player's judging area
             }
             
-            // Build "u" delta events for all updated fields
-            const deltas = [];
-            for (const field of updatedFields) {
-                let value;
-                let op = 'u' + field;
-                
-                switch (field) {
-                    case 'g': // grid position
-                        value = (character.gridX << 16) | character.gridY;
-                        op = 'ug';
-                        break;
-                    case 'd': // direction
-                        value = character.direction;
-                        op = 'ud';
-                        break;
-                    case 's': // speed
-                        value = character.speed;
-                        op = 'us';
-                        break;
-                    case 'p': // pose
-                        value = character.pose;
-                        op = 'up';
-                        break;
-                    default:
-                        continue; // Skip unknown fields
-                }
-                
-                deltas.push({ id: character.id, op, value });
-            }
+            // 过滤出该character的更新事件
+            const characterUpdateEvents = updateEvents.filter(event => event.objectId === character.id);
+            
+            // 使用DeltaProtocolBuilder将事件转换为delta协议
+            const deltas = deltaProtocolBuilder.buildDeltasFromEvents(characterUpdateEvents);
             
             // Send deltas to player
             if (deltas.length > 0) {
                 const connection = playerConnections.getConnection(playerId);
                 if (connection && connection.socket && connection.socket.readyState === WebSocket.OPEN) {
                     try {
+                        // 检查是否有位置更新（用于调试）
+                        // const hasPositionUpdate = deltas.some(d => d.op === 'ug');
+                        // if (hasPositionUpdate) {
+                        //     const posDelta = deltas.find(d => d.op === 'ug');
+                        //     if (posDelta) {
+                        //         const gridX = (posDelta.value >>> 16) & 0xFFFF;
+                        //         const gridY = posDelta.value & 0xFFFF;
+                        //         console.debug(`[Server] 发送位置更新到 ${playerId}: entity=${character.id}, 位置=(${gridX}, ${gridY}), 当前服务端位置=(${character.gridX}, ${character.gridY})`);
+                        //     }
+                        // }
+                        
                         connection.socket.send(JSON.stringify({
                             type: 'delta',
                             payload: deltas

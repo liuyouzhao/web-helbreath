@@ -9,27 +9,150 @@ class GameVisibleObjectManager {
         this.staticObjects = []; // items on the ground
         this.options = options;
         this.movementSystem = new Movement(this.options);
+        
+        // 注册事件处理器
+        this._setupEventHandlers();
+        
+        // 为向后兼容的apply()方法缓存ProtocolHandler实例
+        this._protocolHandler = null;
     }
 
+    /**
+     * 设置事件处理器
+     * @private
+     */
+    _setupEventHandlers() {
+        // 动态对象事件
+        this.onDynamicObjectInsert = this._handleDynamicObjectInsert.bind(this);
+        this.onDynamicObjectUpdate = this._handleDynamicObjectUpdate.bind(this);
+        this.onDynamicObjectRemove = this._handleDynamicObjectRemove.bind(this);
+        
+        // 静态对象事件（预留）
+        this.onStaticObjectInsert = this._handleStaticObjectInsert.bind(this);
+        this.onStaticObjectUpdate = this._handleStaticObjectUpdate.bind(this);
+        this.onStaticObjectRemove = this._handleStaticObjectRemove.bind(this);
+        
+        // 特效对象事件（预留）
+        this.onEffectObjectInsert = this._handleEffectObjectInsert.bind(this);
+        this.onEffectObjectUpdate = this._handleEffectObjectUpdate.bind(this);
+        this.onEffectObjectRemove = this._handleEffectObjectRemove.bind(this);
+    }
+
+    /**
+     * 处理动态对象插入事件
+     * @param {DynamicObjectInsertEvent} event
+     * @private
+     */
+    _handleDynamicObjectInsert(event) {
+        this.insertVisible(event.objectId, event.payload);
+    }
+
+    /**
+     * 处理动态对象更新事件
+     * @param {DynamicObjectUpdateEvent} event
+     * @private
+     */
+    _handleDynamicObjectUpdate(event) {
+        this.updateVisible(event.objectId, event.fieldCode, event.value);
+    }
+
+    /**
+     * 处理动态对象移除事件
+     * @param {DynamicObjectRemoveEvent} event
+     * @private
+     */
+    _handleDynamicObjectRemove(event) {
+        this.removeVisible(event.objectId);
+    }
+
+    /**
+     * 处理静态对象插入事件（预留）
+     * @param {StaticObjectInsertEvent} event
+     * @private
+     */
+    _handleStaticObjectInsert(event) {
+        // reserved for future static object inserts
+    }
+
+    /**
+     * 处理静态对象更新事件（预留）
+     * @param {StaticObjectUpdateEvent} event
+     * @private
+     */
+    _handleStaticObjectUpdate(event) {
+        // reserved for future static object updates
+    }
+
+    /**
+     * 处理静态对象移除事件（预留）
+     * @param {StaticObjectRemoveEvent} event
+     * @private
+     */
+    _handleStaticObjectRemove(event) {
+        // reserved for future static object removes
+    }
+
+    /**
+     * 处理特效对象插入事件（预留）
+     * @param {EffectObjectInsertEvent} event
+     * @private
+     */
+    _handleEffectObjectInsert(event) {
+        // reserved for future effect object inserts
+    }
+
+    /**
+     * 处理特效对象更新事件（预留）
+     * @param {EffectObjectUpdateEvent} event
+     * @private
+     */
+    _handleEffectObjectUpdate(event) {
+        // reserved for future effect object updates
+    }
+
+    /**
+     * 处理特效对象移除事件（预留）
+     * @param {EffectObjectRemoveEvent} event
+     * @private
+     */
+    _handleEffectObjectRemove(event) {
+        // reserved for future effect object removes
+    }
+
+    /**
+     * 向后兼容：直接处理delta数组（已废弃，建议使用事件方式）
+     * @deprecated 使用事件系统代替，通过ProtocolHandler处理delta
+     */
     apply(deltaArray) {
         if (!Array.isArray(deltaArray) || deltaArray.length === 0) return;
 
-        for (let i = 0; i < deltaArray.length; i++) {
-            const delta = deltaArray[i];
-            if (!delta || delta.id === null || delta.id === undefined || !delta.op) continue;
-
-            const opCode = String(delta.op).charAt(0);
-            const fieldCode = String(delta.op).charAt(1) || null;
-            const value = this._normalizeInt(delta.value);
-
-            if (opCode === 'i') {
-                this.insertVisible(delta.id, delta.value);
-            } else if (opCode === 'r') {
-                this.removeVisible(delta.id);
-            } else if (opCode === 'u') {
-                this.updateVisible(delta.id, fieldCode, value);
+        // 延迟初始化ProtocolHandler（避免循环依赖）
+        if (!this._protocolHandler) {
+            // 浏览器环境：使用全局变量；Node环境：使用require
+            const ProtocolHandler = (typeof window !== 'undefined' && window.ProtocolHandler) || 
+                                    (typeof require !== 'undefined' && require('../network/ProtocolHandler'));
+            
+            if (!ProtocolHandler) {
+                console.error('[GameVisibleObjectManager] ProtocolHandler not found. Please include network scripts in HTML.');
+                return;
             }
+            
+            this._protocolHandler = new ProtocolHandler();
+            
+            // 注册事件处理器
+            this._protocolHandler.on('DynamicObjectInsert', this.onDynamicObjectInsert);
+            this._protocolHandler.on('DynamicObjectUpdate', this.onDynamicObjectUpdate);
+            this._protocolHandler.on('DynamicObjectRemove', this.onDynamicObjectRemove);
+            this._protocolHandler.on('StaticObjectInsert', this.onStaticObjectInsert);
+            this._protocolHandler.on('StaticObjectUpdate', this.onStaticObjectUpdate);
+            this._protocolHandler.on('StaticObjectRemove', this.onStaticObjectRemove);
+            this._protocolHandler.on('EffectObjectInsert', this.onEffectObjectInsert);
+            this._protocolHandler.on('EffectObjectUpdate', this.onEffectObjectUpdate);
+            this._protocolHandler.on('EffectObjectRemove', this.onEffectObjectRemove);
         }
+        
+        // 使用ProtocolHandler处理delta（协议解析逻辑已分离到DeltaProtocolParser）
+        this._protocolHandler.processDeltas(deltaArray);
     }
 
     stepVisible(frameTime, begins = [], hooks = [], ends = []) {
@@ -74,6 +197,10 @@ class GameVisibleObjectManager {
             case 'dynamic': {
                 if (index < 0) return;
                 if (!this.dynamicObjects[index]) {
+                    // 警告：尝试更新不存在的对象（可能是insert丢失或对象被移除）
+                    if (fieldCode === 'g') {
+                        console.warn(`[GameVisibleObjectManager] 尝试更新不存在对象的位置: id=${originalId}, index=${index}, fieldCode=${fieldCode}, value=${value}`);
+                    }
                     return;
                 }
                 this._updateDynamicField(this.dynamicObjects[index], fieldCode, value);
@@ -306,6 +433,8 @@ class GameVisibleObjectManager {
                 const newIndex = y * this.options.horizontalGrids + x;
 
                 const oldIndex = obj.y * this.options.horizontalGrids + obj.x;
+                
+                
                 if (this.dynamicVisibleRefs[oldIndex])
                     this.dynamicVisibleRefs[oldIndex] = null;
                
@@ -313,6 +442,17 @@ class GameVisibleObjectManager {
                 obj.oldY = obj.y;
                 obj.x = x;
                 obj.y = y;
+                // 同步更新gridX和gridY（保持一致性）
+                obj.gridX = x;
+                obj.gridY = y;
+                
+                // CRITICAL: 立即更新 offlineX/offlineY 到新的 grid center
+                // 这确保无论对象在视口内还是视口外，位置都会立即同步
+                // 不依赖 offlineSyncHook（它只在视口内执行）
+                const gridCenterX = (x + 0.5) * this.options.gridWidth;
+                const gridCenterY = (y + 0.5) * this.options.gridHeight;
+                obj.offlineX = gridCenterX;
+                obj.offlineY = gridCenterY;
 
                 this.dynamicVisibleRefs[newIndex] = obj;
                 break;

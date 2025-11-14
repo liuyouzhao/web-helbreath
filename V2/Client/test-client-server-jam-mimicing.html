@@ -305,6 +305,20 @@
 
     <!-- Network -->
     <script src="src/network/EventHandler.js"></script>
+    <!-- Network Protocol System -->
+    <script src="src/network/events/BaseEvent.js"></script>
+    <script src="src/network/events/DynamicObjectInsertEvent.js"></script>
+    <script src="src/network/events/DynamicObjectUpdateEvent.js"></script>
+    <script src="src/network/events/DynamicObjectRemoveEvent.js"></script>
+    <script src="src/network/events/StaticObjectInsertEvent.js"></script>
+    <script src="src/network/events/StaticObjectUpdateEvent.js"></script>
+    <script src="src/network/events/StaticObjectRemoveEvent.js"></script>
+    <script src="src/network/events/EffectObjectInsertEvent.js"></script>
+    <script src="src/network/events/EffectObjectUpdateEvent.js"></script>
+    <script src="src/network/events/EffectObjectRemoveEvent.js"></script>
+    <script src="src/network/EventDispatcher.js"></script>
+    <script src="src/network/DeltaProtocolParser.js"></script>
+    <script src="src/network/ProtocolHandler.js"></script>
 
     <!-- Drawers, systems and stage -->
     <script src="src/render/drawers/BodyDrawer.js"></script>
@@ -414,6 +428,16 @@
         connStatus.style.color = '#ffa500';
         
         const eventHandler = new EventHandler(wsUrl);
+        
+        // 设置重连恢复回调
+        eventHandler.onReconnect = () => {
+            console.info('[Client] Connection recovered, restoring heartbeat...');
+            // 恢复连接：重新发送心跳和状态
+            eventHandler.recoverConnection();
+            // 立即发送状态更新，确保服务器知道客户端的位置
+            // 注意：sendPlayerStatusUpdate 函数需要在后面定义后才能调用
+            // 这里会在游戏循环中自动处理
+        };
         
         // Monitor connection state
         let connectionCheckInterval = setInterval(() => {

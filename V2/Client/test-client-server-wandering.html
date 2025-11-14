@@ -279,6 +279,20 @@
 
     <!-- Network -->
     <script src="src/network/EventHandler.js"></script>
+    <!-- Network Protocol System -->
+    <script src="src/network/events/BaseEvent.js"></script>
+    <script src="src/network/events/DynamicObjectInsertEvent.js"></script>
+    <script src="src/network/events/DynamicObjectUpdateEvent.js"></script>
+    <script src="src/network/events/DynamicObjectRemoveEvent.js"></script>
+    <script src="src/network/events/StaticObjectInsertEvent.js"></script>
+    <script src="src/network/events/StaticObjectUpdateEvent.js"></script>
+    <script src="src/network/events/StaticObjectRemoveEvent.js"></script>
+    <script src="src/network/events/EffectObjectInsertEvent.js"></script>
+    <script src="src/network/events/EffectObjectUpdateEvent.js"></script>
+    <script src="src/network/events/EffectObjectRemoveEvent.js"></script>
+    <script src="src/network/EventDispatcher.js"></script>
+    <script src="src/network/DeltaProtocolParser.js"></script>
+    <script src="src/network/ProtocolHandler.js"></script>
 
     <!-- Drawers, systems and stage -->
     <script src="src/render/drawers/BodyDrawer.js"></script>
@@ -390,6 +404,7 @@
         
         const eventHandler = new EventHandler(wsUrl);
         
+        
         // Monitor connection state
         let connectionCheckInterval = setInterval(() => {
             if (eventHandler.socket) {
@@ -416,10 +431,22 @@
             connStatus.style.color = '#74f5c0';
             lastMsg.textContent = 'Snapshot received';
             
-            // Send initial player status after a short delay to ensure camera is initialized
-            setTimeout(() => {
-                sendPlayerStatusUpdate();
-            }, 100);
+            // 连接成功后立即发送状态更新
+            // 心跳已经在 EventHandler 的 open 事件中自动发送了
+            // 使用轮询方式确保 camera 已初始化后再发送状态
+            const sendInitialStatus = () => {
+                if (camera && camera.viewGridRect) {
+                    // 强制发送初始状态（即使 viewGridPort 没有变化）
+                    // 重置 lastViewGridPort 以确保一定会发送
+                    lastViewGridPort = null;
+                    sendPlayerStatusUpdate();
+                    console.info('[Client] Initial status sent after connection');
+                } else {
+                    // camera 还没准备好，100ms 后重试
+                    setTimeout(sendInitialStatus, 100);
+                }
+            };
+            setTimeout(sendInitialStatus, 100);
         };
 
         // Enhanced grid visualization with occupied cell highlighting
@@ -974,11 +1001,19 @@
         let lastViewGridPort = null;
         const PLAYER_STATUS_UPDATE_INTERVAL = 500; // Send status every 500ms
         const PLAYER_HEARTBEAT_INTERVAL = 5000; // Send heartbeat every 5 seconds
-        let lastHeartbeatTime = 0;
+        // 初始化为一个较早的时间，确保第一次检查就能通过，立即发送心跳
+        let lastHeartbeatTime = -PLAYER_HEARTBEAT_INTERVAL;
+        
+        // Sync state update tracking (for validation)
+        let lastSyncStateSendTime = 0;
+        const SYNC_STATE_UPDATE_INTERVAL = 3000; // Send sync state every 3 seconds
         
         // Function to send player status update
-        function sendPlayerStatusUpdate() {
-            if (!eventHandler || !camera || !camera.viewGridRect) return;
+        function sendPlayerStatusUpdate(force = false) {
+            if (!eventHandler || !camera || !camera.viewGridRect) {
+                console.debug('[Client] Cannot send status: eventHandler or camera not ready');
+                return;
+            }
             
             const viewGridRect = camera.viewGridRect;
             const viewGridPort = {
@@ -988,8 +1023,8 @@
                 height: viewGridRect.h
             };
             
-            // Send if viewGridPort changed (at least 1 grid difference) or if it's the first time
-            const hasChanged = !lastViewGridPort ||
+            // Send if viewGridPort changed (at least 1 grid difference) or if it's the first time or forced
+            const hasChanged = force || !lastViewGridPort ||
                 Math.abs(lastViewGridPort.left - viewGridPort.left) >= 1 ||
                 Math.abs(lastViewGridPort.top - viewGridPort.top) >= 1 ||
                 Math.abs(lastViewGridPort.width - viewGridPort.width) >= 1 ||
@@ -1006,7 +1041,7 @@
                 lastViewGridPort = { ...viewGridPort };
                 lastPlayerStatusSendTime = performance.now();
                 // Debug: log viewGridPort updates
-                console.log(`[Client] Sent viewGridPort update: ${viewGridPort.left},${viewGridPort.top} ${viewGridPort.width}x${viewGridPort.height}`);
+                console.log(`[Client] Sent viewGridPort update: ${viewGridPort.left},${viewGridPort.top} ${viewGridPort.width}x${viewGridPort.height}${force ? ' (forced)' : ''}`);
             }
         }
         
@@ -1016,6 +1051,45 @@
             eventHandler.sendPlayerHeartbeat();
             lastHeartbeatTime = performance.now();
         }
+        
+        // Function to send sync state (for validation)
+        function sendSyncState() {
+            if (!eventHandler || !manager) return;
+            
+            // Get all dynamic objects
+            const allDynamicObjects = manager.getDynamicObjects ? manager.getDynamicObjects() : [];
+            
+            // Extract character data (id, x, y) for validation
+            const characters = [];
+            for (let i = 0; i < allDynamicObjects.length; i++) {
+                const obj = allDynamicObjects[i];
+                if (obj && obj.id !== undefined && obj.id !== null && 
+                    typeof obj.x === 'number' && typeof obj.y === 'number') {
+                    characters.push({
+                        id: obj.id,
+                        x: obj.x,
+                        y: obj.y
+                    });
+                }
+            }
+            
+            // Send sync state to server
+            if (characters.length > 0) {
+                eventHandler.sendSyncState(characters);
+                lastSyncStateSendTime = performance.now();
+            }
+        }
+        
+        // 设置重连恢复回调（在函数定义之后）
+        eventHandler.onReconnect = () => {
+            console.info('[Client] Connection recovered, restoring heartbeat...');
+            // 恢复连接：重新发送心跳和状态
+            eventHandler.recoverConnection();
+            // 立即强制发送状态更新，确保服务器知道客户端的位置
+            setTimeout(() => {
+                sendPlayerStatusUpdate(true);
+            }, 100);
+        };
 
         stage.app.ticker.add((ticker) => {
             const deltaTime = ticker.deltaMS || 16.6667;
@@ -1050,6 +1124,7 @@
                 sendPlayerHeartbeat();
             }
 
+            // 先处理所有待处理的 delta，确保 dynamicObjects 是最新的
             const pending = eventHandler.drain();
             if (pending.length) {
                 // Track deltas received
@@ -1105,26 +1180,15 @@
                                 const numeric = Number(value) >>> 0;
                                 const gridX = (numeric >>> 16) & 0xFFFF;
                                 const gridY = numeric & 0xFFFF;
-                                // Always snap pixel position to grid center when grid position changes
-                                // Server uses grid-based movement only, so client must always match grid center
-                                // if (gridX !== state.gridX || gridY !== state.gridY) {
-                                //     state.gridX = gridX;
-                                //     state.gridY = gridY;
-                                //     // Always snap to exact center of grid cell
-                                //     state.offlineX = (gridX + 0.5) * GRID_SIZE;
-                                //     state.offlineY = (gridY + 0.5) * GRID_SIZE;
-                                // } else {
-                                //     // Even if grid hasn't changed, ensure pixel position matches grid center
-                                //     // This prevents drift from any client-side calculations
-                                //     const expectedX = (gridX + 0.5) * GRID_SIZE;
-                                //     const expectedY = (gridY + 0.5) * GRID_SIZE;
-                                //     if (Math.abs(state.offlineX - expectedX) > 0.1 || Math.abs(state.offlineY - expectedY) > 0.1) {
-                                //         state.offlineX = expectedX;
-                                //         state.offlineY = expectedY;
-                                //     }
-                                // }
+                                // 同步更新所有位置相关字段，保持一致性
+                                state.gridX = gridX;
+                                state.gridY = gridY;
                                 state.x = gridX;
                                 state.y = gridY;
+                                // Always snap pixel position to grid center when grid position changes
+                                // Server uses grid-based movement only, so client must always match grid center
+                                state.offlineX = (gridX + 0.5) * GRID_SIZE;
+                                state.offlineY = (gridY + 0.5) * GRID_SIZE;
                                 break;
                             }
                             case 'd':
@@ -1150,6 +1214,11 @@
                 }
                 manager.apply(pending);
                 lastMsg.textContent = `${pending.length} deltas @ ${new Date().toLocaleTimeString()}`;
+            }
+            
+            // 在处理完所有 delta 之后再发送 syncState，确保数据是最新的
+            if (now - lastSyncStateSendTime >= SYNC_STATE_UPDATE_INTERVAL) {
+                sendSyncState();
             }
             
             // Update deltas per second every second
