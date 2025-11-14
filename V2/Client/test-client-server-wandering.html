@@ -229,6 +229,7 @@
         </div>
         <div id="controls">
             <h3>🛰 Server Control</h3>
+            <button id="debug-toggle-btn" style="background: linear-gradient(135deg, #ff6b6b, #ee5a6f); margin-bottom: 12px; font-weight: bold;">🔴 Debug: OFF</button>
             <label for="spawn-count">Characters to spawn</label>
             <input type="number" id="spawn-count" value="1000" min="1" max="2000">
             <button id="spawn-btn">Spawn Characters</button>
@@ -449,6 +450,9 @@
             setTimeout(sendInitialStatus, 100);
         };
 
+        // Debug visualization toggle
+        let showDebugVisualization = false;
+        
         // Enhanced grid visualization with occupied cell highlighting
         const gridLines = new PIXI.Graphics();
         gridLines.zIndex = 1;
@@ -467,6 +471,11 @@
             // Clear previous drawings
             gridLines.clear();
             gridOccupancyGraphics.clear();
+            
+            // 如果 debug 关闭，直接返回
+            if (!showDebugVisualization) {
+                return;
+            }
             
             // Draw grid lines (more visible)
             gridLines.lineStyle(1, 0x4a90e2, 0.4);
@@ -835,13 +844,41 @@
 
                 /// Smooth process
                 if(obj.oldX == obj.x && obj.oldY == obj.y && obj.speed > 0) {
+                    // 位置没变，继续平滑移动
                     updateOfflinePosition(obj, frameTime);
                 }
                 else {
+                    // 位置改变了，平滑过渡到新的 grid center
                     const gridCenterX = (obj.x + 0.5) * GRID_SIZE;
                     const gridCenterY = (obj.y + 0.5) * GRID_SIZE;
-                    obj.offlineX = gridCenterX;
-                    obj.offlineY = gridCenterY;
+                    
+                    // 如果 offlineX/offlineY 还没有初始化，直接设置
+                    if (typeof obj.offlineX !== 'number' || typeof obj.offlineY !== 'number') {
+                        obj.offlineX = gridCenterX;
+                        obj.offlineY = gridCenterY;
+                    } else {
+                        // 平滑过渡到新位置，避免跳跃
+                        const dx = gridCenterX - obj.offlineX;
+                        const dy = gridCenterY - obj.offlineY;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+                        
+                        // 如果距离很小，直接设置（避免无限接近）
+                        if (distance < 0.5) {
+                            obj.offlineX = gridCenterX;
+                            obj.offlineY = gridCenterY;
+                        } else {
+                            // 快速逼近目标位置（使用较大的插值系数，快速收敛）
+                            // 根据距离调整插值速度，距离越远，插值越快
+                            const baseSpeed = 0.4; // 基础插值速度
+                            const distanceFactor = Math.min(1.0, distance / GRID_SIZE); // 距离因子
+                            const interpolationSpeed = baseSpeed + distanceFactor * 0.3; // 距离越远，速度越快
+                            const alpha = Math.min(1.0, interpolationSpeed * (frameTime / 16.67)); // 归一化到60fps
+                            
+                            obj.offlineX += dx * alpha;
+                            obj.offlineY += dy * alpha;
+                        }
+                    }
+                    
                     obj.oldX = obj.x;
                     obj.oldY = obj.y;
                 }
@@ -1243,55 +1280,60 @@
             // Update grid visualization
             drawGridVisualization();
 
+            // Camera debug rect
             cameraDebugRect.clear();
-            cameraDebugRect.lineStyle(2, 0x00ff4a, 0.85);
-            cameraDebugRect.beginFill(0x00ff4a, 0.08);
-            cameraDebugRect.drawRect(
-                camera.viewPixelRect.x1,
-                camera.viewPixelRect.y1,
-                camera.viewPixelRect.w,
-                camera.viewPixelRect.h
-            );
-            cameraDebugRect.endFill();
+            if (showDebugVisualization) {
+                cameraDebugRect.lineStyle(2, 0x00ff4a, 0.85);
+                cameraDebugRect.beginFill(0x00ff4a, 0.08);
+                cameraDebugRect.drawRect(
+                    camera.viewPixelRect.x1,
+                    camera.viewPixelRect.y1,
+                    camera.viewPixelRect.w,
+                    camera.viewPixelRect.h
+                );
+                cameraDebugRect.endFill();
+            }
             
             // Draw debug lines for objects with huge position differences
             debugGraphics.clear();
             
-            // Iterate through visible grid cells to find objects with debug lines
-            const viewGridRect = camera.getGridRect();
-            if (viewGridRect) {
-                const stride = camera.gridNumX;
-                const gridLeft = Math.max(0, viewGridRect.x);
-                const gridTop = Math.max(0, viewGridRect.y);
-                const gridRight = Math.min(stride - 1, gridLeft + viewGridRect.w - 1);
-                const gridBottom = Math.min(camera.gridNumY - 1, gridTop + viewGridRect.h - 1);
-                
-                for (let gridY = gridTop; gridY <= gridBottom; gridY++) {
-                    const rowOffset = gridY * stride;
-                    for (let gridX = gridLeft; gridX <= gridRight; gridX++) {
-                        const index = rowOffset + gridX;
-                        // Access dynamicVisibleRefs through the manager
-                        const obj = manager.dynamicVisibleRefs ? manager.dynamicVisibleRefs[index] : null;
-                        if (!obj || !obj.debugLine) continue;
-                        
-                        const { fromX, fromY, toX, toY } = obj.debugLine;
-                        
-                        // Since debugGraphics is in tileContainer which is already camera-transformed,
-                        // we can draw directly in world coordinates (pixel coordinates)
-                        // Draw line from newCenterX/Y (new position) to old offlineX/Y (old position)
-                        debugGraphics.lineStyle(2, 0xff0000, 0.8); // Red line for debug
-                        debugGraphics.moveTo(fromX, fromY);
-                        debugGraphics.lineTo(toX, toY);
-                        
-                        // Draw small circle at the start (new position - green)
-                        debugGraphics.beginFill(0xff0000, 0.6);
-                        debugGraphics.drawCircle(fromX, fromY, 3);
-                        debugGraphics.endFill();
-                        
-                        // Draw small circle at the end (old position - red)
-                        debugGraphics.beginFill(0x00ff00, 0.6);
-                        debugGraphics.drawCircle(toX, toY, 3);
-                        debugGraphics.endFill();
+            if (showDebugVisualization) {
+                // Iterate through visible grid cells to find objects with debug lines
+                const viewGridRect = camera.getGridRect();
+                if (viewGridRect) {
+                    const stride = camera.gridNumX;
+                    const gridLeft = Math.max(0, viewGridRect.x);
+                    const gridTop = Math.max(0, viewGridRect.y);
+                    const gridRight = Math.min(stride - 1, gridLeft + viewGridRect.w - 1);
+                    const gridBottom = Math.min(camera.gridNumY - 1, gridTop + viewGridRect.h - 1);
+                    
+                    for (let gridY = gridTop; gridY <= gridBottom; gridY++) {
+                        const rowOffset = gridY * stride;
+                        for (let gridX = gridLeft; gridX <= gridRight; gridX++) {
+                            const index = rowOffset + gridX;
+                            // Access dynamicVisibleRefs through the manager
+                            const obj = manager.dynamicVisibleRefs ? manager.dynamicVisibleRefs[index] : null;
+                            if (!obj || !obj.debugLine) continue;
+                            
+                            const { fromX, fromY, toX, toY } = obj.debugLine;
+                            
+                            // Since debugGraphics is in tileContainer which is already camera-transformed,
+                            // we can draw directly in world coordinates (pixel coordinates)
+                            // Draw line from newCenterX/Y (new position) to old offlineX/Y (old position)
+                            debugGraphics.lineStyle(2, 0xff0000, 0.8); // Red line for debug
+                            debugGraphics.moveTo(fromX, fromY);
+                            debugGraphics.lineTo(toX, toY);
+                            
+                            // Draw small circle at the start (new position - green)
+                            debugGraphics.beginFill(0xff0000, 0.6);
+                            debugGraphics.drawCircle(fromX, fromY, 3);
+                            debugGraphics.endFill();
+                            
+                            // Draw small circle at the end (old position - red)
+                            debugGraphics.beginFill(0x00ff00, 0.6);
+                            debugGraphics.drawCircle(toX, toY, 3);
+                            debugGraphics.endFill();
+                        }
                     }
                 }
             }
@@ -1330,6 +1372,24 @@
                 radiusY
             });
         });
+        // Debug toggle button
+        const debugToggleBtn = document.getElementById('debug-toggle-btn');
+        debugToggleBtn.addEventListener('click', () => {
+            showDebugVisualization = !showDebugVisualization;
+            if (showDebugVisualization) {
+                debugToggleBtn.textContent = '🟢 Debug: ON';
+                debugToggleBtn.style.background = 'linear-gradient(135deg, #51cf66, #40c057)';
+            } else {
+                debugToggleBtn.textContent = '🔴 Debug: OFF';
+                debugToggleBtn.style.background = 'linear-gradient(135deg, #ff6b6b, #ee5a6f)';
+                // 清除所有 debug 绘制
+                gridLines.clear();
+                gridOccupancyGraphics.clear();
+                cameraDebugRect.clear();
+                debugGraphics.clear();
+            }
+        });
+        
         document.getElementById('start-btn').addEventListener('click', () => {
             eventHandler.sendCommand('start');
         });

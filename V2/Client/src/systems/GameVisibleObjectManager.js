@@ -162,8 +162,8 @@ class GameVisibleObjectManager {
         if (!stride) return;
         const gridLeft = Math.max(0, viewGridRect.x);
         const gridTop = Math.max(0, viewGridRect.y);
-        const gridRight = Math.min(stride - 1, gridLeft + viewGridRect.w - 1);
-        const gridBottom = Math.min(this.camera.gridNumY - 1, gridTop + viewGridRect.h - 1);
+        const gridRight = Math.min(stride - 1, gridLeft + viewGridRect.w);
+        const gridBottom = Math.min(this.camera.gridNumY - 1, gridTop + viewGridRect.h);
 
         for (const begin of begins) {
             if (begin) begin();
@@ -446,13 +446,23 @@ class GameVisibleObjectManager {
                 obj.gridX = x;
                 obj.gridY = y;
                 
-                // CRITICAL: 立即更新 offlineX/offlineY 到新的 grid center
-                // 这确保无论对象在视口内还是视口外，位置都会立即同步
-                // 不依赖 offlineSyncHook（它只在视口内执行）
-                const gridCenterX = (x + 0.5) * this.options.gridWidth;
-                const gridCenterY = (y + 0.5) * this.options.gridHeight;
-                obj.offlineX = gridCenterX;
-                obj.offlineY = gridCenterY;
+                // 检查新位置是否在视野内
+                const viewGridRect = this.camera ? this.camera.getGridRect() : null;
+                const isInViewport = viewGridRect && 
+                    x >= viewGridRect.x && 
+                    x < viewGridRect.x + viewGridRect.w &&
+                    y >= viewGridRect.y && 
+                    y < viewGridRect.y + viewGridRect.h;
+                
+                if (!isInViewport) {
+                    // 不在视野内，直接更新 offlineX/offlineY 到 grid center
+                    // 因为 offlineSyncHook 只在视野内的对象上执行
+                    const gridCenterX = (x + 0.5) * this.options.gridWidth;
+                    const gridCenterY = (y + 0.5) * this.options.gridHeight;
+                    obj.offlineX = gridCenterX;
+                    obj.offlineY = gridCenterY;
+                }
+                // 如果在视野内，让 offlineSyncHook 来处理平滑过渡，避免跳跃
 
                 this.dynamicVisibleRefs[newIndex] = obj;
                 break;
