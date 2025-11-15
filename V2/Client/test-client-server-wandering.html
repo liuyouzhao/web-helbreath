@@ -259,7 +259,9 @@
     <script src="src/systems/EquipmentsFrameMapper.js"></script>
     <script src="src/systems/CharacterRandomGenerator.js"></script>
     <script src="src/systems/Movement.js"></script>
-    <script src="src/systems/DynamicObject.js"></script>
+    <script src="src/systems/CharacterObject.js"></script>
+    <script src="src/systems/GameObjectMovementSystem.js"></script>
+    <script src="src/systems/GameObjectAnimationSystem.js"></script>
     <script src="src/entities/Character.js"></script>
     <script src="src/entities/EquipmentSystem.js"></script>
 
@@ -503,7 +505,7 @@
             const cellOccupancy = new Map();
             
             // Get all dynamic objects and check their grid positions
-            const allDynamicObjects = manager.getDynamicObjects ? manager.getDynamicObjects() : [];
+            const allDynamicObjects = manager.getCharacterObjects ? manager.getCharacterObjects() : [];
             
             // Check each object's grid position
             for (let i = 0; i < allDynamicObjects.length; i++) {
@@ -698,6 +700,13 @@
             camera
         );
 
+        // 初始化游戏对象系统
+        const movementSystem = new GameObjectMovementSystem({
+            gridWidth: GRID_SIZE,
+            gridHeight: GRID_SIZE
+        });
+        const animationSystem = new GameObjectAnimationSystem();
+
         const predictedStates = new Map();
 
         function toByteArray(value, expectedLen) {
@@ -838,59 +847,12 @@
         const begins = [dynamicLayer.begin ? dynamicLayer.begin.bind(dynamicLayer) : null].filter(Boolean);
         const ends = [dynamicLayer.end ? dynamicLayer.end.bind(dynamicLayer) : null].filter(Boolean);
         const hooks = [
-            // CRITICAL: offlineSyncHook must run FIRST to ensure positions are correct before rendering
-            function offlineSyncHook(obj, frameTime) {
-                if (!obj) return;
-
-                /// Smooth process
-                if(obj.oldX == obj.x && obj.oldY == obj.y && obj.speed > 0) {
-                    // 位置没变，继续平滑移动
-                    updateOfflinePosition(obj, frameTime);
-                }
-                else {
-                    // 位置改变了，平滑过渡到新的 grid center
-                    const gridCenterX = (obj.x + 0.5) * GRID_SIZE;
-                    const gridCenterY = (obj.y + 0.5) * GRID_SIZE;
-                    
-                    // 如果 offlineX/offlineY 还没有初始化，直接设置
-                    if (typeof obj.offlineX !== 'number' || typeof obj.offlineY !== 'number') {
-                        obj.offlineX = gridCenterX;
-                        obj.offlineY = gridCenterY;
-                    } else {
-                        // 平滑过渡到新位置，避免跳跃
-                        const dx = gridCenterX - obj.offlineX;
-                        const dy = gridCenterY - obj.offlineY;
-                        const distance = Math.sqrt(dx * dx + dy * dy);
-                        
-                        // 如果距离很小，直接设置（避免无限接近）
-                        if (distance < 0.5) {
-                            obj.offlineX = gridCenterX;
-                            obj.offlineY = gridCenterY;
-                        } else {
-                            // 快速逼近目标位置（使用较大的插值系数，快速收敛）
-                            // 根据距离调整插值速度，距离越远，插值越快
-                            const baseSpeed = 0.4; // 基础插值速度
-                            const distanceFactor = Math.min(1.0, distance / GRID_SIZE); // 距离因子
-                            const interpolationSpeed = baseSpeed + distanceFactor * 0.3; // 距离越远，速度越快
-                            const alpha = Math.min(1.0, interpolationSpeed * (frameTime / 16.67)); // 归一化到60fps
-                            
-                            obj.offlineX += dx * alpha;
-                            obj.offlineY += dy * alpha;
-                        }
-                    }
-                    
-                    obj.oldX = obj.x;
-                    obj.oldY = obj.y;
-                }
+            // CRITICAL: movement hook must run FIRST to ensure positions are correct before rendering
+            function movementHook(obj, frameTime) {
+                if (obj) movementSystem.updateCharacterMovement(obj, frameTime);
             },
             function animationHook(obj, frameTime) {
-                if (!obj || !Array.isArray(obj.boundAnimations)) return;
-                for (let idx = 0; idx < obj.boundAnimations.length; idx++) {
-                    const anim = obj.boundAnimations[idx];
-                    if (anim && typeof anim.update === 'function') {
-                        anim.update(frameTime);
-                    }
-                }
+                if (obj) animationSystem.updateCharacterAnimation(obj, frameTime);
             },
             function renderHook(obj) {
                 if (obj) dynamicLayer.render(obj);
@@ -1094,7 +1056,7 @@
             if (!eventHandler || !manager) return;
             
             // Get all dynamic objects
-            const allDynamicObjects = manager.getDynamicObjects ? manager.getDynamicObjects() : [];
+            const allDynamicObjects = manager.getCharacterObjects ? manager.getCharacterObjects() : [];
             
             // Extract character data (id, x, y) for validation
             const characters = [];
@@ -1249,7 +1211,7 @@
                         }
                     }
                 }
-                manager.apply(pending);
+                manager.onEvent(pending);
                 lastMsg.textContent = `${pending.length} deltas @ ${new Date().toLocaleTimeString()}`;
             }
             
@@ -1269,7 +1231,7 @@
             }
 
             //updatePredictions(deltaTime);
-            manager.stepVisible(deltaTime, begins, hooks, ends);
+            manager.onUpdate(deltaTime, begins, hooks, ends);
 
             if (stage.tileContainer) {
                 const screen = stage.app.screen;

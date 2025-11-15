@@ -1,4 +1,4 @@
-class DynamicObject {
+class CharacterObject {
     constructor() {
         this.id = 0;
         this.x = 0; //gridx
@@ -22,8 +22,11 @@ class DynamicObject {
     }
 }
 
-if (typeof module !== 'undefined' && module.exports) {
-    module.exports = DynamicObject;
+if (typeof window !== 'undefined') {
+    window.CharacterObject = CharacterObject;
 }
 
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = CharacterObject;
+}
 

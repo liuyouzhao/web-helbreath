@@ -1,10 +1,10 @@
 class GameVisibleObjectManager {
     constructor(camera, options) {
         this.camera = camera;
-        this.dynamicVisibleRefs = []; // Visible Area grid level indexes
+        this.characterVisibleRefs = []; // Visible Area grid level indexes
         this.staticVisibleRefs = [];
         this.effectVisibleRefs = [];
-        this.dynamicObjects = []; // characters
+        this.characterObjects = []; // characters
         this.effectObjects = [];  // effects
         this.staticObjects = []; // items on the ground
         this.options = options;
@@ -22,10 +22,10 @@ class GameVisibleObjectManager {
      * @private
      */
     _setupEventHandlers() {
-        // 动态对象事件
-        this.onDynamicObjectInsert = this._handleDynamicObjectInsert.bind(this);
-        this.onDynamicObjectUpdate = this._handleDynamicObjectUpdate.bind(this);
-        this.onDynamicObjectRemove = this._handleDynamicObjectRemove.bind(this);
+        // 角色对象事件
+        this.onCharacterObjectInsert = this._handleCharacterObjectInsert.bind(this);
+        this.onCharacterObjectUpdate = this._handleCharacterObjectUpdate.bind(this);
+        this.onCharacterObjectRemove = this._handleCharacterObjectRemove.bind(this);
         
         // 静态对象事件（预留）
         this.onStaticObjectInsert = this._handleStaticObjectInsert.bind(this);
@@ -39,30 +39,30 @@ class GameVisibleObjectManager {
     }
 
     /**
-     * 处理动态对象插入事件
-     * @param {DynamicObjectInsertEvent} event
+     * 处理角色对象插入事件
+     * @param {CharacterObjectInsertEvent} event
      * @private
      */
-    _handleDynamicObjectInsert(event) {
-        this.insertVisible(event.objectId, event.payload);
+    _handleCharacterObjectInsert(event) {
+        this._insertVisible(event.objectId, event.payload);
     }
 
     /**
-     * 处理动态对象更新事件
-     * @param {DynamicObjectUpdateEvent} event
+     * 处理角色对象更新事件
+     * @param {CharacterObjectUpdateEvent} event
      * @private
      */
-    _handleDynamicObjectUpdate(event) {
-        this.updateVisible(event.objectId, event.fieldCode, event.value);
+    _handleCharacterObjectUpdate(event) {
+        this._updateVisible(event.objectId, event.fieldCode, event.value);
     }
 
     /**
-     * 处理动态对象移除事件
-     * @param {DynamicObjectRemoveEvent} event
+     * 处理角色对象移除事件
+     * @param {CharacterObjectRemoveEvent} event
      * @private
      */
-    _handleDynamicObjectRemove(event) {
-        this.removeVisible(event.objectId);
+    _handleCharacterObjectRemove(event) {
+        this._removeVisible(event.objectId);
     }
 
     /**
@@ -120,10 +120,10 @@ class GameVisibleObjectManager {
     }
 
     /**
-     * 向后兼容：直接处理delta数组（已废弃，建议使用事件方式）
-     * @deprecated 使用事件系统代替，通过ProtocolHandler处理delta
+     * 处理事件更新（从服务器接收的delta数组）
+     * @param {Array} deltaArray - Delta数组
      */
-    apply(deltaArray) {
+    onEvent(deltaArray) {
         if (!Array.isArray(deltaArray) || deltaArray.length === 0) return;
 
         // 延迟初始化ProtocolHandler（避免循环依赖）
@@ -140,9 +140,9 @@ class GameVisibleObjectManager {
             this._protocolHandler = new ProtocolHandler();
             
             // 注册事件处理器
-            this._protocolHandler.on('DynamicObjectInsert', this.onDynamicObjectInsert);
-            this._protocolHandler.on('DynamicObjectUpdate', this.onDynamicObjectUpdate);
-            this._protocolHandler.on('DynamicObjectRemove', this.onDynamicObjectRemove);
+            this._protocolHandler.on('DynamicObjectInsert', this.onCharacterObjectInsert);
+            this._protocolHandler.on('DynamicObjectUpdate', this.onCharacterObjectUpdate);
+            this._protocolHandler.on('DynamicObjectRemove', this.onCharacterObjectRemove);
             this._protocolHandler.on('StaticObjectInsert', this.onStaticObjectInsert);
             this._protocolHandler.on('StaticObjectUpdate', this.onStaticObjectUpdate);
             this._protocolHandler.on('StaticObjectRemove', this.onStaticObjectRemove);
@@ -155,7 +155,14 @@ class GameVisibleObjectManager {
         this._protocolHandler.processDeltas(deltaArray);
     }
 
-    stepVisible(frameTime, begins = [], hooks = [], ends = []) {
+    /**
+     * 客户端更新方法（用于流畅运动、动画等）
+     * @param {number} frameTime - 帧时间
+     * @param {Array<Function>} begins - 开始回调函数数组
+     * @param {Array<Function>} hooks - 更新回调函数数组
+     * @param {Array<Function>} ends - 结束回调函数数组
+     */
+    onUpdate(frameTime, begins = [], hooks = [], ends = []) {
         const viewGridRect = this.camera.getGridRect();
         if (!viewGridRect) return;
         const stride = this.camera.gridNumX;
@@ -173,7 +180,7 @@ class GameVisibleObjectManager {
             const rowOffset = gridY * stride;
             for (let gridX = gridLeft; gridX <= gridRight; gridX++) {
                 const index = rowOffset + gridX;
-                const obj = this.dynamicVisibleRefs[index];
+                const obj = this.characterVisibleRefs[index];
                 for (const hook of hooks) {
                     if (hook) hook(obj, frameTime);
                 }
@@ -190,20 +197,21 @@ class GameVisibleObjectManager {
      * @param {number} originalId
      * @param {string|null} fieldCode
      * @param {number} value
+     * @private
      */
-    updateVisible(originalId, fieldCode, value) {
+    _updateVisible(originalId, fieldCode, value) {
         const { target, index } = this._resolveTargetAndIndex(originalId);
         switch (target) {
             case 'dynamic': {
                 if (index < 0) return;
-                if (!this.dynamicObjects[index]) {
+                if (!this.characterObjects[index]) {
                     // 警告：尝试更新不存在的对象（可能是insert丢失或对象被移除）
                     if (fieldCode === 'g') {
                         console.warn(`[GameVisibleObjectManager] 尝试更新不存在对象的位置: id=${originalId}, index=${index}, fieldCode=${fieldCode}, value=${value}`);
                     }
                     return;
                 }
-                this._updateDynamicField(this.dynamicObjects[index], fieldCode, value);
+                this._updateCharacterField(this.characterObjects[index], fieldCode, value);
                 break;
             }
             case 'static': {
@@ -223,16 +231,17 @@ class GameVisibleObjectManager {
      * Insert an object using original id and raw payload.
      * @param {number} originalId
      * @param {*} rawValue
+     * @private
      */
-    insertVisible(originalId, rawValue) {
+    _insertVisible(originalId, rawValue) {
         const { target, index } = this._resolveTargetAndIndex(originalId);
         switch (target) {
             case 'dynamic': {
                 if (index < 0) return;
-                if (!this.dynamicObjects[index]) {
-                    this.dynamicObjects[index] = new DynamicObject();
+                if (!this.characterObjects[index]) {
+                    this.characterObjects[index] = new CharacterObject();
                 }
-                const obj = this.dynamicObjects[index];
+                const obj = this.characterObjects[index];
                 obj.id = originalId;
 
                 // Parse 21-byte payload:
@@ -264,9 +273,9 @@ class GameVisibleObjectManager {
                 // Clear old grid reference if object was in a different cell
                 // This prevents objects from being referenced in multiple grid cells simultaneously
                 if (oldIndex >= 0 && oldIndex !== newIndex) {
-                    const oldRef = this.dynamicVisibleRefs[oldIndex];
+                    const oldRef = this.characterVisibleRefs[oldIndex];
                     if (oldRef && oldRef.id === obj.id) {
-                        this.dynamicVisibleRefs[oldIndex] = null;
+                        this.characterVisibleRefs[oldIndex] = null;
                     }
                 }
                 const oldGridX = obj.x;
@@ -307,7 +316,7 @@ class GameVisibleObjectManager {
                 obj.gridX = x;
                 obj.gridY = y;
 
-                this.dynamicVisibleRefs[newIndex] = obj;
+                this.characterVisibleRefs[newIndex] = obj;
                 break;
             }
             case 'static': {
@@ -326,15 +335,16 @@ class GameVisibleObjectManager {
     /**
      * Remove an object by original id (routes by type).
      * @param {number} originalId
+     * @private
      */
-    removeVisible(originalId) {
+    _removeVisible(originalId) {
         const { target, index } = this._resolveTargetAndIndex(originalId);
         switch (target) {
             case 'dynamic': {
-                if (index >= 0 && index < this.dynamicObjects.length) {
-                    const obj = this.dynamicObjects[index];
-                    this.dynamicVisibleRefs[obj.y * this.options.horizontalGrids + obj.x] = null;
-                    this.dynamicObjects[index] = null;
+                if (index >= 0 && index < this.characterObjects.length) {
+                    const obj = this.characterObjects[index];
+                    this.characterVisibleRefs[obj.y * this.options.horizontalGrids + obj.x] = null;
+                    this.characterObjects[index] = null;
                 }
                 break;
             }
@@ -424,7 +434,7 @@ class GameVisibleObjectManager {
         return (((b0 << 24) >>> 0) | (b1 << 16) | (b2 << 8) | b3) >>> 0;
     }
 
-    _updateDynamicField(obj, fieldCode, value) {
+    _updateCharacterField(obj, fieldCode, value) {
         if (!obj || !fieldCode) return;
         switch (fieldCode) {
             case 'g': {
@@ -435,8 +445,8 @@ class GameVisibleObjectManager {
                 const oldIndex = obj.y * this.options.horizontalGrids + obj.x;
                 
                 
-                if (this.dynamicVisibleRefs[oldIndex])
-                    this.dynamicVisibleRefs[oldIndex] = null;
+                if (this.characterVisibleRefs[oldIndex])
+                    this.characterVisibleRefs[oldIndex] = null;
                
                 obj.oldX = obj.x;
                 obj.oldY = obj.y;
@@ -464,7 +474,7 @@ class GameVisibleObjectManager {
                 }
                 // 如果在视野内，让 offlineSyncHook 来处理平滑过渡，避免跳跃
 
-                this.dynamicVisibleRefs[newIndex] = obj;
+                this.characterVisibleRefs[newIndex] = obj;
                 break;
             }
             case '1':
@@ -499,8 +509,12 @@ class GameVisibleObjectManager {
         }
     }
 
-    getDynamicObjects() {
-        return this.dynamicObjects;
+    /**
+     * 获取所有角色对象（向后兼容方法，测试用）
+     * @returns {Array<CharacterObject>}
+     */
+    getCharacterObjects() {
+        return this.characterObjects;
     }
 }
 
