@@ -37,6 +37,12 @@ class Particle {
         this.frameTime = 0;     // Time per frame (0 = no animation)
         this.maxFrames = 1;     // Number of frames in animation
         
+        // Effect frames sequence (for custom frame sequences)
+        this.frameFrom = 0;     // Start frame index
+        this.frameTo = 0;       // End frame index
+        this.frameReverse = false;  // Whether to play frames in reverse order (from > to)
+        this.useCustomFrames = false;  // Whether to use custom frame sequence
+        
         // Behavior modifiers
         this.fadeOut = false;   // Fade out over lifetime
         this.scaleStart = 1.0;  // Starting scale
@@ -68,6 +74,20 @@ class Particle {
         
         this.frameTime = config.frameTime || 0;
         this.maxFrames = config.maxFrames || 1;
+        
+        // Custom frame sequence
+        this.frameFrom = config.frameFrom !== undefined ? config.frameFrom : 0;
+        this.frameTo = config.frameTo !== undefined ? config.frameTo : 0;
+        this.frameReverse = config.frameReverse !== undefined ? config.frameReverse : false;
+        this.useCustomFrames = config.useCustomFrames || false;
+        
+        // If using custom frames, calculate maxFrames from frame range
+        if (this.useCustomFrames) {
+            // Calculate frame range (handle both forward and reverse)
+            const minFrame = Math.min(this.frameFrom, this.frameTo);
+            const maxFrame = Math.max(this.frameFrom, this.frameTo);
+            this.maxFrames = maxFrame - minFrame + 1;
+        }
         
         this.fadeOut = config.fadeOut || false;
         this.scaleStart = config.scaleStart !== undefined ? config.scaleStart : 1.0;
@@ -117,9 +137,60 @@ class Particle {
         
         // Update animation frame
         if (this.maxFrames > 1 && this.frameTime > 0) {
-            const frameProgress = (this.age % (this.frameTime * this.maxFrames)) / this.frameTime;
-            this.frame = Math.floor(frameProgress) % this.maxFrames;
+            if (this.useCustomFrames) {
+                // Use custom frame sequence with loop support
+                this._updateCustomFrameSequence();
+            } else {
+                // Use simple sequential frames (play once, no loop)
+                const frameProgress = this.age / this.frameTime;
+                const currentFrame = Math.floor(frameProgress);
+                
+                if (currentFrame >= this.maxFrames) {
+                    // Animation complete, particle should end
+                    this.frame = this.maxFrames - 1; // Stay on last frame
+                    this.active = false;
+                    return;
+                } else {
+                    this.frame = currentFrame;
+                }
+            }
         }
+    }
+    
+    /**
+     * Update custom frame sequence with reverse support
+     * Play animation once, then stop (no looping)
+     * @private
+     */
+    _updateCustomFrameSequence() {
+        const minFrame = Math.min(this.frameFrom, this.frameTo);
+        const maxFrame = Math.max(this.frameFrom, this.frameTo);
+        const frameRange = maxFrame - minFrame + 1;
+        const totalFrameTime = frameRange * this.frameTime;
+        
+        // Check if animation has completed
+        if (this.age >= totalFrameTime) {
+            // Animation complete, stay on last frame and end particle
+            this.frame = this.frameTo;
+            this.active = false;
+            return;
+        }
+        
+        // Calculate current frame progress (0 to frameRange-1)
+        const frameProgress = this.age / this.frameTime;
+        const currentFrameIndex = Math.floor(frameProgress);
+        const relativeFrame = Math.min(currentFrameIndex, frameRange - 1);
+        
+        if (this.frameReverse) {
+            // Reverse order: play from high to low (e.g., 14,13,12,11,10)
+            this.frame = this.frameFrom - relativeFrame;
+        } else {
+            // Forward order: play from low to high (e.g., 0,1,2,3)
+            this.frame = this.frameFrom + relativeFrame;
+        }
+        
+        // Ensure frame is within valid range
+        this.frame = Math.max(minFrame, Math.min(maxFrame, this.frame));
     }
     
     /**
@@ -137,6 +208,11 @@ class Particle {
         this.alpha = 1.0;
         this.scale = 1.0;
         this.rotation = 0;
+        this.frame = 0;
+        this.frameFrom = 0;
+        this.frameTo = 0;
+        this.frameReverse = false;
+        this.useCustomFrames = false;
     }
 }
 

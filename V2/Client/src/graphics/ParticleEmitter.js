@@ -30,6 +30,12 @@ class ParticleEmitter {
         this.frameTime = config.frameTime || 0;
         this.maxFrames = config.maxFrames || 1;
         
+        // Effect frames sequence (for custom frame sequences)
+        this.frameFrom = config.frameFrom !== undefined ? config.frameFrom : 0;
+        this.frameTo = config.frameTo !== undefined ? config.frameTo : 0;
+        this.frameReverse = config.frameReverse !== undefined ? config.frameReverse : false;
+        this.useCustomFrames = config.useCustomFrames || false;
+        
         // Emission mode
         this.mode = config.mode || 'burst';  // 'burst', 'continuous', 'cone', 'beam', 'ring', 'line'
         this.emissionRate = config.emissionRate || 10;  // Particles per second (for continuous mode)
@@ -88,7 +94,23 @@ class ParticleEmitter {
         // Calculate position and velocity based on pattern
         const particleConfig = this._calculateParticleConfig();
         
-        // Initialize particle
+        // Calculate minimum lifetime to play all animation frames
+        let particleLifetime = this.lifetime;
+        if (this.useCustomFrames) {
+            // Custom frame sequence: calculate duration based on frame range
+            const minFrame = Math.min(this.frameFrom, this.frameTo);
+            const maxFrame = Math.max(this.frameFrom, this.frameTo);
+            const frameRange = maxFrame - minFrame + 1;
+            const singleCycleDuration = frameRange * this.frameTime;
+            // Ensure lifetime covers at least one complete cycle
+            particleLifetime = Math.max(particleLifetime, singleCycleDuration);
+        } else if (this.maxFrames > 1 && this.frameTime > 0) {
+            // Simple sequential frames: ensure lifetime covers all frames
+            const animationDuration = this.frameTime * this.maxFrames;
+            particleLifetime = Math.max(particleLifetime, animationDuration);
+        }
+        
+        // Initialize particle with animation support
         particle.init({
             x: particleConfig.x,
             y: particleConfig.y,
@@ -96,13 +118,18 @@ class ParticleEmitter {
             vy: particleConfig.vy,
             ax: 0,
             ay: this.gravity,
-            lifetime: this.lifetime,
+            lifetime: particleLifetime,
             spriteIndex: this.spriteIndex,
             fadeOut: this.fadeOut,
             scaleStart: this.scale.start,
             scaleEnd: this.scale.end,
             frameTime: this.frameTime,
-            maxFrames: this.maxFrames
+            maxFrames: this.maxFrames,
+            frame: this.useCustomFrames ? this.frameFrom : 0,  // Start at frameFrom if custom, else 0
+            frameFrom: this.frameFrom,
+            frameTo: this.frameTo,
+            frameReverse: this.frameReverse,
+            useCustomFrames: this.useCustomFrames
         });
         
         this.particles.push(particle);
@@ -317,26 +344,68 @@ class ParticleEmitter {
 
 /**
  * Create emitter from preset configuration
+ * Automatically detects and configures animation sequences
+ * @param {string} presetName - Preset name
+ * @param {number} x - X position
+ * @param {number} y - Y position
+ * @param {number} spriteIndex - Sprite index
+ * @param {Object} [overrides] - Optional configuration overrides (e.g., { particleCount: 1 })
  */
-function createEmitterFromPreset(presetName, x, y, spriteIndex) {
+function createEmitterFromPreset(presetName, x, y, spriteIndex, overrides = {}) {
     const preset = getParticlePreset(presetName);
     if (!preset) {
         console.warn(`⚠️ Unknown particle preset: ${presetName}`);
         return null;
     }
     
+    // Get animation info from Sprite object
+    // Each Sprite has brushes array - particles will play through all frames sequentially
+    let frameTime = 0;
+    let maxFrames = 1;
+    
+    if (typeof window !== 'undefined' && window.EFFECTS_SPRITE_MANAGER) {
+        const sprite = window.EFFECTS_SPRITE_MANAGER.getSprite(spriteIndex);
+        if (sprite && sprite.brushes && sprite.brushes.length > 0) {
+            // Use brushes.length as the number of frames
+            maxFrames = sprite.brushes.length;
+            // If multiple frames, set frame time for animation (default 50ms per frame)
+            if (maxFrames > 1) {
+                frameTime = preset.frameTime !== undefined ? preset.frameTime : 50;
+            }
+        }
+    }
+    
+    // If preset has animation config, use it (preset takes precedence)
+    if (preset.frameTime !== undefined) {
+        frameTime = preset.frameTime;
+    }
+    if (preset.maxFrames !== undefined) {
+        maxFrames = preset.maxFrames;
+    }
+    
+    // Apply overrides (overrides take precedence over preset)
+    // Check if custom effect frames are provided
+    const useCustomFrames = overrides.useCustomFrames || 
+                            (overrides.frameFrom !== undefined && overrides.frameTo !== undefined);
+    
     return new ParticleEmitter({
         x: x,
         y: y,
         spriteIndex: spriteIndex,
-        particleCount: preset.particleCount,
-        lifetime: preset.lifetime,
-        speed: preset.speed,
-        angle: preset.angle,
-        gravity: preset.gravity,
-        fadeOut: preset.fadeOut,
-        scale: preset.scale,
-        mode: 'burst'
+        particleCount: overrides.particleCount !== undefined ? overrides.particleCount : preset.particleCount,
+        lifetime: overrides.lifetime !== undefined ? overrides.lifetime : preset.lifetime,
+        speed: overrides.speed !== undefined ? overrides.speed : preset.speed,
+        angle: overrides.angle !== undefined ? overrides.angle : preset.angle,
+        gravity: overrides.gravity !== undefined ? overrides.gravity : preset.gravity,
+        fadeOut: overrides.fadeOut !== undefined ? overrides.fadeOut : preset.fadeOut,
+        scale: overrides.scale !== undefined ? overrides.scale : preset.scale,
+        frameTime: overrides.frameTime !== undefined ? overrides.frameTime : frameTime,
+        maxFrames: overrides.maxFrames !== undefined ? overrides.maxFrames : maxFrames,
+        frameFrom: overrides.frameFrom !== undefined ? overrides.frameFrom : 0,
+        frameTo: overrides.frameTo !== undefined ? overrides.frameTo : 0,
+        frameReverse: overrides.frameReverse !== undefined ? overrides.frameReverse : false,
+        useCustomFrames: useCustomFrames,
+        mode: overrides.mode !== undefined ? overrides.mode : 'burst'
     });
 }
 

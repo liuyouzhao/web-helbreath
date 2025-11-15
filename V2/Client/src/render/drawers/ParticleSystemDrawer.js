@@ -4,8 +4,12 @@
  */
 class ParticleSystemDrawer {
     constructor() {
-        this.effectRenderer = window.EFFECT_RENDERER;
+        // Get effect renderer (may be set later, so check on each render)
         this.emitters = [];
+    }
+    
+    getEffectRenderer() {
+        return window.EFFECT_RENDERER || window.EFFECT_DRAWER;
     }
     addEmitter(emitter) {
         this.emitters.push(emitter);
@@ -29,18 +33,30 @@ class ParticleSystemDrawer {
         }
     }
     render(container) {
+        const effectRenderer = this.getEffectRenderer();
+        if (!effectRenderer) {
+            console.error('⚠️ ParticleSystemDrawer: EFFECT_RENDERER not found!');
+            return;
+        }
+        
         const allParticles = [];
         for (const emitter of this.emitters) {
             const particles = emitter.getParticles();
             allParticles.push(...particles);
         }
+        
+        if (allParticles.length === 0) {
+            // No particles to render (this is normal if no effects are active)
+            return;
+        }
+        
         allParticles.sort((a, b) => a.y - b.y);
         for (const particle of allParticles) {
-            this.effectRenderer.renderParticle(container, particle);
+            effectRenderer.renderParticle(container, particle);
         }
     }
-    createEffect(presetName, x, y, spriteIndex) {
-        const emitter = createEmitterFromPreset(presetName, x, y, spriteIndex);
+    createEffect(presetName, x, y, spriteIndex, overrides = {}) {
+        const emitter = createEmitterFromPreset(presetName, x, y, spriteIndex, overrides);
         if (emitter) {
             this.addEmitter(emitter);
         }

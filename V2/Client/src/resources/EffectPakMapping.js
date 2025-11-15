@@ -125,6 +125,13 @@ const EFFECT_ANIMATIONS = {
 };
 
 /**
+ * Note: Animation frames are stored in Sprite objects themselves.
+ * Each Sprite has a brushes array, and sprite.totalFrames = brushes.length.
+ * The particle system automatically detects and uses these frames for animation.
+ * No separate animation sequence mapping is needed.
+ */
+
+/**
  * Particle emitter presets
  * Defines how particles are emitted for different effect types
  */
@@ -300,5 +307,11 @@ function getEffectAnimation(animationType) {
  */
 function getParticlePreset(presetName) {
     return PARTICLE_PRESETS[presetName] || PARTICLE_PRESETS.MAGIC_EXPLOSION;
+}
+
+// Export PARTICLE_PRESETS and getEffectPakLoading to window for testing/debugging
+if (typeof window !== 'undefined') {
+    window.PARTICLE_PRESETS = PARTICLE_PRESETS;
+    window.getEffectPakLoading = getEffectPakLoading;
 }
 

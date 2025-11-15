@@ -134,7 +134,8 @@ class Sprite {
             
             // Cache frame textures from spritesheet
             for (let i = 0; i < this.brushes.length; i++) {
-                this.pixiFrameTextures[i] = this.pixiSpritesheet.textures[`frame_${i}`];
+                const frameKey = `frame_${i}`;
+                this.pixiFrameTextures[i] = this.pixiSpritesheet.textures[frameKey];
             }
         }
     }

@@ -52,6 +52,9 @@
             border-radius: 5px;
             z-index: 1000;
             max-width: 400px;
+            max-height: calc(100vh - 20px);
+            overflow-y: auto;
+            overflow-x: hidden;
         }
         
         button {
@@ -107,38 +110,58 @@
         <h3 style="margin-top: 0;">🎨 Effect System Test</h3>
         
         <div class="button-group">
-            <label>SPLASH PATTERNS (360°)</label>
-            <button id="criticalBtn">⚔️ Blood Spray</button>
-            <button id="fireBtn">🔥 Fire Explosion</button>
+            <label>EFFECT.PAK INDEX 0</label>
+            <button id="lightningSpotBtn">⚡ Lightning Spot</button>
+            <button id="spotLightBtn">💡 Spot Light</button>
         </div>
         
         <div class="button-group">
-            <label>DIRECTIONAL PATTERNS (Cone)</label>
-            <button id="slashBtn">⚔️ Weapon Slash</button>
-            <button id="iceBtn">❄️ Ice Cone</button>
+            <label>EFFECT.PAK INDEX 3</label>
+            <button id="fireExplosionBtn">🔥 Fire Explosion</button>
         </div>
         
         <div class="button-group">
-            <label>BEAM PATTERNS (Tight)</label>
-            <button id="beamBtn">⚡ Magic Beam</button>
-            <button id="lightningBtn">⚡ Lightning Bolt</button>
+            <label>EFFECT.PAK INDEX 4</label>
+            <button id="magicGlowBtn">✨ Magic Glow</button>
         </div>
         
         <div class="button-group">
-            <label>RING PATTERNS (Circular)</label>
-            <button id="ringBtn">💫 Ring Explosion</button>
+            <label>EFFECT.PAK INDEX 5 - Fire Bolt</label>
+            <button id="fireBoltUpBtn">⬆️ Fire Bolt Up</button>
+            <button id="fireBoltUpRightBtn">↗️ Fire Bolt Up Right</button>
+            <button id="fireBoltRightBtn">➡️ Fire Bolt Right</button>
+            <button id="fireBoltDownRightBtn">↘️ Fire Bolt Down Right</button>
+            <button id="fireBoltDownBtn">⬇️ Fire Bolt Down</button>
+            <button id="fireBoltDownLeftBtn">↙️ Fire Bolt Down Left</button>
+            <button id="fireBoltLeftBtn">⬅️ Fire Bolt Left</button>
+            <button id="fireBoltUpLeftBtn">↖️ Fire Bolt Up Left</button>
         </div>
         
         <div class="button-group">
-            <label>STRIP PATTERNS (Area)</label>
-            <button id="poisonBtn">☠️ Poison Cloud</button>
-            <button id="sparklesBtn">✨ Blinking Sparkles</button>
+            <label>EFFECT.PAK INDEX 6</label>
+            <button id="lightningStrikeGroundCircleBtn">⚡ Lightning Strike Ground Circle</button>
         </div>
         
         <div class="button-group">
-            <label>SPIRAL PATTERNS</label>
-            <button id="spiralBtn">🌀 Spiral Vortex</button>
-            <button id="healBtn">💚 Heal Spiral</button>
+            <label>EFFECT.PAK INDEX 7 - Arrow Flying</label>
+            <button id="arrowFlyingUpBtn">⬆️ Arrow Up</button>
+            <button id="arrowFlyingUpRightBtn">↗️ Arrow Up Right</button>
+            <button id="arrowFlyingRightBtn">➡️ Arrow Right</button>
+            <button id="arrowFlyingDownRightBtn">↘️ Arrow Down Right</button>
+            <button id="arrowFlyingDownBtn">⬇️ Arrow Down</button>
+            <button id="arrowFlyingDownLeftBtn">↙️ Arrow Down Left</button>
+            <button id="arrowFlyingLeftBtn">⬅️ Arrow Left</button>
+            <button id="arrowFlyingUpLeftBtn">↖️ Arrow Up Left</button>
+        </div>
+        
+        <div class="button-group">
+            <label>EFFECT.PAK INDEX 8</label>
+            <button id="metalStrikeSparkBtn">⚔️ Metal Strike Spark</button>
+        </div>
+        
+        <div class="button-group">
+            <label>EFFECT.PAK INDEX 9</label>
+            <button id="fireGroundBtn">🔥 Fire Ground</button>
         </div>
         
         <div class="button-group">
@@ -257,59 +280,111 @@
             }
             
             setupControls() {
-                // Splash patterns
-                document.getElementById('criticalBtn').addEventListener('click', () => {
-                    this.selectedEffect = 'blood';
+                // Effect.pak index 0 effects
+                document.getElementById('lightningSpotBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'lightningSpot';
                     this.createEffectAtCenter();
                 });
-                document.getElementById('fireBtn').addEventListener('click', () => {
-                    this.selectedEffect = 'fire';
-                    this.createEffectAtCenter();
-                });
-                
-                // Directional patterns
-                document.getElementById('slashBtn').addEventListener('click', () => {
-                    this.selectedEffect = 'slash';
-                    this.createEffectAtCenter();
-                });
-                document.getElementById('iceBtn').addEventListener('click', () => {
-                    this.selectedEffect = 'ice';
+                document.getElementById('spotLightBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'spotLight';
                     this.createEffectAtCenter();
                 });
                 
-                // Beam patterns
-                document.getElementById('beamBtn').addEventListener('click', () => {
-                    this.selectedEffect = 'beam';
-                    this.createEffectAtCenter();
-                });
-                document.getElementById('lightningBtn').addEventListener('click', () => {
-                    this.selectedEffect = 'lightning';
+                // Effect.pak index 3
+                document.getElementById('fireExplosionBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'fireExplosion';
                     this.createEffectAtCenter();
                 });
                 
-                // Ring patterns
-                document.getElementById('ringBtn').addEventListener('click', () => {
-                    this.selectedEffect = 'ring';
+                // Effect.pak index 4
+                document.getElementById('magicGlowBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'magicGlow';
                     this.createEffectAtCenter();
                 });
                 
-                // Strip patterns
-                document.getElementById('poisonBtn').addEventListener('click', () => {
-                    this.selectedEffect = 'poison';
+                // Effect.pak index 5 - Fire Bolt
+                document.getElementById('fireBoltUpBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'fireBoltUp';
                     this.createEffectAtCenter();
                 });
-                document.getElementById('sparklesBtn').addEventListener('click', () => {
-                    this.selectedEffect = 'sparkles';
+                document.getElementById('fireBoltUpRightBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'fireBoltUpRight';
+                    this.createEffectAtCenter();
+                });
+                document.getElementById('fireBoltRightBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'fireBoltRight';
+                    this.createEffectAtCenter();
+                });
+                document.getElementById('fireBoltDownRightBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'fireBoltDownRight';
+                    this.createEffectAtCenter();
+                });
+                document.getElementById('fireBoltDownBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'fireBoltDown';
+                    this.createEffectAtCenter();
+                });
+                document.getElementById('fireBoltDownLeftBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'fireBoltDownLeft';
+                    this.createEffectAtCenter();
+                });
+                document.getElementById('fireBoltLeftBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'fireBoltLeft';
+                    this.createEffectAtCenter();
+                });
+                document.getElementById('fireBoltUpLeftBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'fireBoltUpLeft';
                     this.createEffectAtCenter();
                 });
                 
-                // Spiral patterns
-                document.getElementById('spiralBtn').addEventListener('click', () => {
-                    this.selectedEffect = 'spiral';
+                // Effect.pak index 6
+                document.getElementById('lightningStrikeGroundCircleBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'lightningStrikeGroundCircle';
                     this.createEffectAtCenter();
                 });
-                document.getElementById('healBtn').addEventListener('click', () => {
-                    this.selectedEffect = 'heal';
+                
+                // Effect.pak index 7 - Arrow Flying
+                document.getElementById('arrowFlyingUpBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'arrowFlyingUp';
+                    this.createEffectAtCenter();
+                });
+                document.getElementById('arrowFlyingUpRightBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'arrowFlyingUpRight';
+                    this.createEffectAtCenter();
+                });
+                document.getElementById('arrowFlyingRightBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'arrowFlyingRight';
+                    this.createEffectAtCenter();
+                });
+                document.getElementById('arrowFlyingDownRightBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'arrowFlyingDownRight';
+                    this.createEffectAtCenter();
+                });
+                document.getElementById('arrowFlyingDownBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'arrowFlyingDown';
+                    this.createEffectAtCenter();
+                });
+                document.getElementById('arrowFlyingDownLeftBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'arrowFlyingDownLeft';
+                    this.createEffectAtCenter();
+                });
+                document.getElementById('arrowFlyingLeftBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'arrowFlyingLeft';
+                    this.createEffectAtCenter();
+                });
+                document.getElementById('arrowFlyingUpLeftBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'arrowFlyingUpLeft';
+                    this.createEffectAtCenter();
+                });
+                
+                // Effect.pak index 8
+                document.getElementById('metalStrikeSparkBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'metalStrikeSpark';
+                    this.createEffectAtCenter();
+                });
+                
+                // Effect.pak index 9
+                document.getElementById('fireGroundBtn').addEventListener('click', () => {
+                    this.selectedEffect = 'fireGround';
                     this.createEffectAtCenter();
                 });
                 
@@ -334,49 +409,89 @@
             
             createEffect(x, y) {
                 switch (this.selectedEffect) {
-                    // Splash patterns
-                    case 'blood':
-                        this.effectSystem.createCriticalStrike(x, y);
+                    // Effect.pak index 0 effects
+                    case 'lightningSpot':
+                        this.effectSystem.createEffectByKey('Lightning_Spot', x, y, { particleCount: 1 });
                         break;
-                    case 'fire':
-                        this.effectSystem.createMagicImpact(x, y, 'fire');
-                        break;
-                    
-                    // Directional patterns (cone)
-                    case 'slash':
-                        this.effectSystem.createCustomEffect('WEAPON_SLASH', x, y, 8, 'slash');
-                        break;
-                    case 'ice':
-                        this.effectSystem.createCustomEffect('WEAPON_SLASH', x, y, 21, 'ice-cone');
+                    case 'spotLight':
+                        this.effectSystem.createEffectByKey('Spot_Light', x, y, { particleCount: 1 });
                         break;
                     
-                    // Beam patterns
-                    case 'beam':
-                        this.effectSystem.createCustomEffect('MAGIC_BEAM', x, y, 2, 'magic-beam');
-                        break;
-                    case 'lightning':
-                        this.effectSystem.createCustomEffect('MAGIC_BEAM', x, y, 2, 'lightning-beam');
+                    // Effect.pak index 3
+                    case 'fireExplosion':
+                        this.effectSystem.createEffectByKey('Fire_Explosion', x, y, { particleCount: 1 });
                         break;
                     
-                    // Ring patterns
-                    case 'ring':
-                        this.effectSystem.createCustomEffect('RING_EXPLOSION', x, y, 1, 'ring');
+                    // Effect.pak index 4
+                    case 'magicGlow':
+                        this.effectSystem.createEffectByKey('Magic_Glow', x, y, { particleCount: 1 });
                         break;
                     
-                    // Strip patterns
-                    case 'poison':
-                        this.effectSystem.createPoisonCloud(x, y);
+                    // Effect.pak index 5 - Fire Bolt
+                    case 'fireBoltUp':
+                        this.effectSystem.createEffectByKey('Fire_Bolt_Up', x, y, { particleCount: 1 });
                         break;
-                    case 'sparkles':
-                        this.effectSystem.createCustomEffect('BLINKING_SPARKLES', x, y, 5, 'sparkles');
+                    case 'fireBoltUpRight':
+                        this.effectSystem.createEffectByKey('Fire_Bolt_Up_Right', x, y, { particleCount: 1 });
+                        break;
+                    case 'fireBoltRight':
+                        this.effectSystem.createEffectByKey('Fire_Bolt_Right', x, y, { particleCount: 1 });
+                        break;
+                    case 'fireBoltDownRight':
+                        this.effectSystem.createEffectByKey('Fire_Bolt_Down_Right', x, y, { particleCount: 1 });
+                        break;
+                    case 'fireBoltDown':
+                        this.effectSystem.createEffectByKey('Fire_Bolt_Down', x, y, { particleCount: 1 });
+                        break;
+                    case 'fireBoltDownLeft':
+                        this.effectSystem.createEffectByKey('Fire_Bolt_Down_Left', x, y, { particleCount: 1 });
+                        break;
+                    case 'fireBoltLeft':
+                        this.effectSystem.createEffectByKey('Fire_Bolt_Left', x, y, { particleCount: 1 });
+                        break;
+                    case 'fireBoltUpLeft':
+                        this.effectSystem.createEffectByKey('Fire_Bolt_Up_Left', x, y, { particleCount: 1 });
                         break;
                     
-                    // Spiral patterns
-                    case 'spiral':
-                        this.effectSystem.createCustomEffect('SPIRAL_VORTEX', x, y, 1, 'vortex');
+                    // Effect.pak index 6
+                    case 'lightningStrikeGroundCircle':
+                        this.effectSystem.createEffectByKey('Lightning_Strike_Ground_Circle', x, y, { particleCount: 1 });
                         break;
-                    case 'heal':
-                        this.effectSystem.createHealEffect(x, y);
+                    
+                    // Effect.pak index 7 - Arrow Flying
+                    case 'arrowFlyingUp':
+                        this.effectSystem.createEffectByKey('Arraw_Flying_Up', x, y, { particleCount: 1 });
+                        break;
+                    case 'arrowFlyingUpRight':
+                        this.effectSystem.createEffectByKey('Array_Flying_Up_Right', x, y, { particleCount: 1 });
+                        break;
+                    case 'arrowFlyingRight':
+                        this.effectSystem.createEffectByKey('Arraw_Flying_Right', x, y, { particleCount: 1 });
+                        break;
+                    case 'arrowFlyingDownRight':
+                        this.effectSystem.createEffectByKey('Array_Flying_Down_Right', x, y, { particleCount: 1 });
+                        break;
+                    case 'arrowFlyingDown':
+                        this.effectSystem.createEffectByKey('Array_Flying_Down', x, y, { particleCount: 1 });
+                        break;
+                    case 'arrowFlyingDownLeft':
+                        this.effectSystem.createEffectByKey('Array_Flying_Down_Left', x, y, { particleCount: 1 });
+                        break;
+                    case 'arrowFlyingLeft':
+                        this.effectSystem.createEffectByKey('Arraw_Flying_Left', x, y, { particleCount: 1 });
+                        break;
+                    case 'arrowFlyingUpLeft':
+                        this.effectSystem.createEffectByKey('Arraw_Flying_Up_Left', x, y, { particleCount: 1 });
+                        break;
+                    
+                    // Effect.pak index 8
+                    case 'metalStrikeSpark':
+                        this.effectSystem.createEffectByKey('Metal_Strike_Spark', x, y, { particleCount: 1 });
+                        break;
+                    
+                    // Effect.pak index 9
+                    case 'fireGround':
+                        this.effectSystem.createEffectByKey('Fire_Ground', x, y, { particleCount: 1 });
                         break;
                 }
             }

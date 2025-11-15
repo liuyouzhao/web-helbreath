@@ -19,23 +19,17 @@ class EffectsImagePool {
      * Load all effect PAK files
      */
     async loadAll() {
-        console.log('🎨 Loading effect sprites...');
-        
         const pakLoading = getEffectPakLoading();
-        let totalLoaded = 0;
         
         for (const config of pakLoading) {
             try {
                 await this.loadPak(config.pak, config.start, config.count, config.alpha);
-                totalLoaded += config.count;
-                console.log(`  ✅ ${config.pak}.pak: ${config.count} sprites (indices ${config.start}-${config.start + config.count - 1})`);
             } catch (error) {
-                console.error(`  ❌ Failed to load ${config.pak}.pak:`, error);
+                console.error(`Failed to load ${config.pak}.pak:`, error);
             }
         }
         
         this.loaded = true;
-        console.log(`✅ Loaded ${totalLoaded} effect sprites from ${pakLoading.length} PAK files`);
     }
     
     /**
@@ -63,7 +57,6 @@ class EffectsImagePool {
                 if (i >= pak.directory.length || 
                     !pak.directory[i] || 
                     pak.directory[i].blockStart === 0) {
-                    console.warn(`⚠️ Skipping empty slot at ${pakName}[${i}]`);
                     sprites.push(null);
                     continue;
                 }
@@ -76,6 +69,10 @@ class EffectsImagePool {
                 if (useAlpha && sprite.applyAlpha) {
                     sprite.applyAlpha();
                 }
+                
+                // Wait for sprite's processOriginal() to complete (async)
+                // This ensures pixiFrameTextures are ready for rendering
+                await sprite.processOriginal();
                 
                 const globalIndex = startIndex + i;
                 this.sprites.set(globalIndex, sprite);
@@ -175,6 +172,8 @@ class EffectsImagePool {
     
     /**
      * Get PixiJS texture by global index
+     * @param {number} index - Sprite index
+     * @returns {PIXI.Texture|null} - PixiJS texture or null if not found
      */
     getTexture(index) {
         if (typeof PIXI === 'undefined') {
@@ -195,6 +194,8 @@ class EffectsImagePool {
     
     /**
      * Get all textures for a range of indices
+     * @param {number} startIndex - Starting sprite index
+     * @param {number} count - Number of textures to get
      */
     getTextureRange(startIndex, count) {
         const textures = [];

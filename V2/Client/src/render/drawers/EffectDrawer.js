@@ -15,7 +15,20 @@ class EffectDrawer {
             blendMode = 'normal',
             zIndex = 0
         } = options;
-        const texture = this.spriteManager.getTexture(spriteIndex);
+        
+        // Get sprite object to access frame textures
+        const spriteObj = this.spriteManager.getSprite(spriteIndex);
+        let texture;
+        
+        if (spriteObj && spriteObj.pixiFrameTextures && spriteObj.pixiFrameTextures.length > 0) {
+            // Use frame-specific texture if available
+            const spriteFrame = frame % spriteObj.pixiFrameTextures.length;
+            texture = spriteObj.pixiFrameTextures[spriteFrame];
+        } else {
+            // Fallback to getTexture (for backward compatibility)
+            texture = this.spriteManager.getTexture(spriteIndex);
+        }
+        
         if (!texture) return;
         const sprite = window.PIXI_SPRITE_POOL.get();
         if (!sprite) return;
@@ -34,12 +47,28 @@ class EffectDrawer {
     }
     renderParticle(container, particle) {
         if (!particle.active) return;
+        
+        // Get sprite to determine frame count
+        const spriteObj = this.spriteManager.getSprite(particle.spriteIndex);
+        let frame = particle.frame;
+        
+        // If using custom frame sequence, frame is already set correctly (frameFrom to frameTo)
+        // Otherwise, use modulo to cycle through all frames
+        if (!particle.useCustomFrames && spriteObj && spriteObj.brushes && spriteObj.brushes.length > 0) {
+            frame = particle.frame % spriteObj.brushes.length;
+        }
+        
+        // Validate frame is within sprite's brush range
+        if (spriteObj && spriteObj.brushes && frame >= spriteObj.brushes.length) {
+            frame = spriteObj.brushes.length - 1;
+        }
+        
         this.render(
             container,
             particle.spriteIndex,
             particle.x,
             particle.y,
-            particle.frame,
+            frame,
             { alpha: particle.alpha, scale: particle.scale, rotation: particle.rotation, blendMode: 'add' }
         );
     }

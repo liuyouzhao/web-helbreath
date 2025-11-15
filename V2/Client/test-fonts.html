@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Helbreath - Font System Test</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            background: #1a1a1a;
+            color: #fff;
+            overflow: hidden;
+        }
+        
+        #gameCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        canvas {
+            display: block;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+        
+        #info-panel {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-family: 'Courier New', monospace;
+            max-width: 300px;
+            z-index: 1000;
+        }
+        
+        #controls {
+            position: fixed;
+            top: 10px;
+            left: 10px;
+            padding: 15px;
+            background: rgba(42, 42, 42, 0.9);
+            border: 2px solid #444;
+            border-radius: 5px;
+            z-index: 1000;
+            max-width: 400px;
+            max-height: calc(100vh - 20px);
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+        
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 14px;
+            width: 100%;
+        }
+        
+        button:hover {
+            background: #45a049;
+        }
+        
+        .button-group {
+            margin-bottom: 10px;
+        }
+        
+        .button-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #aaa;
+            font-size: 11px;
+        }
+        
+        .stat-line {
+            margin: 5px 0;
+        }
+        
+        .info-text {
+            color: #888;
+            font-size: 11px;
+            margin-top: 10px;
+        }
+        
+        input[type="text"] {
+            width: 100%;
+            padding: 8px;
+            margin: 5px 0;
+            background: #333;
+            color: #fff;
+            border: 1px solid #555;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        select {
+            width: 100%;
+            padding: 8px;
+            margin: 5px 0;
+            background: #333;
+            color: #fff;
+            border: 1px solid #555;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameCanvas"></div>
+    
+    <div id="info-panel">
+        <div class="stat-line">FPS: <span id="fps">0</span></div>
+        <div class="stat-line">Active Texts: <span id="text-count">0</span></div>
+        <div class="info-text">Click anywhere to create floating text!</div>
+    </div>
+    
+    <div id="controls">
+        <h3 style="margin-top: 0;">🎨 Font System Test</h3>
+        
+        <div class="button-group">
+            <label>Text Input</label>
+            <input type="text" id="textInput" value="Hello World!" placeholder="Enter text...">
+        </div>
+        
+        <div class="button-group">
+                <label>Font Style</label>
+                <select id="fontStyle">
+                    <option value="style1">Style 1 (Blocky)</option>
+                </select>
+        </div>
+        
+        <div class="button-group">
+            <label>Color</label>
+            <select id="textColor">
+                <option value="#FFFFFF">White</option>
+                <option value="#FF0000">Red</option>
+                <option value="#00FF00">Green</option>
+                <option value="#0000FF">Blue</option>
+                <option value="#FFFF00">Yellow</option>
+                <option value="#FF00FF">Magenta</option>
+                <option value="#00FFFF">Cyan</option>
+            </select>
+        </div>
+        
+        <div class="button-group">
+            <label>Direction</label>
+            <select id="textDirection">
+                <option value="up">Up</option>
+                <option value="down">Down</option>
+                <option value="left">Left</option>
+                <option value="right">Right</option>
+                <option value="none">None</option>
+            </select>
+        </div>
+        
+        <div class="button-group">
+            <label>Scale</label>
+            <input type="text" id="textScale" value="1.0" placeholder="1.0">
+        </div>
+        
+        <div class="button-group">
+            <label>Duration (ms)</label>
+            <input type="text" id="textDuration" value="2000" placeholder="2000">
+        </div>
+        
+        <div class="button-group">
+            <label>Move Duration (ms) - 0 = continuous</label>
+            <input type="text" id="textMoveDuration" value="0" placeholder="0">
+        </div>
+        
+        <div class="button-group">
+            <label>Stay Duration (ms) - after move</label>
+            <input type="text" id="textStayDuration" value="0" placeholder="0">
+        </div>
+        
+        <div class="button-group">
+            <button id="testBtn">✨ Test Text</button>
+            <button id="damageBtn">⚔️ Damage: -123</button>
+            <button id="healBtn">💚 Heal: +456</button>
+            <button id="emoteBtn">😊 Emote: Hello!</button>
+        </div>
+        
+        <div class="button-group">
+            <button id="clearBtn" style="background: #f44336;">🗑️ Clear All</button>
+        </div>
+    </div>
+
+    <!-- PixiJS Library -->
+    <script src="https://cdn.jsdelivr.net/npm/pixi.js@8/dist/pixi.min.js"></script>
+    
+    <!-- Core Systems -->
+    <script src="src/core/Constants.js"></script>
+    <script src="src/core/Utils.js"></script>
+    <script src="src/resources/PakLoader.js"></script>
+    
+    <!-- Graphics Systems -->
+    <script src="src/graphics/SpritePoolManager.js"></script>
+    <script src="src/graphics/Sprite.js"></script>
+    
+    <!-- Font System -->
+    <script src="src/resources/FontPakMapping.js"></script>
+    <script src="src/resources/FontImagePool.js"></script>
+    <script src="src/systems/FloatingTextSystem.js"></script>
+    <script src="src/render/drawers/FloatingTextDrawer.js"></script>
+
+    <script>
+        const SPRITE_POOL_MANAGER = new SpritePoolManager();
+        window.PIXI_SPRITE_POOL = {
+            get() {
+                return SPRITE_POOL_MANAGER.get('normal');
+            },
+            release(sprite) {
+                SPRITE_POOL_MANAGER.release(sprite, 'normal');
+            }
+        };
+        
+        class FontSystemTest {
+            constructor() {
+                this.app = new PIXI.Application();
+                this.pixiReady = false;
+                this.floatingTextSystem = window.FLOATING_TEXT_SYSTEM;
+                this.floatingTextDrawer = window.FLOATING_TEXT_DRAWER;
+                
+                this.lastTime = performance.now();
+                this.fps = 0;
+                this.frameCount = 0;
+                this.fpsTime = 0;
+            }
+            
+            async init() {
+                console.log('🎮 Initializing Font System Test...');
+                
+                // Initialize PAK loader
+                if (!window.PAK_LOADER) {
+                    window.PAK_LOADER = new PakLoader();
+                }
+                
+                // Initialize PixiJS
+                await this.app.init({
+                    width: window.innerWidth,
+                    height: window.innerHeight,
+                    backgroundColor: 0x1a1a1a,
+                    antialias: false
+                });
+                
+                document.getElementById('gameCanvas').appendChild(this.app.canvas);
+                
+                // Create main container
+                this.mainContainer = new PIXI.Container();
+                this.mainContainer.isPixiContainer = true;
+                this.app.stage.addChild(this.mainContainer);
+                
+                this.pixiReady = true;
+                
+                console.log('🎮 Loading fonts...');
+                
+                // Load fonts
+                await window.FONT_IMAGE_POOL.loadAll();
+                
+                // Initialize drawer
+                this.floatingTextDrawer.init();
+                
+                console.log('✅ Fonts loaded!');
+                
+                // Setup controls
+                this.setupControls();
+                
+                // Start render loop
+                this.app.ticker.add(() => this.render());
+                
+                console.log('✅ Font System Test ready!');
+            }
+            
+            setupControls() {
+                // Test button
+                document.getElementById('testBtn').addEventListener('click', () => {
+                    const text = document.getElementById('textInput').value || 'Hello World!';
+                    this.createTextAtCenter(text);
+                });
+                
+                // Damage button
+                document.getElementById('damageBtn').addEventListener('click', () => {
+                    this.createTextAtCenter('-123', {
+                        color: '#FF0000',
+                        direction: 'up'
+                    });
+                });
+                
+                // Heal button
+                document.getElementById('healBtn').addEventListener('click', () => {
+                    this.createTextAtCenter('+456', {
+                        color: '#00FF00',
+                        direction: 'up'
+                    });
+                });
+                
+                // Emote button
+                document.getElementById('emoteBtn').addEventListener('click', () => {
+                    this.createTextAtCenter('Hello!', {
+                        color: '#FFFF00',
+                        direction: 'up',
+                        scale: 1.5
+                    });
+                });
+                
+                // Clear button
+                document.getElementById('clearBtn').addEventListener('click', () => {
+                    this.floatingTextSystem.clear();
+                });
+                
+                // Click to create text
+                this.app.canvas.addEventListener('click', (e) => {
+                    const rect = this.app.canvas.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    this.createText(x, y);
+                });
+            }
+            
+            createTextAtCenter(text, options = {}) {
+                const x = this.app.screen.width / 2;
+                const y = this.app.screen.height / 2;
+                this.createText(x, y, text, options);
+            }
+            
+            createText(x, y, text = null, options = {}) {
+                const textInput = text || document.getElementById('textInput').value || 'Test';
+                const style = document.getElementById('fontStyle').value;
+                const color = document.getElementById('textColor').value;
+                const direction = document.getElementById('textDirection').value;
+                const scale = parseFloat(document.getElementById('textScale').value) || 1.0;
+                const duration = parseInt(document.getElementById('textDuration').value) || 2000;
+                const moveDuration = parseInt(document.getElementById('textMoveDuration').value) || 0;
+                const stayDuration = parseInt(document.getElementById('textStayDuration').value) || 0;
+                
+                const textOptions = {
+                    style: style,
+                    color: color,
+                    direction: direction,
+                    scale: scale,
+                    duration: duration,
+                    ...options
+                };
+                
+                // Add move/stay duration if specified
+                if (moveDuration > 0) {
+                    textOptions.moveDuration = moveDuration;
+                    textOptions.stayDuration = stayDuration;
+                }
+                
+                this.floatingTextSystem.createText(textInput, x, y, textOptions);
+            }
+            
+            render() {
+                if (!this.pixiReady) return;
+                
+                const now = performance.now();
+                const deltaTime = now - this.lastTime;
+                this.lastTime = now;
+                
+                // Update FPS counter
+                this.frameCount++;
+                this.fpsTime += deltaTime;
+                
+                // Update floating text system
+                this.floatingTextSystem.update(deltaTime);
+                
+                // Clear main container and return sprites to pool
+                const children = this.mainContainer.children;
+                for (let i = children.length - 1; i >= 0; i--) {
+                    const child = children[i];
+                    if (child instanceof PIXI.Sprite) {
+                        window.PIXI_SPRITE_POOL.release(child);
+                    }
+                }
+                this.mainContainer.removeChildren();
+                
+                // Render all floating texts
+                this.floatingTextDrawer.render(this.mainContainer);
+                
+                // Update UI stats once per second
+                if (this.fpsTime >= 1000) {
+                    this.fps = Math.round(this.frameCount * 1000 / this.fpsTime);
+                    document.getElementById('fps').textContent = this.fps;
+                    document.getElementById('text-count').textContent = this.floatingTextSystem.getActiveCount();
+                    
+                    this.frameCount = 0;
+                    this.fpsTime = 0;
+                }
+            }
+        }
+        
+        // Initialize and run test
+        const test = new FontSystemTest();
+        test.init().catch(err => {
+            console.error('❌ Failed to initialize test:', err);
+        });
+    </script>
+</body>
+</html>
+
