@@ -38,7 +38,9 @@ class EventDispatcher {
      * @param {BaseEvent} event - 事件对象
      */
     dispatch(event) {
-        if (!event || !event.type) return;
+        if (!event || !event.type) {
+            return;
+        }
         
         const handlers = this.listeners.get(event.type);
         if (handlers && handlers.length > 0) {

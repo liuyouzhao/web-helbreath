@@ -1,431 +1,215 @@
 const http = require('http');
 const WebSocket = require('ws');
-const MockWorld = require('./MockWorld');
-const PlayerManager = require('./PlayerManager');
-const PlayerConnections = require('./PlayerConnections');
-const EventFactory = require('./events/EventFactory');
-const DeltaProtocolBuilder = require('./network/DeltaProtocolBuilder');
-const SyncValidator = require('./SyncValidator');
+const url = require('url');
+const querystring = require('querystring');
+const LoginHandler = require('./auth/LoginHandler');
+const GameServer = require('./GameServer');
+const MockServer = require('./MockServer');
 
 const PORT = 8088;
+const HTTP_PORT = 8080;
 
-const world = new MockWorld({
-    gridSize: 32,
-    gridNumX: 512,
-    gridNumY: 512,
-    behaviorInterval: 500,
-    updateInterval: 2000
+// Initialize login handler
+const loginHandler = new LoginHandler({
+    host: process.env.DB_HOST || 'localhost',
+    port: process.env.DB_PORT || 5432,
+    database: process.env.DB_NAME || 'helbeathe',
+    user: process.env.DB_USER || 'postgres',
+    password: process.env.DB_PASSWORD || 'postgres'
 });
 
-const server = http.createServer();
-const wss = new WebSocket.Server({ server });
+// Use GameServer (which uses MockWorld with random behavior)
+const gameServer = new GameServer();
 
-const playerManager = new PlayerManager();
-const playerConnections = new PlayerConnections();
-const eventFactory = new EventFactory();
-const deltaProtocolBuilder = new DeltaProtocolBuilder();
-const syncValidator = new SyncValidator({
-    maxPositionDiff: 5, // 最大允许位置差距5个grids
-    validationInterval: 5000 // 每5秒验证一次
-});
+// HTTP server for login endpoint
+const httpServer = http.createServer(async (req, res) => {
+    // Enable CORS
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
-// 启动同步验证器
-syncValidator.start(world, playerManager);
+    // Handle OPTIONS preflight
+    if (req.method === 'OPTIONS') {
+        res.writeHead(200);
+        res.end();
+        return;
+    }
 
-// Player ID counter
-let playerIdCounter = 1;
+    const parsedUrl = url.parse(req.url, true);
+    const path = parsedUrl.pathname;
 
-// Cleanup stale connections and players periodically
-setInterval(() => {
-    const staleConnections = playerConnections.cleanupStaleConnections(60 * 1000); // 1 minute
-    if (staleConnections.length > 0) {
-        console.log(`[Server] Cleaned up ${staleConnections.length} stale connections`);
-        // Also remove players for stale connections
-        staleConnections.forEach(playerId => {
-            playerManager.removePlayer(playerId);
-            syncValidator.removeClientState(playerId);
+    // Login endpoint
+    if (path === '/api/login' && req.method === 'POST') {
+        let body = '';
+        req.on('data', chunk => {
+            body += chunk.toString();
         });
-    }
-    
-    const stalePlayers = playerManager.cleanupStalePlayers(5 * 60 * 1000); // 5 minutes
-    if (stalePlayers.length > 0) {
-        console.log(`[Server] Cleaned up ${stalePlayers.length} stale players`);
-    }
-    
-    // Cleanup stale client states in sync validator
-    syncValidator.cleanupStaleClientStates(30 * 1000); // 30 seconds
-}, 30 * 1000); // Run cleanup every 30 seconds
+        req.on('end', async () => {
+            try {
+                const data = JSON.parse(body);
+                const { username, password } = data;
 
-function broadcast(message) {
-    playerConnections.broadcast(message);
-}
-
-wss.on('connection', (ws, req) => {
-    // Generate unique player ID
-    const playerId = `player_${playerIdCounter++}_${Date.now()}`;
-    
-    // Create player connection
-    playerConnections.createConnection(playerId, {
-        socket: ws,
-        ip: req.socket.remoteAddress,
-        port: req.socket.remotePort
-    });
-
-    // Initialize player state
-    playerManager.upsertPlayer(playerId, {
-        cameraLocation: { x: 0, y: 0 },
-        viewGridPort: { left: 0, top: 0, width: 0, height: 0 },
-        character: null
-    });
-
-    console.log(`[Server] Player ${playerId} connected from ${req.socket.remoteAddress}:${req.socket.remotePort}`);
-
-    ws.on('close', () => {
-        console.log(`[Server] Player ${playerId} disconnected`);
-        playerConnections.deleteConnection(playerId);
-        playerManager.removePlayer(playerId);
-        syncValidator.removeClientState(playerId);
-    });
-
-    ws.on('error', (error) => {
-        console.error(`[Server] WebSocket error for player ${playerId}:`, error);
-        playerConnections.deleteConnection(playerId);
-        playerManager.removePlayer(playerId);
-        syncValidator.removeClientState(playerId);
-    });
-
-    ws.on('message', (msg) => {
-        let packet = null;
-        try {
-            packet = JSON.parse(msg);
-        } catch (err) {
-            console.warn(`[Server] Received non-JSON message from player ${playerId}:`, err);
-            return;
-        }
-
-        if (!packet || !packet.type) {
-            return;
-        }
-
-        // Handle player messages
-        switch (packet.type) {
-            case 'playerOperation': {
-                // Handle instant player operations
-                const { operation } = packet;
-                if (operation) {
-                    playerManager.handlePlayerOperation(playerId, operation);
-                    // Update heartbeat on operation
-                    playerConnections.updateHeartbeat(playerId);
+                if (!username || !password) {
+                    res.writeHead(400, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ success: false, error: 'Username and password are required' }));
+                    return;
                 }
-                break;
+
+                const result = await loginHandler.authenticate(username, password);
+
+                if (result.success) {
+                    res.writeHead(200, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify(result));
+                } else {
+                    res.writeHead(401, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify(result));
+                }
+            } catch (error) {
+                console.error('[HTTP Server] Login error:', error);
+                res.writeHead(500, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ success: false, error: 'Internal server error' }));
             }
-            case 'playerHeartbeat': {
-                // Handle player heartbeat (regularly)
-                playerConnections.updateHeartbeat(playerId);
-                playerManager.updatePlayerStatus(playerId, {
-                    lastHeartbeat: Date.now()
-                });
-                break;
-            }
-            case 'playerStatus': {
-                // Handle player status update (regularly)
-                const { status } = packet;
-                if (status) {
-                    // Update camera location if provided
-                    if (status.cameraLocation) {
-                        playerManager.updateCameraLocation(
-                            playerId,
-                            status.cameraLocation.x,
-                            status.cameraLocation.y
-                        );
-                    }
-                    // Update viewGridPort if provided
-                    if (status.viewGridPort) {
-                        const player = playerManager.getPlayer(playerId);
-                        const oldViewGridPort = player && player.viewGridPort;
+        });
+    } else {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Not found' }));
+    }
+});
+
+// Start HTTP server
+httpServer.listen(HTTP_PORT, () => {
+    console.log(`[HTTP Server] Login server listening on http://localhost:${HTTP_PORT}`);
+});
+
+// Start GameServer (this will handle WebSocket connections on PORT)
+gameServer.start();
+
+// Store login handler reference in GameServer for character selection
+gameServer.loginHandler = loginHandler;
+
+// Modify GameServer's connection handler to support character selection
+const originalOnConnection = gameServer.wss.listeners('connection')[0];
+gameServer.wss.removeAllListeners('connection');
+
+gameServer.wss.on('connection', (ws, req) => {
+    // Call original handler first (this sets up player connection and sends hello/snapshot)
+    originalOnConnection(ws, req);
+    
+    // Get playerId from the connection (it's set in the original handler)
+    // We need to find it from the playerConnections - get the most recent one
+    let playerId = null;
+    const allPlayerIds = gameServer.playerConnections.getAllPlayerIds();
+    if (allPlayerIds.length > 0) {
+        // Get the last one (most recent connection)
+        playerId = allPlayerIds[allPlayerIds.length - 1];
+    }
+    
+    // Override message handler to add selectCharacter support
+    const originalOnMessage = ws.listeners('message')[0];
+    ws.removeAllListeners('message');
+    
+    ws.on('message', (msg) => {
+        try {
+            const data = JSON.parse(msg);
+            
+            if (data.type === 'selectCharacter') {
+                // Handle character selection after login
+                const { characterId, username } = data;
+                if (characterId && playerId) {
+                    // Load selected character and all other characters for this player
+                    const usernameToUse = username || 'master'; // Default to 'master' if not provided
+                    
+                    // Load all characters for this player
+                    loginHandler.getAllPlayerCharacters(usernameToUse).then(allCharacters => {
+                        if (!allCharacters || allCharacters.length === 0) {
+                            console.warn(`[Server] No characters found for player ${usernameToUse}`);
+                            return;
+                        }
                         
-                        playerManager.updateViewGridPort(
-                            playerId,
-                            status.viewGridPort.left,
-                            status.viewGridPort.top,
-                            status.viewGridPort.width,
-                            status.viewGridPort.height
-                        );
+                        // Find the selected character
+                        const selectedCharacter = allCharacters.find(c => c.id === characterId);
+                        if (!selectedCharacter) {
+                            console.warn(`[Server] Selected character ${characterId} not found for player ${usernameToUse}`);
+                            return;
+                        }
                         
-                        // CRITICAL: When viewport changes, check for entities that newly entered judging area
-                        // and send their complete state update immediately to prevent sync issues
-                        // Note: We don't need to check for inserts - inserts are only sent when:
-                        // 1. New characters are spawned
-                        // 2. New player connects (initial snapshot)
-                        // If entity is in judging area, client should already have received insert
-                        if (oldViewGridPort && oldViewGridPort.width && oldViewGridPort.height) {
-                            const oldJudgingArea = world.getEntitiesInJudgingArea(oldViewGridPort);
-                            const newJudgingArea = world.getEntitiesInJudgingArea(status.viewGridPort);
+                        // Add all characters to the world at their database positions
+                        let selectedEntityId = null;
+                        for (const characterData of allCharacters) {
+                            const entityId = gameServer.addPlayerCharacter(playerId, characterData);
                             
-                            // Find entities that newly entered judging area
-                            const newlyEnteredEntities = [];
-                            for (const entityId of newJudgingArea) {
-                                if (!oldJudgingArea.has(entityId)) {
-                                    const entity = world.entities.get(entityId);
-                                    if (entity) {
-                                        // Send complete state update for entities that newly entered judging area
-                                        newlyEnteredEntities.push({
-                                            character: entity,
-                                            updatedFields: ['g', 'd', 's', 'p'] // Send all fields for complete sync
-                                        });
-                                    }
+                            // Remember the selected character's entity ID for camera binding
+                            if (characterData.id === characterId) {
+                                selectedEntityId = entityId;
+                            }
+                        }
+                        
+                        // Store selected character's entityId in player's character info for camera binding
+                        if (selectedEntityId) {
+                            const player = gameServer.playerManager.getPlayer(playerId);
+                            if (player) {
+                                player.characterEntityId = selectedEntityId;
+                            }
+                        }
+                    }).catch(err => {
+                        console.error(`[Server] Error loading characters for player ${usernameToUse}:`, err);
+                    });
+                } else if (!characterId && playerId) {
+                    // If no characterId provided, randomly select one from player's characters
+                    const usernameToUse = username || 'master';
+                    loginHandler.getAllPlayerCharacters(usernameToUse).then(allCharacters => {
+                        if (allCharacters && allCharacters.length > 0) {
+                            // Randomly select a character
+                            const randomIndex = Math.floor(Math.random() * allCharacters.length);
+                            const randomCharacter = allCharacters[randomIndex];
+                            
+                            // Add all characters to the world
+                            let selectedEntityId = null;
+                            for (const characterData of allCharacters) {
+                                const entityId = gameServer.addPlayerCharacter(playerId, characterData);
+                                
+                                if (characterData.id === randomCharacter.id) {
+                                    selectedEntityId = entityId;
                                 }
                             }
                             
-                            // Send updates for newly entered entities
-                            if (newlyEnteredEntities.length > 0) {
-                                const updateEvents = eventFactory.createUpdateEventsFromCharacters(newlyEnteredEntities);
-                                for (const { character, updatedFields } of newlyEnteredEntities) {
-                                    const characterUpdateEvents = updateEvents.filter(event => event.objectId === character.id);
-                                    const deltas = deltaProtocolBuilder.buildDeltasFromEvents(characterUpdateEvents);
-                                    
-                                    if (deltas.length > 0) {
-                                        const connection = playerConnections.getConnection(playerId);
-                                        if (connection && connection.socket && connection.socket.readyState === WebSocket.OPEN) {
-                                            try {
-                                                connection.socket.send(JSON.stringify({
-                                                    type: 'delta',
-                                                    payload: deltas
-                                                }));
-                                            } catch (error) {
-                                                console.error(`[Server] Error sending viewport-change update to player ${playerId}:`, error);
-                                            }
-                                        }
-                                    }
+                            // Store selected character's entityId
+                            if (selectedEntityId) {
+                                const player = gameServer.playerManager.getPlayer(playerId);
+                                if (player) {
+                                    player.characterEntityId = selectedEntityId;
                                 }
                             }
                         }
-                    }
-                    // Update character if provided
-                    if (status.character) {
-                        playerManager.updateCharacter(playerId, status.character);
-                    }
-                    // Update general status
-                    playerManager.updatePlayerStatus(playerId, status);
-                    // Update heartbeat
-                    playerConnections.updateHeartbeat(playerId);
+                    }).catch(err => {
+                        console.error(`[Server] Error getting player characters:`, err);
+                    });
                 }
-                break;
-            }
-            case 'syncState': {
-                // Handle client sync state update (for validation)
-                const { characters } = packet;
-                if (Array.isArray(characters)) {
-                    syncValidator.updateClientState(playerId, characters);
+            } else {
+                // Call original handler for other messages
+                if (originalOnMessage) {
+                    originalOnMessage(msg);
                 }
-                break;
             }
-            case 'command': {
-                // Handle admin/command messages (legacy support)
-                const { command, payload = {} } = packet;
-                switch (command) {
-                    case 'spawn': {
-                        const count = Math.max(1, Math.min(2000, Number(payload.count) || 0));
-                        const centerGX = typeof payload.centerGX === 'number' ? payload.centerGX : undefined;
-                        const centerGY = typeof payload.centerGY === 'number' ? payload.centerGY : undefined;
-                        const radiusX = typeof payload.radiusX === 'number' ? payload.radiusX : undefined;
-                        const radiusY = typeof payload.radiusY === 'number' ? payload.radiusY : undefined;
-                        world.spawn(count, centerGX, centerGY, radiusX, radiusY);
-                        break;
-                    }
-                    case 'start':
-                        world.start();
-                        break;
-                    case 'stop':
-                        world.stop();
-                        break;
-                    case 'clear':
-                        world.clear();
-                        break;
-                    default:
-                        break;
-                }
-                break;
+        } catch (error) {
+            // If not JSON, call original handler
+            if (originalOnMessage) {
+                originalOnMessage(msg);
             }
-            default:
-                break;
         }
     });
-
-    // Send hello message with player ID
-    ws.send(JSON.stringify({
-        type: 'hello',
-        payload: {
-            playerId,
-            gridSize: world.gridSize,
-            gridNumX: world.gridNumX,
-            gridNumY: world.gridNumY
-        }
-    }));
-
-    // Send initial snapshot
-    const snapshot = world.getSnapshot();
-    if (snapshot.length) {
-        ws.send(JSON.stringify({
-            type: 'delta',
-            payload: snapshot
-        }));
-        
-        // Initialize visible entity set with all entities from snapshot
-        // Since this is the initial connection, all entities in the snapshot are "newly visible"
-        const initialEntityIds = new Set(snapshot.map(delta => delta.id).filter(id => id !== undefined));
-        playerManager.setVisibleEntityIds(playerId, initialEntityIds);
-        // Mark all entities from snapshot as having received inserts (they're in the snapshot)
-        playerManager.markEntitiesInsertSent(playerId, initialEntityIds);
-    }
 });
 
-// Handle character updates: loop charactersHavingDeltas, then players, send u deltas
-world.on('charactersHavingDeltas', (charactersHavingDeltas) => {
-    if (!charactersHavingDeltas || charactersHavingDeltas.length === 0) return;
-    
-    const playerIds = playerConnections.getAllPlayerIds();
-    if (playerIds.length === 0) return;
-    
-    // 使用EventFactory从characters创建更新事件
-    const updateEvents = eventFactory.createUpdateEventsFromCharacters(charactersHavingDeltas);
-    
-    // For each character that has deltas
-    for (const { character, updatedFields } of charactersHavingDeltas) {
-        if (!character || !character.id || !updatedFields || updatedFields.length === 0) continue;
-        
-        // Loop all players
-        for (const playerId of playerIds) {
-            const player = playerManager.getPlayer(playerId);
-            if (!player || !player.viewGridPort || !player.viewGridPort.width || !player.viewGridPort.height) {
-                continue;
-            }
-            
-            // Check if character is in player's viewport * 2 area (judging area)
-            const entitiesInJudgingArea = world.getEntitiesInJudgingArea(player.viewGridPort);
-            if (!entitiesInJudgingArea.has(character.id)) {
-                continue; // Character not in this player's judging area
-            }
-            
-            // 过滤出该character的更新事件
-            const characterUpdateEvents = updateEvents.filter(event => event.objectId === character.id);
-            
-            // 使用DeltaProtocolBuilder将事件转换为delta协议
-            const deltas = deltaProtocolBuilder.buildDeltasFromEvents(characterUpdateEvents);
-            
-            // Send deltas to player
-            if (deltas.length > 0) {
-                const connection = playerConnections.getConnection(playerId);
-                if (connection && connection.socket && connection.socket.readyState === WebSocket.OPEN) {
-                    try {
-                        // 检查是否有位置更新（用于调试）
-                        // const hasPositionUpdate = deltas.some(d => d.op === 'ug');
-                        // if (hasPositionUpdate) {
-                        //     const posDelta = deltas.find(d => d.op === 'ug');
-                        //     if (posDelta) {
-                        //         const gridX = (posDelta.value >>> 16) & 0xFFFF;
-                        //         const gridY = posDelta.value & 0xFFFF;
-                        //         console.debug(`[Server] 发送位置更新到 ${playerId}: entity=${character.id}, 位置=(${gridX}, ${gridY}), 当前服务端位置=(${character.gridX}, ${character.gridY})`);
-                        //     }
-                        // }
-                        
-                        connection.socket.send(JSON.stringify({
-                            type: 'delta',
-                            payload: deltas
-                        }));
-                    } catch (error) {
-                        console.error(`[Server] Error sending delta to player ${playerId}:`, error);
-                    }
-                }
-            }
-        }
-    }
+// Start MockServer on separate port for testing
+const mockServer = new MockServer();
+mockServer.start();
+
+// Graceful shutdown
+process.on('SIGINT', async () => {
+    console.log('\n[Server] Shutting down...');
+    await loginHandler.close();
+    httpServer.close();
+    gameServer.stop();
+    mockServer.stop();
+    process.exit(0);
 });
-
-// Handle inserts (only when new characters are spawned) and removes (only when characters are deleted)
-world.on('delta', (deltas) => {
-    if (!deltas || deltas.length === 0) return;
-    
-    // Filter to only inserts (i0) and removes (r0)
-    const insertsAndRemoves = deltas.filter(delta => 
-        delta && (delta.op === 'i0' || delta.op === 'r0')
-    );
-    
-    if (insertsAndRemoves.length === 0) return;
-    
-    const playerIds = playerConnections.getAllPlayerIds();
-    if (playerIds.length === 0) return;
-    
-    // Send inserts/removes to all players (they will filter on client side if needed)
-    // Or we can filter by viewport here too - let's filter by viewport for consistency
-    for (const playerId of playerIds) {
-        const player = playerManager.getPlayer(playerId);
-        if (!player || !player.viewGridPort || !player.viewGridPort.width || !player.viewGridPort.height) {
-            // No viewport, send all inserts/removes (fallback)
-            const connection = playerConnections.getConnection(playerId);
-            if (connection && connection.socket && connection.socket.readyState === WebSocket.OPEN) {
-                try {
-                    connection.socket.send(JSON.stringify({
-                        type: 'delta',
-                        payload: insertsAndRemoves
-                    }));
-                } catch (error) {
-                    console.error(`[Server] Error sending insert/remove to player ${playerId}:`, error);
-                }
-            }
-            continue;
-        }
-        
-        // Filter inserts/removes by judging area
-        const filtered = [];
-        for (const delta of insertsAndRemoves) {
-            if (delta.op === 'r0') {
-                // Always send removes
-                filtered.push(delta);
-            } else if (delta.op === 'i0') {
-                // Check if insert is in judging area
-                if (delta.value && Array.isArray(delta.value) && delta.value.length >= 4) {
-                    const gridX = (delta.value[0] << 8) | delta.value[1];
-                    const gridY = (delta.value[2] << 8) | delta.value[3];
-                    const entitiesInJudgingArea = world.getEntitiesInJudgingArea(player.viewGridPort);
-                    // For inserts, check if the position is in judging area
-                    // We can also check by getting all entities in judging area and seeing if this ID is there
-                    // But since it's a new insert, we need to check by position
-                    const viewportRight = player.viewGridPort.left + player.viewGridPort.width - 1;
-                    const viewportBottom = player.viewGridPort.top + player.viewGridPort.height - 1;
-                    const viewportCenterX = (player.viewGridPort.left + viewportRight) / 2;
-                    const viewportCenterY = (player.viewGridPort.top + viewportBottom) / 2;
-                    const judgingLeft = Math.floor(viewportCenterX - player.viewGridPort.width);
-                    const judgingTop = Math.floor(viewportCenterY - player.viewGridPort.height);
-                    const judgingRight = Math.floor(viewportCenterX + player.viewGridPort.width - 1);
-                    const judgingBottom = Math.floor(viewportCenterY + player.viewGridPort.height - 1);
-                    
-                    if (gridX >= judgingLeft && gridX <= judgingRight && 
-                        gridY >= judgingTop && gridY <= judgingBottom) {
-                        filtered.push(delta);
-                    }
-                }
-            }
-        }
-        
-        if (filtered.length > 0) {
-            const connection = playerConnections.getConnection(playerId);
-            if (connection && connection.socket && connection.socket.readyState === WebSocket.OPEN) {
-                try {
-                    connection.socket.send(JSON.stringify({
-                        type: 'delta',
-                        payload: filtered
-                    }));
-                } catch (error) {
-                    console.error(`[Server] Error sending insert/remove to player ${playerId}:`, error);
-                }
-            }
-        }
-    }
-});
-
-server.listen(PORT, () => {
-    console.log(`[MockServer] WebSocket server listening on ws://localhost:${PORT}`);
-});
-
-

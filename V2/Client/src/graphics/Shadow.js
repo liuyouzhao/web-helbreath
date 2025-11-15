@@ -46,6 +46,12 @@ class Shadow {
         // Configure shadow sprite
         shadowSprite.texture = texture;
         
+        // Set shadow to black tint
+        shadowSprite.tint = 0x000000; // Black shadow
+        
+        // Set alpha for shadow (semi-transparent)
+        shadowSprite.alpha = 0.5;
+        
         // Set pivot point to middle-bottom of the sprite
         // This ensures transformations (skew, scale) happen around this point
         const pivotX = texture.width >> 1;   // Middle horizontally
@@ -63,7 +69,6 @@ class Shadow {
         //shadowSprite.scale.set(this.scaleX, this.scaleY);  // Compress vertically
         
         // Add to dedicated shadow container (will be released during next frame cleanup)
-        // Note: Color tint and alpha are set on the container level in GameRenderer
         shadowContainer.addChild(shadowSprite);
     }
 }

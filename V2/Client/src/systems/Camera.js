@@ -77,17 +77,59 @@ class Camera {
 
     /**
      * Update camera position to follow the bound entity, if any.
+     * Clamps camera position to world bounds to prevent going outside the map.
+     * Note: boundEntity provides center position, but setLocation expects top-left corner.
      */
     update() {
         if (!this.boundEntity) return;
-        let ex = this.x, ey = this.y;
-        if (typeof this.boundEntity.x === 'number') {
-            ex = this.boundEntity.x;
+        let centerX = this.x + this.viewportWidth / 2;
+        let centerY = this.y + this.viewportHeight / 2;
+        
+        // Try to get position from boundEntity
+        // For character dynamicObjects, prefer offlineX/offlineY (smooth interpolated position)
+        // Otherwise fall back to x/y
+        try {
+            // Directly access offlineX/offlineY (for CharacterObject dynamicObjects)
+            // GameObjectMovementSystem updates these properties every frame
+            const offlineX = this.boundEntity.offlineX;
+            const offlineY = this.boundEntity.offlineY;
+            
+            if (typeof offlineX === 'number' && !isNaN(offlineX)) {
+                centerX = offlineX;
+            } else if (typeof this.boundEntity.x === 'number' && !isNaN(this.boundEntity.x)) {
+                // If x is grid position, convert to pixel center
+                centerX = (this.boundEntity.x + 0.5) * this.gridWidth;
+            }
+            
+            if (typeof offlineY === 'number' && !isNaN(offlineY)) {
+                centerY = offlineY;
+            } else if (typeof this.boundEntity.y === 'number' && !isNaN(this.boundEntity.y)) {
+                // If y is grid position, convert to pixel center
+                centerY = (this.boundEntity.y + 0.5) * this.gridHeight;
+            }
+        } catch (e) {
+            // If accessing properties throws an error, use current position
         }
-        if (typeof this.boundEntity.y === 'number') {
-            ey = this.boundEntity.y;
-        }
-        this.setLocation(ex, ey);
+        
+        // Clamp camera center position to world bounds
+        const worldPixelWidth = this.gridNumX * this.gridWidth;
+        const worldPixelHeight = this.gridNumY * this.gridHeight;
+        
+        // Clamp center X: should be between viewportWidth/2 and worldWidth - viewportWidth/2
+        const minCenterX = this.viewportWidth / 2;
+        const maxCenterX = worldPixelWidth - this.viewportWidth / 2;
+        centerX = Math.max(minCenterX, Math.min(maxCenterX, centerX));
+        
+        // Clamp center Y: should be between viewportHeight/2 and worldHeight - viewportHeight/2
+        const minCenterY = this.viewportHeight / 2;
+        const maxCenterY = worldPixelHeight - this.viewportHeight / 2;
+        centerY = Math.max(minCenterY, Math.min(maxCenterY, centerY));
+        
+        // Convert center position to top-left corner for setLocation
+        const topLeftX = centerX - this.viewportWidth / 2;
+        const topLeftY = centerY - this.viewportHeight / 2;
+        
+        this.setLocation(topLeftX, topLeftY);
     }
 
     /**
@@ -122,3 +164,4 @@ class Camera {
 if (typeof window !== "undefined") {
     window.Camera = Camera;
 }
+

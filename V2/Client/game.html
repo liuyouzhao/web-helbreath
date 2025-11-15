@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Helbreath - 游戏</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            background: #050b14;
+            color: #e4f2ff;
+            font-family: "Segoe UI", Tahoma, sans-serif;
+            touch-action: none;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        #app {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+        #hud {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            padding: 8px 12px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 6px;
+            font-size: 11px;
+            line-height: 1.4;
+            min-width: 180px;
+            max-width: calc(100vw - 16px);
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        #status {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            padding: 8px 12px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 6px;
+            font-size: 11px;
+            line-height: 1.4;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        .error {
+            color: #ff6b6b;
+        }
+        .success {
+            color: #51cf66;
+        }
+        canvas {
+            image-rendering: pixelated;
+            touch-action: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div id="hud">
+            <div><strong>Helbreath</strong></div>
+            <div>角色: <span id="characterName">-</span></div>
+            <div>连接状态: <span id="connectionStatus" class="error">未连接</span></div>
+            <div id="camera-readout"></div>
+        </div>
+        <div id="status">
+            <div>FPS: <span id="fps">0</span></div>
+            <div>实体数: <span id="entityCount">0</span></div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/pixi.js@8/dist/pixi.min.js"></script>
+
+    <!-- Geometry and camera -->
+    <script src="src/math/Rect.js"></script>
+    <script src="src/math/GridRect.js"></script>
+    <script src="src/systems/Camera.js"></script>
+
+    <!-- Animation systems and supporting entities -->
+    <script src="src/systems/BodyAnimation.js"></script>
+    <script src="src/systems/EquipmentsAnimation.js"></script>
+    <script src="src/systems/BodyFrameMapper.js"></script>
+    <script src="src/systems/EquipmentsFrameMapper.js"></script>
+    <script src="src/systems/CharacterRandomGenerator.js"></script>
+    <script src="src/systems/Movement.js"></script>
+    <script src="src/systems/CharacterObject.js"></script>
+    <script src="src/systems/GameObjectMovementSystem.js"></script>
+    <script src="src/systems/GameObjectAnimationSystem.js"></script>
+    <script src="src/entities/Character.js"></script>
+    <script src="src/entities/EquipmentSystem.js"></script>
+
+    <!-- Graphics infrastructure -->
+    <script src="src/graphics/ColorMapper.js"></script>
+    <script src="src/graphics/Sprite.js"></script>
+    <script src="src/graphics/Tile.js"></script>
+    <script src="src/graphics/Shadow.js"></script>
+    <script src="src/graphics/SpritePoolManager.js"></script>
+    <script src="src/core/Constants.js"></script>
+    <script src="src/core/Utils.js"></script>
+    <script src="src/resources/CharacterPakMapping.js"></script>
+    <script src="src/resources/EquipmentPakMapping.js"></script>
+    <script src="src/resources/EquipmentPakNames.js"></script>
+    <script src="src/resources/CharacterImagePool.js"></script>
+    <script src="src/resources/EquipmentsImagePool.js"></script>
+    <script src="src/resources/PakLoader.js"></script>
+
+    <!-- Network -->
+    <script src="src/network/EventHandler.js"></script>
+    <!-- Network Protocol System -->
+    <script src="src/network/events/BaseEvent.js"></script>
+    <script src="src/network/events/DynamicObjectInsertEvent.js"></script>
+    <script src="src/network/events/DynamicObjectUpdateEvent.js"></script>
+    <script src="src/network/events/DynamicObjectRemoveEvent.js"></script>
+    <script src="src/network/events/StaticObjectInsertEvent.js"></script>
+    <script src="src/network/events/StaticObjectUpdateEvent.js"></script>
+    <script src="src/network/events/StaticObjectRemoveEvent.js"></script>
+    <script src="src/network/events/EffectObjectInsertEvent.js"></script>
+    <script src="src/network/events/EffectObjectUpdateEvent.js"></script>
+    <script src="src/network/events/EffectObjectRemoveEvent.js"></script>
+    <script src="src/network/EventDispatcher.js"></script>
+    <script src="src/network/DeltaProtocolParser.js"></script>
+    <script src="src/network/ProtocolHandler.js"></script>
+
+    <!-- Drawers, systems and stage -->
+    <script src="src/render/drawers/BodyDrawer.js"></script>
+    <script src="src/render/drawers/EquipmentsDrawer.js"></script>
+    <script src="src/render/drawers/CharacterDrawer.js"></script>
+    <script src="src/graphics/PixiStage.js"></script>
+    <script src="src/render/layers/DynamicObjectsLayer.js"></script>
+    <script src="src/systems/GameVisibleObjectManager.js"></script>
+
+    <script>
+    window.CHARACTER_SPRITE_MANAGER = new CharacterSpriteManager();
+    window.EQUIPMENTS_SPRITE_MANAGER = new EquipmentsSpriteManager();
+    const SPRITE_POOL_MANAGER = new SpritePoolManager();
+    window.PIXI_SPRITE_POOL = {
+        get() { return SPRITE_POOL_MANAGER.get('normal'); },
+        release(sprite) { SPRITE_POOL_MANAGER.release(sprite, 'normal'); }
+    };
+    window.PIXI_SHADOW_SPRITE_POOL = {
+        get() { return SPRITE_POOL_MANAGER.get('shadow'); },
+        release(sprite) { SPRITE_POOL_MANAGER.release(sprite, 'shadow'); }
+    };
+
+    // Check if character is selected
+    const selectedCharacterData = sessionStorage.getItem('selectedCharacter');
+    if (!selectedCharacterData) {
+        alert('请先选择角色');
+        window.location.href = 'character-select.html';
+    }
+    const selectedCharacter = JSON.parse(selectedCharacterData);
+    document.getElementById('characterName').textContent = selectedCharacter.name || '-';
+
+    (async function run() {
+        const appRoot = document.getElementById('app');
+        const cameraReadout = document.getElementById('camera-readout');
+        const fpsReadout = document.getElementById('fps');
+        const entityCountReadout = document.getElementById('entityCount');
+        const connStatus = document.getElementById('connectionStatus');
+
+        // Detect mobile device
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || 
+                        (window.matchMedia && window.matchMedia('(max-width: 768px)').matches);
+
+        const GRID_SIZE = 32;
+        const GRID_NUM_X = 512;
+        const GRID_NUM_Y = 512;
+        const WORLD_PIXEL_WIDTH = GRID_NUM_X * GRID_SIZE;
+        const WORLD_PIXEL_HEIGHT = GRID_NUM_Y * GRID_SIZE;
+        
+        // Smaller viewport for mobile devices for better performance
+        const CAMERA_VIEWPORT_WIDTH = isMobile ? GRID_SIZE * 24 : GRID_SIZE * 40;
+        const CAMERA_VIEWPORT_HEIGHT = isMobile ? GRID_SIZE * 16 : GRID_SIZE * 22;
+        
+        // Responsive screen size - use actual viewport on mobile, fixed on desktop
+        const GAME_SCREEN_WIDTH = isMobile ? window.innerWidth : 1280;
+        const GAME_SCREEN_HEIGHT = isMobile ? window.innerHeight : 720;
+
+        const stage = new PixiStage({
+            width: GAME_SCREEN_WIDTH,
+            height: GAME_SCREEN_HEIGHT,
+            backgroundColor: 0x111b2b,
+            shadowAlpha: 0.35
+        });
+
+        await stage.initialize(appRoot);
+        if (stage.tileContainer) {
+            stage.tileContainer.sortableChildren = true;
+        }
+        await CHARACTER_SPRITE_MANAGER.loadAll();
+        await EQUIPMENTS_SPRITE_MANAGER.loadAll();
+
+        // Initialize camera - will be bound to character later
+        const camera = new Camera(
+            CAMERA_VIEWPORT_WIDTH,
+            CAMERA_VIEWPORT_HEIGHT,
+            {
+                x: selectedCharacter.x || 0,
+                y: selectedCharacter.y || 0,
+                gridWidth: GRID_SIZE,
+                gridHeight: GRID_SIZE,
+                gridNumX: GRID_NUM_X,
+                gridNumY: GRID_NUM_Y
+            }
+        );
+
+        const manager = new GameVisibleObjectManager(camera, {
+            gridWidth: GRID_SIZE,
+            gridHeight: GRID_SIZE,
+            horizontalGrids: GRID_NUM_X,
+            speedTiltMult: 1.414
+        });
+
+        // Construct WebSocket URL - connect to GameServer (port 8088)
+        function getWebSocketUrl() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const hostname = window.location.hostname;
+            const port = 8088; // GameServer WebSocket port
+            return `${protocol}//${hostname}:${port}`;
+        }
+        
+        const wsUrl = getWebSocketUrl();
+        
+        // Update connection status in UI
+        connStatus.textContent = `连接中...`;
+        connStatus.className = 'error';
+        
+        const eventHandler = new EventHandler(wsUrl);
+        
+        // Store player ID from server
+        let playerId = null;
+        let playerCharacterEntityId = null; // Entity ID of player's character
+        
+        eventHandler.onHello = (payload) => {
+            playerId = payload.playerId || null;
+            connStatus.textContent = `已连接`;
+            connStatus.className = 'success';
+            
+            // Send selectCharacter message after connection
+            setTimeout(() => {
+                if (eventHandler.socket && eventHandler.socket.readyState === WebSocket.OPEN) {
+                    // Get username from sessionStorage
+                    const playerDataStr = sessionStorage.getItem('playerData');
+                    const playerData = playerDataStr ? JSON.parse(playerDataStr) : null;
+                    const username = playerData ? playerData.username : 'master';
+                    
+                    eventHandler.socket.send(JSON.stringify({
+                        type: 'selectCharacter',
+                        characterId: selectedCharacter.id,
+                        username: username
+                    }));
+                }
+            }, 100);
+            
+            // Send initial status update
+            const sendInitialStatus = () => {
+                if (camera && camera.viewGridRect) {
+                    lastViewGridPort = null;
+                    sendPlayerStatusUpdate();
+                } else {
+                    setTimeout(sendInitialStatus, 100);
+                }
+            };
+            setTimeout(sendInitialStatus, 100);
+        };
+
+        const dynamicLayer = new DynamicObjectsLayer(
+            stage.app,
+            stage.dynamicContainer,
+            stage.shadowContainer,
+            stage.shadowRenderTexture,
+            camera
+        );
+
+        // Initialize game object systems
+        const movementSystem = new GameObjectMovementSystem({
+            gridWidth: GRID_SIZE,
+            gridHeight: GRID_SIZE
+        });
+        const animationSystem = new GameObjectAnimationSystem();
+
+        const predictedStates = new Map();
+
+        function toByteArray(value, expectedLen) {
+            const out = new Uint8Array(expectedLen);
+            if (value == null) return out;
+            if (value instanceof Uint8Array) {
+                out.set(value.subarray(0, expectedLen));
+                return out;
+            }
+            if (Array.isArray(value)) {
+                const len = Math.min(expectedLen, value.length);
+                for (let i = 0; i < len; i++) out[i] = Number(value[i]) & 0xFF;
+                return out;
+            }
+            if (typeof value === 'string') {
+                const hex = value.replace(/[^0-9a-fA-F]/g, '');
+                const byteLen = Math.min(expectedLen, Math.floor(hex.length / 2));
+                for (let i = 0; i < byteLen; i++) {
+                    out[i] = parseInt(hex.substr(i * 2, 2), 16) & 0xFF;
+                }
+                return out;
+            }
+            return out;
+        }
+
+        function readU16BE(bytes, offset) {
+            const b0 = bytes[offset] || 0;
+            const b1 = bytes[offset + 1] || 0;
+            return ((b0 << 8) | b1) >>> 0;
+        }
+
+        function readU32BE(bytes, offset) {
+            const b0 = bytes[offset] || 0;
+            const b1 = bytes[offset + 1] || 0;
+            const b2 = bytes[offset + 2] || 0;
+            const b3 = bytes[offset + 3] || 0;
+            return (((b0 << 24) >>> 0) | (b1 << 16) | (b2 << 8) | b3) >>> 0;
+        }
+
+        
+        function ensurePredictedState(id) {
+            let state = predictedStates.get(id);
+            if (!state) {
+                state = {
+                    id,
+                    gridX: 0,
+                    gridY: 0,
+                    direction: 4,
+                    pose: 0,
+                    speed: 0,
+                    offlineX: 0,
+                    offlineY: 0,
+                    gender: 'm',
+                    skin: 'w',
+                    appr1: 0,
+                    appr2: 0,
+                    appr3: 0,
+                    appr4: 0,
+                    apprColor: 0
+                };
+                predictedStates.set(id, state);
+            }
+            return state;
+        }
+
+        function removePredictedState(id) {
+            predictedStates.delete(id);
+            if (id === playerCharacterEntityId) {
+                playerCharacterEntityId = null;
+            }
+        }
+
+        const begins = [dynamicLayer.begin ? dynamicLayer.begin.bind(dynamicLayer) : null].filter(Boolean);
+        const ends = [dynamicLayer.end ? dynamicLayer.end.bind(dynamicLayer) : null].filter(Boolean);
+        const hooks = [
+            // CRITICAL: movement hook must run FIRST to ensure positions are correct before rendering
+            function movementHook(obj, frameTime) {
+                if (obj) movementSystem.updateCharacterMovement(obj, frameTime);
+            },
+            function animationHook(obj, frameTime) {
+                if (obj) animationSystem.updateCharacterAnimation(obj, frameTime);
+            },
+            function renderHook(obj) {
+                if (obj) dynamicLayer.render(obj);
+            }
+        ];
+
+        // Player status update tracking
+        let lastPlayerStatusSendTime = 0;
+        let lastViewGridPort = null;
+        const PLAYER_STATUS_UPDATE_INTERVAL = 500; // Send status every 500ms
+        const PLAYER_HEARTBEAT_INTERVAL = 5000; // Send heartbeat every 5 seconds
+        let lastHeartbeatTime = -PLAYER_HEARTBEAT_INTERVAL;
+        
+        // Function to send player status update
+        function sendPlayerStatusUpdate(force = false) {
+            if (!eventHandler || !camera || !camera.viewGridRect) {
+                return;
+            }
+            
+            const viewGridRect = camera.viewGridRect;
+            const viewGridPort = {
+                left: viewGridRect.x,
+                top: viewGridRect.y,
+                width: viewGridRect.w,
+                height: viewGridRect.h
+            };
+            
+            // Send if viewGridPort changed (at least 1 grid difference) or if it's the first time or forced
+            const hasChanged = force || !lastViewGridPort ||
+                Math.abs(lastViewGridPort.left - viewGridPort.left) >= 1 ||
+                Math.abs(lastViewGridPort.top - viewGridPort.top) >= 1 ||
+                Math.abs(lastViewGridPort.width - viewGridPort.width) >= 1 ||
+                Math.abs(lastViewGridPort.height - viewGridPort.height) >= 1;
+            
+            if (hasChanged) {
+                eventHandler.sendPlayerStatus({
+                    cameraLocation: {
+                        x: camera.x,
+                        y: camera.y
+                    },
+                    viewGridPort: viewGridPort
+                });
+                lastViewGridPort = { ...viewGridPort };
+                lastPlayerStatusSendTime = performance.now();
+            }
+        }
+        
+        // Function to send player heartbeat
+        function sendPlayerHeartbeat() {
+            if (!eventHandler) return;
+            eventHandler.sendPlayerHeartbeat();
+            lastHeartbeatTime = performance.now();
+        }
+
+        // Setup reconnect callback
+        eventHandler.onReconnect = () => {
+            eventHandler.recoverConnection();
+            setTimeout(() => {
+                sendPlayerStatusUpdate(true);
+            }, 100);
+        };
+
+        // Bind camera to player's character (will be set when character is inserted)
+        // Directly bind to CharacterObject from manager, which has offlineX/offlineY properties
+        function updateCameraBinding() {
+            if (playerCharacterEntityId && manager) {
+                // Get CharacterObject from manager by entityId
+                // CharacterObject has offlineX/offlineY properties updated by GameObjectMovementSystem
+                const characterObjects = manager.getCharacterObjects ? manager.getCharacterObjects() : [];
+                
+                // Find CharacterObject by id (iterate through sparse array)
+                let characterObj = null;
+                for (let i = 0; i < characterObjects.length; i++) {
+                    const obj = characterObjects[i];
+                    if (obj && obj.id === playerCharacterEntityId) {
+                        characterObj = obj;
+                        break;
+                    }
+                }
+                
+                // Also check beyond length for sparse array
+                if (!characterObj) {
+                    // Try direct index access using GameVisibleObjectManager's logic
+                    const normalizeInt = (v) => {
+                        const n = Number(v);
+                        if (!Number.isFinite(n)) return 0;
+                        return (n >>> 0);
+                    };
+                    const numericId = normalizeInt(playerCharacterEntityId);
+                    if (numericId >= 65536 && numericId <= 16065535) {
+                        const index = numericId - 65536;
+                        if (index >= 0) {
+                            const obj = characterObjects[index];
+                            if (obj && obj.id === playerCharacterEntityId) {
+                                characterObj = obj;
+                            }
+                        }
+                    }
+                }
+                
+                if (characterObj) {
+                    // Directly bind to CharacterObject which has offlineX/offlineY properties
+                    camera.setBoundEntity(characterObj);
+                } else {
+                    // CharacterObject not found yet, unbind camera
+                    camera.setBoundEntity(null);
+                }
+            } else {
+                // No player character entity ID yet
+                camera.setBoundEntity(null);
+            }
+        }
+
+        function updateCameraReadout() {
+            const viewRect = camera.viewPixelRect;
+            cameraReadout.textContent = `Camera: (${viewRect.x1.toFixed(1)}, ${viewRect.y1.toFixed(1)})  •  View: ${viewRect.w} × ${viewRect.h}`;
+        }
+
+        let fpsAccumulator = 0;
+        let fpsFrames = 0;
+        let fpsValue = 0;
+        let lastTimestamp = performance.now();
+
+        stage.app.ticker.add((ticker) => {
+            const deltaTime = ticker.deltaMS || 16.6667;
+            const now = performance.now();
+            const elapsed = now - lastTimestamp;
+            lastTimestamp = now;
+
+            // Update camera (follows bound entity)
+            camera.update();
+            
+            // Send periodic status updates
+            if (now - lastPlayerStatusSendTime >= PLAYER_STATUS_UPDATE_INTERVAL) {
+                sendPlayerStatusUpdate();
+            }
+            
+            // Send periodic heartbeat
+            if (now - lastHeartbeatTime >= PLAYER_HEARTBEAT_INTERVAL) {
+                sendPlayerHeartbeat();
+            }
+
+            // Process pending deltas
+            const pending = eventHandler.drain();
+            if (pending.length) {
+                for (const delta of pending) {
+                    const { id, op, value } = delta;
+                    if (!op) continue;
+                    const opcode = String(op).charAt(0);
+                    const fieldCode = String(op).charAt(1) || null;
+                    if (opcode === 'i') {
+                        const bytes = toByteArray(value, 21);
+                        const gridX = readU16BE(bytes, 0);
+                        const gridY = readU16BE(bytes, 2);
+                        const genderByte = bytes[4] || 0;
+                        const skinByte = bytes[5] || 0;
+                        const appr1 = readU16BE(bytes, 6);
+                        const appr2 = readU16BE(bytes, 8);
+                        const appr3 = readU16BE(bytes, 10);
+                        const appr4 = readU16BE(bytes, 12);
+                        const apprColor = readU32BE(bytes, 14);
+                        const direction = bytes[18] || 4;
+                        const pose = bytes[19] || 0;
+                        const speed = bytes[20] || 0;
+                        const state = ensurePredictedState(id);
+                        state.gridX = gridX;
+                        state.gridY = gridY;
+                        state.x = gridX;
+                        state.y = gridY;
+                        state.direction = direction & 0xFF;
+                        state.pose = pose & 0xFF;
+                        state.speed = speed & 0xFF;
+                        state.gender = String.fromCharCode(genderByte);
+                        state.skin = String.fromCharCode(skinByte);
+                        state.appr1 = appr1;
+                        state.appr2 = appr2;
+                        state.appr3 = appr3;
+                        state.appr4 = appr4;
+                        state.apprColor = apprColor >>> 0;
+                        // Initialize offline position at grid center
+                        const centerX = (gridX + 0.5) * GRID_SIZE;
+                        const centerY = (gridY + 0.5) * GRID_SIZE;
+                        state.offlineX = centerX;
+                        state.offlineY = centerY;
+                        state.oldX = gridX;
+                        state.oldY = gridY;
+                        
+                        // Check if this is the player's character (by comparing grid position)
+                        // Match the first character that matches the selected character's position
+                        if (!playerCharacterEntityId) {
+                            const selectedGridX = Math.floor((selectedCharacter.x || 0) / GRID_SIZE);
+                            const selectedGridY = Math.floor((selectedCharacter.y || 0) / GRID_SIZE);
+                            // Allow small tolerance for floating point errors
+                            if (Math.abs(gridX - selectedGridX) <= 1 && Math.abs(gridY - selectedGridY) <= 1) {
+                                playerCharacterEntityId = id;
+                                console.log(`[Client] Bound camera to character entity ${id} at grid (${gridX}, ${gridY}), selected character was at (${selectedGridX}, ${selectedGridY})`);
+                                updateCameraBinding();
+                            }
+                        }
+                    } else if (opcode === 'r') {
+                        removePredictedState(id);
+                    } else if (opcode === 'u') {
+                        const state = ensurePredictedState(id);
+                        switch (fieldCode) {
+                            case 'g': {
+                                const numeric = Number(value) >>> 0;
+                                const gridX = (numeric >>> 16) & 0xFFFF;
+                                const gridY = numeric & 0xFFFF;
+                                state.oldX = state.gridX;
+                                state.oldY = state.gridY;
+                                state.gridX = gridX;
+                                state.gridY = gridY;
+                                state.x = gridX;
+                                state.y = gridY;
+                                // Initialize offline position if not set
+                                if (typeof state.offlineX !== 'number' || typeof state.offlineY !== 'number') {
+                                    state.offlineX = (gridX + 0.5) * GRID_SIZE;
+                                    state.offlineY = (gridY + 0.5) * GRID_SIZE;
+                                }
+                                break;
+                            }
+                            case 'd':
+                                state.direction = Number(value) & 0xFF;
+                                break;
+                            case 'p':
+                                state.pose = Number(value) & 0xFF;
+                                break;
+                            case 's': {
+                                const speedValue = Number(value);
+                                state.speed = speedValue;
+                                break;
+                            }
+                            default:
+                                break;
+                        }
+                    }
+                }
+                manager.onEvent(pending);
+            }
+            
+            // Update manager (handles rendering)
+            manager.onUpdate(deltaTime, begins, hooks, ends);
+
+            // Update camera binding continuously to ensure it's always bound to the latest position
+            if (playerCharacterEntityId) {
+                updateCameraBinding();
+            }
+
+            // Update tile container position based on camera
+            if (stage.tileContainer) {
+                const screen = stage.app.screen;
+                stage.tileContainer.x = Math.round(screen.width * 0.5 - (camera.viewPixelRect.x1 + camera.viewPixelRect.w * 0.5));
+                stage.tileContainer.y = Math.round(screen.height * 0.5 - (camera.viewPixelRect.y1 + camera.viewPixelRect.h * 0.5));
+            }
+
+            // Update FPS
+            fpsAccumulator += deltaTime;
+            fpsFrames += 1;
+            if (fpsAccumulator >= 1000) {
+                fpsValue = Math.round((fpsFrames * 1000) / fpsAccumulator);
+                fpsAccumulator = 0;
+                fpsFrames = 0;
+            }
+
+            fpsReadout.textContent = fpsValue;
+            entityCountReadout.textContent = predictedStates.size;
+            updateCameraReadout();
+        });
+
+        updateCameraReadout();
+    })().catch((err) => {
+        console.error('Failed to start game', err);
+        connStatus.textContent = '启动失败';
+        connStatus.className = 'error';
+    });
+    </script>
+</body>
+</html>

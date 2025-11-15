@@ -33,21 +33,18 @@ class GameObjectMovementSystem {
                 obj.offlineY = gridCenterY;
             } else {
                 // 平滑过渡到新位置，避免跳跃
+                // 使用距离平方避免 Math.sqrt 计算
                 const dx = gridCenterX - obj.offlineX;
                 const dy = gridCenterY - obj.offlineY;
-                const distance = Math.sqrt(dx * dx + dy * dy);
+                const distanceSq = dx * dx + dy * dy;
                 
-                // 如果距离很小，直接设置（避免无限接近）
-                if (distance < 0.5) {
+                // 如果距离很小（使用平方比较），直接设置（避免无限接近）
+                if (distanceSq < 0.25) { // 0.5^2 = 0.25
                     obj.offlineX = gridCenterX;
                     obj.offlineY = gridCenterY;
                 } else {
-                    // 快速逼近目标位置（使用较大的插值系数，快速收敛）
-                    // 根据距离调整插值速度，距离越远，插值越快
-                    const baseSpeed = 0.4; // 基础插值速度
-                    const distanceFactor = Math.min(1.0, distance / this.gridWidth); // 距离因子
-                    const interpolationSpeed = baseSpeed + distanceFactor * 0.3; // 距离越远，速度越快
-                    const alpha = Math.min(1.0, interpolationSpeed * (frameTime / 16.67)); // 归一化到60fps
+                    // 使用固定插值速度，避免复杂计算
+                    const alpha = Math.min(1.0, 0.3 * (frameTime / 16.67)); // 固定插值速度，归一化到60fps
                     
                     obj.offlineX += dx * alpha;
                     obj.offlineY += dy * alpha;

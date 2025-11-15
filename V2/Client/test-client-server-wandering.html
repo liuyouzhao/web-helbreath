@@ -394,12 +394,11 @@
         function getWebSocketUrl() {
             const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
             const hostname = window.location.hostname;
-            const port = 8088; // WebSocket server port
+            const port = 8089; // MockServer WebSocket port (for testing with MockWorld)
             return `${protocol}//${hostname}:${port}`;
         }
         
         const wsUrl = getWebSocketUrl();
-        console.log('[Client] Connecting to WebSocket server:', wsUrl);
         
         // Update connection status in UI
         connStatus.textContent = `Connecting to ${wsUrl}...`;
@@ -443,7 +442,6 @@
                     // 重置 lastViewGridPort 以确保一定会发送
                     lastViewGridPort = null;
                     sendPlayerStatusUpdate();
-                    console.info('[Client] Initial status sent after connection');
                 } else {
                     // camera 还没准备好，100ms 后重试
                     setTimeout(sendInitialStatus, 100);
@@ -559,7 +557,6 @@
                             
                             // Check if object's actual grid position matches the ref index
                             if (obj.x !== gridX || obj.y !== gridY) {
-                                console.warn(`MISMATCH: Object ${obj.id} in dynamicVisibleRefs[${index}] has grid pos [${obj.x}, ${obj.y}], but index suggests [${gridX}, ${gridY}]`);
                             }
                             
                             if (!cellOccupancy.has(cellKey)) {
@@ -671,19 +668,9 @@
                     gridOccupancyGraphics.drawRect(x, y, GRID_SIZE, GRID_SIZE);
                     gridOccupancyGraphics.lineStyle(0); // Reset
                     
-                    // Log overlap for debugging (throttled to avoid spam)
-                    if (Math.random() < 0.01) {
-                        console.warn(`OVERLAP DETECTED at grid [${gridX}, ${gridY}]: ${uniqueIds.length} entities - IDs: ${uniqueIds.join(', ')}`);
-                        console.warn(`Entity details:`, entities);
-                    }
                 }
             }
             
-            // Display counts in console periodically
-            if ((overlapCount > 0 || offsetCount > 0) && Math.random() < 0.01) {
-                if (overlapCount > 0) console.warn(`Total overlaps: ${overlapCount} cells`);
-                if (offsetCount > 0) console.warn(`Total position offsets: ${offsetCount} entities`);
-            }
         }
 
         const cameraDebugRect = new PIXI.Graphics();
@@ -1010,7 +997,6 @@
         // Function to send player status update
         function sendPlayerStatusUpdate(force = false) {
             if (!eventHandler || !camera || !camera.viewGridRect) {
-                console.debug('[Client] Cannot send status: eventHandler or camera not ready');
                 return;
             }
             
@@ -1040,7 +1026,6 @@
                 lastViewGridPort = { ...viewGridPort };
                 lastPlayerStatusSendTime = performance.now();
                 // Debug: log viewGridPort updates
-                console.log(`[Client] Sent viewGridPort update: ${viewGridPort.left},${viewGridPort.top} ${viewGridPort.width}x${viewGridPort.height}${force ? ' (forced)' : ''}`);
             }
         }
         
@@ -1081,7 +1066,6 @@
         
         // 设置重连恢复回调（在函数定义之后）
         eventHandler.onReconnect = () => {
-            console.info('[Client] Connection recovered, restoring heartbeat...');
             // 恢复连接：重新发送心跳和状态
             eventHandler.recoverConnection();
             // 立即强制发送状态更新，确保服务器知道客户端的位置

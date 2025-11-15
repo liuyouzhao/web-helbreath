@@ -273,11 +273,53 @@ class MockWorld extends EventEmitter {
             // Speed 1 = 1 grid per second (1000ms per grid)
             // Speed 2 = 2 grids per second (500ms per grid)
             if (state.speed > 0) {
+                // If entity has a target, recalculate direction towards target
+                if (state.hasTarget && state.targetGridX !== undefined && state.targetGridY !== undefined) {
+                    const targetDx = state.targetGridX - state.gridX;
+                    const targetDy = state.targetGridY - state.gridY;
+                    
+                    console.log(`[MockWorld] Entity ${state.id} has target (${state.targetGridX}, ${state.targetGridY}), current (${state.gridX}, ${state.gridY}), dx=${targetDx}, dy=${targetDy}, speed=${state.speed}`);
+                    
+                    // Check if reached target
+                    if (targetDx === 0 && targetDy === 0) {
+                        // Reached target, stop movement
+                        console.log(`[MockWorld] Entity ${state.id} reached target, stopping`);
+                        state.speed = 0;
+                        state.pose = 0; // Return to idle
+                        state.hasTarget = false;
+                        state.targetGridX = undefined;
+                        state.targetGridY = undefined;
+                        updatedFields.push('s'); // speed changed
+                        updatedFields.push('p'); // pose changed
+                    } else {
+                        // Calculate direction towards target
+                        let targetDirection = 4; // Default: down
+                        if (targetDx === 0) {
+                            targetDirection = targetDy > 0 ? 4 : 0; // Down or Up
+                        } else if (targetDy === 0) {
+                            targetDirection = targetDx > 0 ? 2 : 6; // Right or Left
+                        } else {
+                            // Diagonal
+                            if (targetDx > 0 && targetDy > 0) targetDirection = 3; // DOWN-RIGHT
+                            else if (targetDx > 0 && targetDy < 0) targetDirection = 1; // UP-RIGHT
+                            else if (targetDx < 0 && targetDy > 0) targetDirection = 5; // DOWN-LEFT
+                            else if (targetDx < 0 && targetDy < 0) targetDirection = 7; // UP-LEFT
+                        }
+                        
+                        // Update direction if changed
+                        if (state.direction !== targetDirection) {
+                            console.log(`[MockWorld] Entity ${state.id} direction changed from ${state.direction} to ${targetDirection}`);
+                            state.direction = targetDirection;
+                            updatedFields.push('d'); // direction changed
+                        }
+                    }
+                }
+                
                 const movementInterval = MOVEMENT_INTERVAL_MS / state.speed; // Time per grid movement
                 state.movementTimer += deltaMS;
                 
                 // Move one grid at a time until timer is exhausted
-                while (state.movementTimer >= movementInterval) {
+                while (state.movementTimer >= movementInterval && state.speed > 0) {
                     state.movementTimer -= movementInterval;
                     
                     // Store current position BEFORE any updates
@@ -336,6 +378,30 @@ class MockWorld extends EventEmitter {
                     let newGridX = currentGridX + deltaGridX;
                     let newGridY = currentGridY + deltaGridY;
                     
+                    // If has target, check if we should stop at target
+                    if (state.hasTarget && state.targetGridX !== undefined && state.targetGridY !== undefined) {
+                        // Check if next move would overshoot target
+                        const remainingDx = state.targetGridX - currentGridX;
+                        const remainingDy = state.targetGridY - currentGridY;
+                        
+                        // If moving in wrong direction or would overshoot, stop at target
+                        if ((deltaGridX !== 0 && Math.sign(deltaGridX) !== Math.sign(remainingDx)) ||
+                            (deltaGridY !== 0 && Math.sign(deltaGridY) !== Math.sign(remainingDy)) ||
+                            (Math.abs(remainingDx) < Math.abs(deltaGridX)) ||
+                            (Math.abs(remainingDy) < Math.abs(deltaGridY))) {
+                            // Stop at target
+                            newGridX = state.targetGridX;
+                            newGridY = state.targetGridY;
+                            state.speed = 0;
+                            state.pose = 0;
+                            state.hasTarget = false;
+                            state.targetGridX = undefined;
+                            state.targetGridY = undefined;
+                            updatedFields.push('s'); // speed changed
+                            updatedFields.push('p'); // pose changed
+                        }
+                    }
+                    
                     // Clamp to world bounds
                     newGridX = Math.max(0, Math.min(this.gridNumX - 1, newGridX));
                     newGridY = Math.max(0, Math.min(this.gridNumY - 1, newGridY));
@@ -390,6 +456,7 @@ class MockWorld extends EventEmitter {
                             state.gridX = newGridX;
                             state.gridY = newGridY;
                             updatedFields.push('g'); // grid position changed
+                            console.log(`[MockWorld] Entity ${state.id} moved from (${currentGridX}, ${currentGridY}) to (${newGridX}, ${newGridY})`);
                         }
                     } else {
                         // Hit boundary (clamped to same position), bounce
@@ -660,6 +727,47 @@ class MockWorld extends EventEmitter {
         }
 
         return filtered;
+    }
+
+    /**
+     * Get entity ID at a specific grid position
+     * @param {number} gridX - Grid X coordinate
+     * @param {number} gridY - Grid Y coordinate
+     * @returns {number|null} Entity ID or null if empty
+     */
+    getEntityAtGrid(gridX, gridY) {
+        if (gridX < 0 || gridX >= this.gridNumX || gridY < 0 || gridY >= this.gridNumY) {
+            return null;
+        }
+        const index = gridY * this.gridNumX + gridX;
+        const entityId = this.grid[index];
+        return entityId && entityId !== 0 ? entityId : null;
+    }
+
+    /**
+     * Move a character to a target grid position
+     * This will be handled by the movement update loop, but we can set a target
+     * @param {number} characterId - Character ID
+     * @param {number} targetGridX - Target grid X
+     * @param {number} targetGridY - Target grid Y
+     */
+    moveCharacter(characterId, targetGridX, targetGridY) {
+        const entity = this.entities.get(characterId);
+        if (!entity) {
+            console.warn(`[MockWorld] Character ${characterId} not found for movement`);
+            return;
+        }
+
+        // Clamp to world bounds
+        targetGridX = Math.max(0, Math.min(this.gridNumX - 1, targetGridX));
+        targetGridY = Math.max(0, Math.min(this.gridNumY - 1, targetGridY));
+
+        // Store target for movement system to process
+        entity.targetGridX = targetGridX;
+        entity.targetGridY = targetGridY;
+        entity.hasTarget = true;
+        
+        console.log(`[MockWorld] moveCharacter: Entity ${characterId} target set to (${targetGridX}, ${targetGridY}), current (${entity.gridX}, ${entity.gridY}), speed=${entity.speed}`);
     }
 }
 

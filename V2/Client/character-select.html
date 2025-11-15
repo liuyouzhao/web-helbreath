@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Helbreath - 选择角色</title>
+    <!-- PixiJS Library -->
+    <script src="https://cdn.jsdelivr.net/npm/pixi.js@8/dist/pixi.min.js"></script>
+    
+    <!-- Core Systems -->
+    <script src="src/core/Constants.js"></script>
+    <script src="src/core/Utils.js"></script>
+    <script src="src/resources/PakLoader.js"></script>
+    <script src="src/graphics/SpritePoolManager.js"></script>
+    <script src="src/graphics/Sprite.js"></script>
+    
+    <!-- Graphics Systems -->
+    <script src="src/graphics/Shadow.js"></script>
+    <script src="src/graphics/ColorMapper.js"></script>
+    
+    <!-- Resource Mappings -->
+    <script src="src/resources/CharacterPakMapping.js"></script>
+    <script src="src/resources/EquipmentPakMapping.js"></script>
+    <script src="src/resources/EquipmentPakNames.js"></script>
+    
+    <!-- Sprite Managers -->
+    <script src="src/resources/CharacterImagePool.js"></script>
+    <script src="src/resources/EquipmentsImagePool.js"></script>
+    
+    <!-- Character Entity -->
+    <script src="src/entities/Character.js"></script>
+    
+    <!-- Systems -->
+    <script src="src/entities/EquipmentSystem.js"></script>
+    
+    <!-- Animation Systems -->
+    <script src="src/systems/BodyAnimation.js"></script>
+    <script src="src/systems/EquipmentsAnimation.js"></script>
+    <script src="src/systems/BodyFrameMapper.js"></script>
+    <script src="src/systems/EquipmentsFrameMapper.js"></script>
+    
+    <!-- Renderers -->
+    <script src="src/render/drawers/BodyDrawer.js"></script>
+    <script src="src/render/drawers/EquipmentsDrawer.js"></script>
+    <script src="src/render/drawers/CharacterDrawer.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white;
+            overflow: hidden;
+        }
+        
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        
+        .header {
+            padding: 20px;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.5);
+        }
+        
+        h1 {
+            font-size: 32px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+        
+        .canvas-container {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            overflow: auto;
+            padding: 20px;
+        }
+        
+        #characterCanvas {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            cursor: pointer;
+            display: block;
+            margin: 0 auto;
+        }
+        
+        .character-info-panel {
+            position: absolute;
+            top: 100px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 10px;
+            min-width: 200px;
+            display: none;
+        }
+        
+        .character-info-panel.visible {
+            display: block;
+        }
+        
+        .character-info-panel .name {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #4a90e2;
+        }
+        
+        .character-info-panel .info {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.7);
+            margin-bottom: 5px;
+        }
+        
+        .button-container {
+            padding: 20px;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.5);
+        }
+        
+        button {
+            padding: 12px 40px;
+            background: #4a90e2;
+            border: none;
+            border-radius: 5px;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s;
+            margin: 0 10px;
+        }
+        
+        button:hover {
+            background: #357abd;
+        }
+        
+        button:disabled {
+            background: #555;
+            cursor: not-allowed;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            font-size: 18px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>选择角色</h1>
+        </div>
+        <div class="canvas-container">
+            <div id="loadingMessage" class="loading">加载中...</div>
+            <canvas id="characterCanvas" style="display: none;"></canvas>
+        </div>
+        <div class="character-info-panel" id="characterInfoPanel">
+            <div class="name" id="characterName">-</div>
+            <div class="info" id="characterLevel">等级: -</div>
+            <div class="info" id="characterMap">地图: -</div>
+        </div>
+        <div class="button-container">
+            <button id="enterGameButton" disabled>进入游戏</button>
+            <button id="logoutButton">退出登录</button>
+        </div>
+    </div>
+
+    <script>
+        // Initialize sprite pools
+        const SPRITE_POOL_MANAGER = new SpritePoolManager();
+        window.PIXI_SPRITE_POOL = {
+            get() {
+                return SPRITE_POOL_MANAGER.get('normal');
+            },
+            release(sprite) {
+                SPRITE_POOL_MANAGER.release(sprite, 'normal');
+            }
+        };
+        window.PIXI_SHADOW_SPRITE_POOL = {
+            get() {
+                return SPRITE_POOL_MANAGER.get('shadow');
+            },
+            release(sprite) {
+                SPRITE_POOL_MANAGER.release(sprite, 'shadow');
+            }
+        };
+        
+        // Enable color tinting
+        window.ENABLE_COLOR_TINTING = true;
+        
+        const API_BASE_URL = 'http://localhost:8080';
+        
+        let selectedCharacterId = null;
+        let characters = [];
+        let pixiApp = null;
+        let characterDrawer = null;
+        let characterAnimations = []; // Array of {character, bodyAnim, equipAnim, container, shadowContainer, x, y}
+        
+        // Character card dimensions
+        const CARD_WIDTH = 200;
+        const CARD_HEIGHT = 280;
+        const CHARACTER_RENDER_X = CARD_WIDTH / 2;
+        const CHARACTER_RENDER_Y = CARD_HEIGHT / 2 + 20;
+        const CARDS_PER_ROW = 4;
+        const CARD_SPACING_X = 20;
+        const CARD_SPACING_Y = 20;
+        
+        // Check if user is logged in
+        const playerData = sessionStorage.getItem('playerData');
+        const charactersData = sessionStorage.getItem('characters');
+        
+        if (!playerData || !charactersData) {
+            window.location.href = 'login.html';
+        }
+        
+        characters = JSON.parse(charactersData);
+        
+        // Initialize single PixiJS application
+        async function initializePixiApp() {
+            const canvas = document.getElementById('characterCanvas');
+            const loadingMessage = document.getElementById('loadingMessage');
+            
+            if (characters.length === 0) {
+                loadingMessage.textContent = '没有角色，请先创建角色';
+                return;
+            }
+            
+            // Calculate canvas size based on number of characters
+            const numRows = Math.ceil(characters.length / CARDS_PER_ROW);
+            // Canvas width: fit screen width or minimum needed width
+            const minCanvasWidth = CARDS_PER_ROW * (CARD_WIDTH + CARD_SPACING_X) + CARD_SPACING_X;
+            const canvasWidth = Math.max(minCanvasWidth, Math.min(window.innerWidth - 40, minCanvasWidth));
+            // Canvas height: always calculate full height needed for all characters
+            const canvasHeight = numRows * (CARD_HEIGHT + CARD_SPACING_Y) + CARD_SPACING_Y;
+            
+            try {
+                // Load sprite managers
+                loadingMessage.textContent = '加载角色资源中...';
+                window.CHARACTER_SPRITE_MANAGER = new CharacterSpriteManager();
+                window.EQUIPMENTS_SPRITE_MANAGER = new EquipmentsSpriteManager();
+                
+                await window.CHARACTER_SPRITE_MANAGER.loadAll();
+                await window.EQUIPMENTS_SPRITE_MANAGER.loadAll();
+                
+                // Initialize character drawer
+                characterDrawer = new CharacterDrawer();
+                window.CHARACTER_DRAWER = characterDrawer;
+                
+                // Initialize Shadow renderer
+                if (typeof Shadow !== 'undefined') {
+                    window.SHADOW_RENDERER = new Shadow();
+                }
+                
+                // Create PixiJS application
+                loadingMessage.textContent = '初始化渲染器...';
+                
+                if (typeof PIXI === 'undefined' || !PIXI.Application) {
+                    throw new Error('PIXI is not available');
+                }
+                
+                // Try new PixiJS v8+ API first
+                if (typeof PIXI.Application.prototype.init === 'function') {
+                    pixiApp = new PIXI.Application();
+                    await pixiApp.init({
+                        width: canvasWidth,
+                        height: canvasHeight,
+                        backgroundColor: 0x1a1a2a,
+                        antialias: false,
+                        resolution: 1,
+                        canvas: canvas
+                    });
+                } else {
+                    // Fallback to old PixiJS v7 API
+                    pixiApp = new PIXI.Application({
+                        width: canvasWidth,
+                        height: canvasHeight,
+                        backgroundColor: 0x1a1a2a,
+                        antialias: false,
+                        resolution: 1,
+                        view: canvas
+                    });
+                }
+                
+                // Create shadow container
+                const shadowContainer = new PIXI.Container();
+                shadowContainer.isPixiContainer = true;
+                pixiApp.stage.addChild(shadowContainer);
+                window.PIXI_SHADOW_CONTAINER = shadowContainer;
+                
+                // Create main container
+                const mainContainer = new PIXI.Container();
+                mainContainer.isPixiContainer = true;
+                pixiApp.stage.addChild(mainContainer);
+                
+                // Create character cards
+                loadingMessage.textContent = '渲染角色...';
+                await createCharacterCards(mainContainer, shadowContainer);
+                
+                // Setup click handler
+                canvas.addEventListener('click', handleCanvasClick);
+                
+                // Hide loading message and show canvas
+                loadingMessage.style.display = 'none';
+                canvas.style.display = 'block';
+                
+                // Start animation loop
+                let lastTime = Date.now();
+                pixiApp.ticker.add(() => {
+                    const now = Date.now();
+                    const deltaTime = Math.min(now - lastTime, 50); // Cap at 50ms
+                    lastTime = now;
+                    
+                    // Update all character animations
+                    characterAnimations.forEach(charAnim => {
+                        charAnim.bodyAnim.update(deltaTime);
+                        charAnim.equipAnim.update(deltaTime);
+                        
+                        // Clear and re-render
+                        charAnim.container.removeChildren();
+                        charAnim.shadowContainer.removeChildren();
+                        
+                        characterDrawer.render(
+                            charAnim.container,
+                            charAnim.shadowContainer,
+                            charAnim.x,
+                            charAnim.y,
+                            charAnim.characterEntry,
+                            1.0,
+                            0
+                        );
+                    });
+                });
+                
+            } catch (error) {
+                console.error('Failed to initialize PixiJS:', error);
+                loadingMessage.textContent = '初始化失败: ' + error.message;
+            }
+        }
+        
+        // Create character cards on the canvas
+        async function createCharacterCards(mainContainer, shadowContainer) {
+            characterAnimations = [];
+            
+            for (let i = 0; i < characters.length; i++) {
+                const character = characters[i];
+                
+                // Calculate card position
+                const row = Math.floor(i / CARDS_PER_ROW);
+                const col = i % CARDS_PER_ROW;
+                const cardX = CARD_SPACING_X + col * (CARD_WIDTH + CARD_SPACING_X);
+                const cardY = CARD_SPACING_Y + row * (CARD_HEIGHT + CARD_SPACING_Y);
+                
+                // Character render position (center of card)
+                const charX = cardX + CHARACTER_RENDER_X;
+                const charY = cardY + CHARACTER_RENDER_Y;
+                
+                // Convert character data
+                const genderChar = character.gender && character.gender.toString().toLowerCase().startsWith('f') ? 'f' : 'm';
+                const skinChar = character.skin && character.skin.toString().toLowerCase().startsWith('b')
+                    ? 'b'
+                    : (character.skin && character.skin.toString().toLowerCase().startsWith('y') ? 'y' : 'w');
+                
+                // Create animations
+                const bodyAnim = new BodyAnimation();
+                const equipAnim = new EquipmentsAnimation();
+                
+                // Set pose to "peaceful walking" (pose 2)
+                bodyAnim.setMode('idle', character.appr2 || 0);
+                equipAnim.setMode('idle', character.appr2 || 0);
+                bodyAnim.currentPose = 2; // Peaceful walking
+                equipAnim.currentPose = 2;
+                
+                const characterEntry = {
+                    gender: genderChar,
+                    skin: skinChar,
+                    appr1: character.appr1 || 0,
+                    appr2: character.appr2 || 0,
+                    appr3: character.appr3 || 0,
+                    appr4: character.appr4 || 0,
+                    apprColor: character.apprColor || 0,
+                    direction: character.direction || 4,
+                    boundAnimations: [bodyAnim, equipAnim],
+                    dir: character.direction || 4
+                };
+                
+                // Create containers for this character
+                const charContainer = new PIXI.Container();
+                charContainer.isPixiContainer = true;
+                mainContainer.addChild(charContainer);
+                
+                const charShadowContainer = new PIXI.Container();
+                charShadowContainer.isPixiContainer = true;
+                shadowContainer.addChild(charShadowContainer);
+                
+                // Draw card background
+                const cardBg = new PIXI.Graphics();
+                cardBg.rect(cardX, cardY, CARD_WIDTH, CARD_HEIGHT);
+                cardBg.fill({ color: 0x000000, alpha: 0.5 });
+                cardBg.stroke({ color: 0x4a90e2, width: 2, alpha: 0.3 });
+                mainContainer.addChild(cardBg);
+                
+                // Draw character name
+                const nameText = new PIXI.Text(character.name, {
+                    fontFamily: 'Arial',
+                    fontSize: 18,
+                    fill: 0xffffff,
+                    fontWeight: 'bold'
+                });
+                nameText.x = cardX + CARD_WIDTH / 2;
+                nameText.y = cardY + 10;
+                nameText.anchor.set(0.5, 0);
+                mainContainer.addChild(nameText);
+                
+                // Draw level text
+                const levelText = new PIXI.Text(`等级: ${character.level || 1}`, {
+                    fontFamily: 'Arial',
+                    fontSize: 14,
+                    fill: 0xaaaaaa
+                });
+                levelText.x = cardX + CARD_WIDTH / 2;
+                levelText.y = cardY + CARD_HEIGHT - 40;
+                levelText.anchor.set(0.5, 0);
+                mainContainer.addChild(levelText);
+                
+                // Store character animation data
+                characterAnimations.push({
+                    character: character,
+                    bodyAnim: bodyAnim,
+                    equipAnim: equipAnim,
+                    container: charContainer,
+                    shadowContainer: charShadowContainer,
+                    characterEntry: characterEntry,
+                    x: charX,
+                    y: charY,
+                    cardX: cardX,
+                    cardY: cardY,
+                    cardWidth: CARD_WIDTH,
+                    cardHeight: CARD_HEIGHT
+                });
+            }
+        }
+        
+        // Handle canvas click
+        function handleCanvasClick(event) {
+            if (!pixiApp) return;
+            
+            const rect = pixiApp.canvas.getBoundingClientRect();
+            const x = event.clientX - rect.left;
+            const y = event.clientY - rect.top;
+            
+            // Find clicked character
+            for (const charAnim of characterAnimations) {
+                if (x >= charAnim.cardX && x <= charAnim.cardX + charAnim.cardWidth &&
+                    y >= charAnim.cardY && y <= charAnim.cardY + charAnim.cardHeight) {
+                    
+                    // Select this character
+                    selectedCharacterId = charAnim.character.id;
+                    document.getElementById('enterGameButton').disabled = false;
+                    
+                    // Update info panel
+                    const infoPanel = document.getElementById('characterInfoPanel');
+                    document.getElementById('characterName').textContent = charAnim.character.name;
+                    document.getElementById('characterLevel').textContent = `等级: ${charAnim.character.level || 1}`;
+                    document.getElementById('characterMap').textContent = `地图: ${charAnim.character.mapName || '未知'}`;
+                    infoPanel.classList.add('visible');
+                    
+                    // Highlight selected card (redraw card border)
+                    // We could add a highlight effect here if needed
+                    break;
+                }
+            }
+        }
+        
+        // Enter game button
+        document.getElementById('enterGameButton').addEventListener('click', () => {
+            if (!selectedCharacterId) return;
+            
+            const character = characters.find(c => c.id === selectedCharacterId);
+            if (!character) return;
+            
+            // Store selected character
+            sessionStorage.setItem('selectedCharacter', JSON.stringify(character));
+            
+            // Clean up PixiJS
+            if (pixiApp) {
+                pixiApp.destroy(true);
+                pixiApp = null;
+            }
+            
+            // Redirect to game
+            window.location.href = 'game.html';
+        });
+        
+        // Logout button
+        document.getElementById('logoutButton').addEventListener('click', () => {
+            // Clean up PixiJS
+            if (pixiApp) {
+                pixiApp.destroy(true);
+                pixiApp = null;
+            }
+            
+            sessionStorage.clear();
+            window.location.href = 'login.html';
+        });
+        
+        // Initialize
+        initializePixiApp();
+    </script>
+</body>
+</html>

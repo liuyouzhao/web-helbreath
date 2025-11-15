@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  timescaledb-primary:
+    image: timescale/timescaledb:latest-pg16
+    container_name: timescaledb-primary
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: helbeathe
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5432:5432"
+    volumes:
+      - timescaledb-primary-data:/var/lib/postgresql/data
+      - ./Server/db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - helbeathe-network
+
+  timescaledb-replica:
+    image: timescale/timescaledb:latest-pg16
+    container_name: timescaledb-replica
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: helbeathe
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5433:5432"
+    volumes:
+      - timescaledb-replica-data:/var/lib/postgresql/data
+    depends_on:
+      timescaledb-primary:
+        condition: service_healthy
+    networks:
+      - helbeathe-network
+
+volumes:
+  timescaledb-primary-data:
+  timescaledb-replica-data:
+
+networks:
+  helbeathe-network:
+    driver: bridge
+
+
+

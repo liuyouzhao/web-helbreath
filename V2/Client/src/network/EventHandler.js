@@ -36,11 +36,14 @@ class EventHandler {
             const wasReconnecting = !this.isConnected && this.reconnectAttempts > 0;
             this.isConnected = true;
             this.reconnectAttempts = 0;
-            console.info('[EventHandler] Connected to mock server:', this.url);
             
-            // 连接成功后立即发送心跳，确保服务器知道客户端在线
-            // 不等待 onHello，因为心跳是独立的
-            this.sendPlayerHeartbeat();
+            // 连接成功后延迟发送心跳，确保 socket 完全就绪
+            // 使用 setTimeout 确保在下一个事件循环中执行
+            setTimeout(() => {
+                if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+                    this.sendPlayerHeartbeat();
+                }
+            }, 0);
             
             // 如果是重连，触发恢复回调
             if (wasReconnecting && this.onReconnect && typeof this.onReconnect === 'function') {
@@ -75,7 +78,6 @@ class EventHandler {
         socket.addEventListener('close', () => {
             this.isConnected = false;
             this.reconnectAttempts++;
-            console.warn(`[EventHandler] Disconnected. Retrying in 2 seconds... (attempt ${this.reconnectAttempts})`);
             this.socket = null;
             setTimeout(() => this._connect(), 2000);
         });
@@ -102,12 +104,11 @@ class EventHandler {
     /// Send player heartbeat
     sendPlayerHeartbeat() {
         if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
-            console.warn('[EventHandler] Cannot send heartbeat: socket not open');
+            // Don't log warning - this is expected during connection/disconnection
             return;
         }
         const packet = { type: 'playerHeartbeat' };
         this.socket.send(JSON.stringify(packet));
-        console.debug('[EventHandler] Heartbeat sent');
     }
 
     /// Send player operation (instant)
@@ -147,7 +148,6 @@ class EventHandler {
             return;
         }
 
-        console.info('[EventHandler] Recovering connection...');
         
         // 立即发送心跳
         this.sendPlayerHeartbeat();

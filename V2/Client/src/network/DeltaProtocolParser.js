@@ -88,7 +88,8 @@ class DeltaProtocolParser {
         // 根据操作类型生成对应事件
         if (opCode === 'i') {
             // Insert操作
-            return this._createInsertEvent(objectType, objectId, delta.value);
+            const insertEvent = this._createInsertEvent(objectType, objectId, delta.value);
+            return insertEvent;
         } else if (opCode === 'r') {
             // Remove操作
             return this._createRemoveEvent(objectType, objectId);
@@ -111,7 +112,9 @@ class DeltaProtocolParser {
     _parseMergedDelta(objectId, objectType, ops) {
         const events = [];
         for (const opData of ops) {
-            if (!opData.op) continue;
+            if (!opData.op) {
+                continue;
+            }
             const opCode = String(opData.op).charAt(0);
             const fieldCode = String(opData.op).charAt(1) || null;
             const value = this._normalizeInt(opData.value);
