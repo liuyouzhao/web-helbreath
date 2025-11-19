@@ -255,6 +255,9 @@ class WorldMap {
 }
 
 // Export for use in other modules
+if (typeof window !== 'undefined') {
+    window.WorldMap = WorldMap;
+}
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = WorldMap;
 }

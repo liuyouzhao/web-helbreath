@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GameMap Test - Encapsulated Map Class</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background: #000;
+            color: #00ff00;
+            margin: 0;
+            padding: 20px;
+        }
+        
+        h1 { color: #00ffff; text-align: center; }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .controls {
+            background: #1a1a1a;
+            padding: 15px;
+            border: 2px solid #00ff00;
+            margin-bottom: 20px;
+        }
+        
+        select, button {
+            background: #000;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 8px 15px;
+            font-family: 'Courier New', monospace;
+            margin: 5px;
+            cursor: pointer;
+        }
+        
+        button:hover {
+            background: #003300;
+        }
+        
+        #mapCanvas {
+            border: 2px solid #00ff00;
+            display: block;
+            margin: 0 auto;
+            background: #000;
+            cursor: move;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+        
+        #info {
+            background: #1a1a1a;
+            padding: 15px;
+            border: 2px solid #00ff00;
+            margin-top: 20px;
+        }
+        
+        .progress {
+            background: #333;
+            height: 20px;
+            margin: 10px 0;
+            border: 1px solid #0f0;
+        }
+        
+        .progress-bar {
+            background: #0f0;
+            height: 100%;
+            transition: width 0.3s;
+        }
+        
+        .loading {
+            color: #ffff00;
+        }
+        
+        .success {
+            color: #00ff00;
+        }
+        
+        .error {
+            color: #ff0000;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗺️ GameMap Class Test - Encapsulated Map System</h1>
+        
+        <div class="controls">
+            <h3>Select Map:</h3>
+            <select id="mapSelect">
+                <option value="ARESDEN">🏰 Aresden City</option>
+                <option value="ELVINE">🏰 Elvine City</option>
+                <option value="middleland">⚔️ Middle Land (PvP)</option>
+                <option value="huntzone1">🏹 Hunt Zone 1</option>
+                <option value="huntzone2">🏹 Hunt Zone 2</option>
+                <option value="huntzone3">🏹 Hunt Zone 3</option>
+                <option value="huntzone4">🏹 Hunt Zone 4</option>
+                <option value="dglv2">🔥 Dungeon Level 2</option>
+                <option value="dglv3">🔥 Dungeon Level 3</option>
+                <option value="dglv4">🔥 Dungeon Level 4</option>
+                <option value="catacombs">💀 Catacombs</option>
+                <option value="Abaddon">👿 Abaddon</option>
+            </select>
+            <button onclick="loadWorld()">🌍 Load World</button>
+            <button onclick="resetCamera()">📍 Reset View</button>
+            
+            <br><br>
+            <label>
+                <input type="checkbox" id="showGrid" checked onchange="renderWorld()"> Show Grid
+            </label>
+            <label>
+                <input type="checkbox" id="showGround" checked onchange="renderWorld()"> Show Ground Tiles
+            </label>
+            <label>
+                <input type="checkbox" id="showObjects" checked onchange="renderWorld()"> Show Objects
+            </label>
+        </div>
+        
+        <div id="loadingStatus" style="display:none;">
+            <strong class="loading">Loading resources...</strong>
+            <div class="progress">
+                <div class="progress-bar" id="progressBar" style="width: 0%"></div>
+            </div>
+            <span id="loadingText">Initializing...</span>
+        </div>
+        
+        <canvas id="mapCanvas" width="1000" height="700"></canvas>
+        
+        <div id="info">
+            <strong>Map:</strong> <span id="mapName">None loaded</span><br>
+            <strong>Size:</strong> <span id="mapSize">-</span><br>
+            <strong>Camera:</strong> <span id="cameraPos">(0, 0)</span><br>
+            <strong>Loaded Sprites:</strong> <span id="loadedSprites">0</span><br>
+            <br>
+            <strong>Controls:</strong> Drag to pan | Arrow keys | Mouse wheel to zoom | WASD to move
+        </div>
+    </div>
+    
+    <!-- Load all necessary scripts -->
+    <script src="src/core/Constants.js"></script>
+    <script src="src/core/Utils.js"></script>
+    <script src="src/resources/PakLoader.js"></script>
+    <script src="src/resources/AMDLoader.js"></script>
+    <script src="src/resources/GeometryMapping.js"></script>
+    <script src="src/graphics/Sprite.js"></script>
+    <script src="src/entities/Map.js"></script>
+    <script src="src/core/SpriteManager.js"></script>
+    <script src="src/core/GameMap.js"></script>
+    
+    <script>
+        const canvas = document.getElementById('mapCanvas');
+        
+        // Create GameMap instance (encapsulated class)
+        const gameMap = new GameMap(canvas);
+        
+        // Mouse state for dragging
+        let isDragging = false;
+        let lastMouseX = 0;
+        let lastMouseY = 0;
+        
+        function updateProgress(current, total, message) {
+            const progress = (current / total) * 100;
+            document.getElementById('progressBar').style.width = progress + '%';
+            document.getElementById('loadingText').textContent = message;
+        }
+        
+        function showLoading(show) {
+            document.getElementById('loadingStatus').style.display = show ? 'block' : 'none';
+        }
+        
+        async function loadWorld() {
+            const select = document.getElementById('mapSelect');
+            const mapName = select.value;
+            
+            try {
+                showLoading(true);
+                
+                // Use GameMap class to load map
+                const mapInfo = await gameMap.loadMap(mapName, updateProgress);
+                
+                // Update UI
+                document.getElementById('mapName').textContent = mapInfo.name;
+                document.getElementById('mapSize').textContent = `${mapInfo.width}x${mapInfo.height} tiles (${mapInfo.width * mapInfo.height} total)`;
+                document.getElementById('loadedSprites').textContent = mapInfo.spriteCount;
+                
+                setTimeout(() => {
+                    showLoading(false);
+                    resetCamera();
+                    renderWorld();
+                }, 500);
+                
+            } catch (error) {
+                console.error('Failed to load world:', error);
+                showLoading(false);
+                alert(`Failed to load world: ${error.message}\nCheck console for details.`);
+            }
+        }
+        
+        function resetCamera() {
+            gameMap.resetCamera();
+            renderWorld();
+        }
+        
+        async function renderWorld() {
+            const showGrid = document.getElementById('showGrid').checked;
+            const showGround = document.getElementById('showGround').checked;
+            const showObjects = document.getElementById('showObjects').checked;
+            
+            // Render using GameMap system
+            await gameMap.render({
+                showGround,
+                showObjects,
+                showGrid
+            });
+            
+            // Update UI info
+            const mapInfo = gameMap.getMapInfo();
+            if (mapInfo) {
+                document.getElementById('cameraPos').textContent = 
+                    `(${Math.floor(mapInfo.camera.x)}, ${Math.floor(mapInfo.camera.y)}) | Zoom: ${(mapInfo.zoom * 100).toFixed(0)}%`;
+                document.getElementById('loadedSprites').textContent = mapInfo.loadedSprites;
+            }
+        }
+        
+        // Mouse drag controls
+        canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            lastMouseX = e.clientX;
+            lastMouseY = e.clientY;
+        });
+        
+        canvas.addEventListener('mousemove', (e) => {
+            if (isDragging) {
+                const dx = e.clientX - lastMouseX;
+                const dy = e.clientY - lastMouseY;
+                
+                gameMap.moveCamera(-dx, -dy);
+                
+                lastMouseX = e.clientX;
+                lastMouseY = e.clientY;
+                renderWorld();
+            }
+        });
+        
+        canvas.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+        
+        canvas.addEventListener('mouseleave', () => {
+            isDragging = false;
+        });
+        
+        // Mouse wheel zoom
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            
+            const zoomSpeed = 0.1;
+            const oldZoom = gameMap.zoom;
+            
+            if (e.deltaY < 0) {
+                gameMap.setZoom(gameMap.zoom + zoomSpeed);
+            } else {
+                gameMap.setZoom(gameMap.zoom - zoomSpeed);
+            }
+            
+            // Zoom towards mouse cursor
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+            
+            const worldX = gameMap.cameraX + mouseX;
+            const worldY = gameMap.cameraY + mouseY;
+            
+            const zoomRatio = gameMap.zoom / oldZoom;
+            const newCameraX = worldX - mouseX / zoomRatio;
+            const newCameraY = worldY - mouseY / zoomRatio;
+            
+            gameMap.setCamera(newCameraX, newCameraY);
+            
+            renderWorld();
+        });
+        
+        // Keyboard controls
+        document.addEventListener('keydown', (e) => {
+            if (!gameMap.currentMap) return;
+            
+            const speed = 30 / gameMap.zoom;
+            let moved = false;
+            
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { 
+                gameMap.moveCamera(-speed, 0);
+                moved = true; 
+            }
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { 
+                gameMap.moveCamera(speed, 0);
+                moved = true; 
+            }
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { 
+                gameMap.moveCamera(0, -speed);
+                moved = true; 
+            }
+            if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { 
+                gameMap.moveCamera(0, speed);
+                moved = true; 
+            }
+            
+            // Zoom with + and -
+            if (e.key === '+' || e.key === '=') {
+                gameMap.setZoom(gameMap.zoom + 0.1);
+                moved = true;
+            }
+            if (e.key === '-' || e.key === '_') {
+                gameMap.setZoom(gameMap.zoom - 0.1);
+                moved = true;
+            }
+            
+            // Reset with R
+            if (e.key === 'r' || e.key === 'R') {
+                resetCamera();
+                return;
+            }
+            
+            if (moved) {
+                renderWorld();
+                e.preventDefault();
+            }
+        });
+        
+        // Initial render
+        renderWorld();
+        
+        console.log('🗺️ GameMap Class Test ready!');
+        console.log('This test uses the encapsulated GameMap class');
+        console.log('Select a map and click "Load World" to begin');
+    </script>
+</body>
+</html>
+

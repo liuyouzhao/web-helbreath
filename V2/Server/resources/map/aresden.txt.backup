@@ -1,0 +1,613 @@
+[MAP-INFO]							
+map-location	=	aresden					
+initial-point	=	11	170	146			
+initial-point	=	12	140	206			
+initial-point	=	13	140	50			
+initial-point	=	14	116	246			
+initial-point	=	15	68	126
+pk-mode = 0			
+maximum-object	   = 250							
+random-mob-generator = 1  23						
+npc-avoidrect        = 1  76 70 209 219
+
+//-Teleportation-Set----SX-----SY-----DestMapName---------DX-----DY----Dir---;							
+// Only remaining Shop, BS & 1 WH
+teleport-loc	=	167	195	bsmith_1	34	37	4
+teleport-loc	=	168	195	bsmith_1	34	37	4
+teleport-loc	=	169	195	bsmith_1	34	37	4
+teleport-loc	=	169	194	bsmith_1	34	37	4
+
+teleport-loc	=	157	200	bsmith_1	43	32	5
+teleport-loc	=	157	201	bsmith_1	43	32	5
+teleport-loc	=	158	201	bsmith_1	43	32	5
+
+teleport-loc	=	107	185	wrhus_1	56	36	4
+teleport-loc	=	102	184	wrhus_1	56	36	4
+teleport-loc	=	103	185	wrhus_1	56	36	4
+teleport-loc	=	101	183	wrhus_1	56	36	4
+
+teleport-loc	=	126	166	gshop_1	50	39	4
+teleport-loc	=	126	167	gshop_1	50	39	4
+teleport-loc	=	127	167	gshop_1	50	39	4
+teleport-loc	=	130	167	gshop_1	50	39	4
+teleport-loc	=	131	166	gshop_1	50	39	4
+
+// Note: Aresien Temple is at Equilibrium
+teleport-loc	=	185	93	cath_1	34	42	4
+teleport-loc	=	186	93	cath_1	34	42	4
+teleport-loc	=	186	92	cath_1	34	42	4
+teleport-loc	=	187	92	cath_1	34	42	4
+
+teleport-loc	=	27	20	middleland	152	496	1
+teleport-loc	=	28	20	middleland	152	496	1
+teleport-loc	=	29	20	middleland	152	496	1
+teleport-loc	=	30	20	middleland	152	496	1
+teleport-loc	=	31	20	middleland	152	496	1
+teleport-loc	=	32	20	middleland	152	496	1
+teleport-loc	=	33	20	middleland	152	496	1
+teleport-loc	=	34	20	middleland	152	496	1
+teleport-loc	=	35	20	middleland	152	496	1
+
+teleport-loc	=	258	20	middleland	356	497	1
+teleport-loc	=	259	20	middleland	356	497	1
+teleport-loc	=	260	20	middleland	356	497	1
+teleport-loc	=	261	20	middleland	356	497	1
+teleport-loc	=	262	20	middleland	356	497	1
+teleport-loc	=	263	20	middleland	356	497	1
+teleport-loc	=	264	20	middleland	356	497	1
+teleport-loc	=	265	20	middleland	356	497	1
+teleport-loc	=	266	20	middleland	356	497	1
+
+teleport-loc	=	80	209	aresdend1	96	39	5
+teleport-loc	=	79	209	aresdend1	96	39	5
+teleport-loc	=	79	210	aresdend1	96	39	5
+teleport-loc	=	78	210	aresdend1	96	39	5
+teleport-loc	=	78	211	aresdend1	96	39	5
+
+teleport-loc	=	279	202	arefarm	23	27	5
+teleport-loc	=	279	203	arefarm	23	27	5
+teleport-loc	=	279	204	arefarm	23	27	5
+teleport-loc	=	279	205	arefarm	23	27	5
+teleport-loc	=	279	206	arefarm	23	27	5
+teleport-loc	=	279	207	arefarm	23	27	5
+teleport-loc	=	279	208	arefarm	23	27	5
+teleport-loc	=	279	209	arefarm	23	27	5
+teleport-loc	=	279	210	arefarm	23	27	5
+
+teleport-loc     =     94    161     cmdhall_1   51    50    5
+teleport-loc     =     95    161     cmdhall_1   51    50    5
+teleport-loc     =     95    160     cmdhall_1   51    50    5
+teleport-loc     =    101    159     cmdhall_1   40    52    5
+teleport-loc     =    102    159     cmdhall_1   40    52    5
+teleport-loc     =    103    159     cmdhall_1   40    52    5
+
+// City Hall - FULL COVERAGE AREA (140-155, 120-135)
+// Row Y=120
+teleport-loc     =    140    120     cityhall_1  44    32    5
+teleport-loc     =    141    120     cityhall_1  44    32    5
+teleport-loc     =    142    120     cityhall_1  44    32    5
+teleport-loc     =    143    120     cityhall_1  44    32    5
+teleport-loc     =    144    120     cityhall_1  44    32    5
+teleport-loc     =    145    120     cityhall_1  44    32    5
+teleport-loc     =    146    120     cityhall_1  44    32    5
+teleport-loc     =    147    120     cityhall_1  44    32    5
+teleport-loc     =    148    120     cityhall_1  44    32    5
+teleport-loc     =    149    120     cityhall_1  44    32    5
+teleport-loc     =    150    120     cityhall_1  44    32    5
+teleport-loc     =    151    120     cityhall_1  44    32    5
+teleport-loc     =    152    120     cityhall_1  44    32    5
+teleport-loc     =    153    120     cityhall_1  44    32    5
+teleport-loc     =    154    120     cityhall_1  44    32    5
+teleport-loc     =    155    120     cityhall_1  44    32    5
+
+// Row Y=121
+teleport-loc     =    140    121     cityhall_1  44    32    5
+teleport-loc     =    141    121     cityhall_1  44    32    5
+teleport-loc     =    142    121     cityhall_1  44    32    5
+teleport-loc     =    143    121     cityhall_1  44    32    5
+teleport-loc     =    144    121     cityhall_1  44    32    5
+teleport-loc     =    145    121     cityhall_1  44    32    5
+teleport-loc     =    146    121     cityhall_1  44    32    5
+teleport-loc     =    147    121     cityhall_1  44    32    5
+teleport-loc     =    148    121     cityhall_1  44    32    5
+teleport-loc     =    149    121     cityhall_1  44    32    5
+teleport-loc     =    150    121     cityhall_1  44    32    5
+teleport-loc     =    151    121     cityhall_1  44    32    5
+teleport-loc     =    152    121     cityhall_1  44    32    5
+teleport-loc     =    153    121     cityhall_1  44    32    5
+teleport-loc     =    154    121     cityhall_1  44    32    5
+teleport-loc     =    155    121     cityhall_1  44    32    5
+
+// Row Y=122
+teleport-loc     =    140    122     cityhall_1  44    32    5
+teleport-loc     =    141    122     cityhall_1  44    32    5
+teleport-loc     =    142    122     cityhall_1  44    32    5
+teleport-loc     =    143    122     cityhall_1  44    32    5
+teleport-loc     =    144    122     cityhall_1  44    32    5
+teleport-loc     =    145    122     cityhall_1  44    32    5
+teleport-loc     =    146    122     cityhall_1  44    32    5
+teleport-loc     =    147    122     cityhall_1  44    32    5
+teleport-loc     =    148    122     cityhall_1  44    32    5
+teleport-loc     =    149    122     cityhall_1  44    32    5
+teleport-loc     =    150    122     cityhall_1  44    32    5
+teleport-loc     =    151    122     cityhall_1  44    32    5
+teleport-loc     =    152    122     cityhall_1  44    32    5
+teleport-loc     =    153    122     cityhall_1  44    32    5
+teleport-loc     =    154    122     cityhall_1  44    32    5
+teleport-loc     =    155    122     cityhall_1  44    32    5
+
+// Row Y=123
+teleport-loc     =    140    123     cityhall_1  44    32    5
+teleport-loc     =    141    123     cityhall_1  44    32    5
+teleport-loc     =    142    123     cityhall_1  44    32    5
+teleport-loc     =    143    123     cityhall_1  44    32    5
+teleport-loc     =    144    123     cityhall_1  44    32    5
+teleport-loc     =    145    123     cityhall_1  44    32    5
+teleport-loc     =    146    123     cityhall_1  44    32    5
+teleport-loc     =    147    123     cityhall_1  44    32    5
+teleport-loc     =    148    123     cityhall_1  44    32    5
+teleport-loc     =    149    123     cityhall_1  44    32    5
+teleport-loc     =    150    123     cityhall_1  44    32    5
+teleport-loc     =    151    123     cityhall_1  44    32    5
+teleport-loc     =    152    123     cityhall_1  44    32    5
+teleport-loc     =    153    123     cityhall_1  44    32    5
+teleport-loc     =    154    123     cityhall_1  44    32    5
+teleport-loc     =    155    123     cityhall_1  44    32    5
+
+// Row Y=124
+teleport-loc     =    140    124     cityhall_1  44    32    5
+teleport-loc     =    141    124     cityhall_1  44    32    5
+teleport-loc     =    142    124     cityhall_1  44    32    5
+teleport-loc     =    143    124     cityhall_1  44    32    5
+teleport-loc     =    144    124     cityhall_1  44    32    5
+teleport-loc     =    145    124     cityhall_1  44    32    5
+teleport-loc     =    146    124     cityhall_1  44    32    5
+teleport-loc     =    147    124     cityhall_1  44    32    5
+teleport-loc     =    148    124     cityhall_1  44    32    5
+teleport-loc     =    149    124     cityhall_1  44    32    5
+teleport-loc     =    150    124     cityhall_1  44    32    5
+teleport-loc     =    151    124     cityhall_1  44    32    5
+teleport-loc     =    152    124     cityhall_1  44    32    5
+teleport-loc     =    153    124     cityhall_1  44    32    5
+teleport-loc     =    154    124     cityhall_1  44    32    5
+teleport-loc     =    155    124     cityhall_1  44    32    5
+
+// Row Y=125
+teleport-loc     =    140    125     cityhall_1  44    32    5
+teleport-loc     =    141    125     cityhall_1  44    32    5
+teleport-loc     =    142    125     cityhall_1  44    32    5
+teleport-loc     =    143    125     cityhall_1  44    32    5
+teleport-loc     =    144    125     cityhall_1  44    32    5
+teleport-loc     =    145    125     cityhall_1  44    32    5
+teleport-loc     =    146    125     cityhall_1  44    32    5
+teleport-loc     =    147    125     cityhall_1  44    32    5
+teleport-loc     =    148    125     cityhall_1  44    32    5
+teleport-loc     =    149    125     cityhall_1  44    32    5
+teleport-loc     =    150    125     cityhall_1  44    32    5
+teleport-loc     =    151    125     cityhall_1  44    32    5
+teleport-loc     =    152    125     cityhall_1  44    32    5
+teleport-loc     =    153    125     cityhall_1  44    32    5
+teleport-loc     =    154    125     cityhall_1  44    32    5
+teleport-loc     =    155    125     cityhall_1  44    32    5
+
+// Row Y=126
+teleport-loc     =    140    126     cityhall_1  44    32    5
+teleport-loc     =    141    126     cityhall_1  44    32    5
+teleport-loc     =    142    126     cityhall_1  44    32    5
+teleport-loc     =    143    126     cityhall_1  44    32    5
+teleport-loc     =    144    126     cityhall_1  44    32    5
+teleport-loc     =    145    126     cityhall_1  44    32    5
+teleport-loc     =    146    126     cityhall_1  44    32    5
+teleport-loc     =    147    126     cityhall_1  44    32    5
+teleport-loc     =    148    126     cityhall_1  44    32    5
+teleport-loc     =    149    126     cityhall_1  44    32    5
+teleport-loc     =    150    126     cityhall_1  44    32    5
+teleport-loc     =    151    126     cityhall_1  44    32    5
+teleport-loc     =    152    126     cityhall_1  44    32    5
+teleport-loc     =    153    126     cityhall_1  44    32    5
+teleport-loc     =    154    126     cityhall_1  44    32    5
+teleport-loc     =    155    126     cityhall_1  44    32    5
+
+// Row Y=127
+teleport-loc     =    140    127     cityhall_1  44    32    5
+teleport-loc     =    141    127     cityhall_1  44    32    5
+teleport-loc     =    142    127     cityhall_1  44    32    5
+teleport-loc     =    143    127     cityhall_1  44    32    5
+teleport-loc     =    144    127     cityhall_1  44    32    5
+teleport-loc     =    145    127     cityhall_1  44    32    5
+teleport-loc     =    146    127     cityhall_1  44    32    5
+teleport-loc     =    147    127     cityhall_1  44    32    5
+teleport-loc     =    148    127     cityhall_1  44    32    5
+teleport-loc     =    149    127     cityhall_1  44    32    5
+teleport-loc     =    150    127     cityhall_1  44    32    5
+teleport-loc     =    151    127     cityhall_1  44    32    5
+teleport-loc     =    152    127     cityhall_1  44    32    5
+teleport-loc     =    153    127     cityhall_1  44    32    5
+teleport-loc     =    154    127     cityhall_1  44    32    5
+teleport-loc     =    155    127     cityhall_1  44    32    5
+
+// Row Y=128
+teleport-loc     =    140    128     cityhall_1  44    32    5
+teleport-loc     =    141    128     cityhall_1  44    32    5
+teleport-loc     =    142    128     cityhall_1  44    32    5
+teleport-loc     =    143    128     cityhall_1  44    32    5
+teleport-loc     =    144    128     cityhall_1  44    32    5
+teleport-loc     =    145    128     cityhall_1  44    32    5
+teleport-loc     =    146    128     cityhall_1  44    32    5
+teleport-loc     =    147    128     cityhall_1  44    32    5
+teleport-loc     =    148    128     cityhall_1  44    32    5
+teleport-loc     =    149    128     cityhall_1  44    32    5
+teleport-loc     =    150    128     cityhall_1  44    32    5
+teleport-loc     =    151    128     cityhall_1  44    32    5
+teleport-loc     =    152    128     cityhall_1  44    32    5
+teleport-loc     =    153    128     cityhall_1  44    32    5
+teleport-loc     =    154    128     cityhall_1  44    32    5
+teleport-loc     =    155    128     cityhall_1  44    32    5
+
+// Row Y=129
+teleport-loc     =    140    129     cityhall_1  44    32    5
+teleport-loc     =    141    129     cityhall_1  44    32    5
+teleport-loc     =    142    129     cityhall_1  44    32    5
+teleport-loc     =    143    129     cityhall_1  44    32    5
+teleport-loc     =    144    129     cityhall_1  44    32    5
+teleport-loc     =    145    129     cityhall_1  44    32    5
+teleport-loc     =    146    129     cityhall_1  44    32    5
+teleport-loc     =    147    129     cityhall_1  44    32    5
+teleport-loc     =    148    129     cityhall_1  44    32    5
+teleport-loc     =    149    129     cityhall_1  44    32    5
+teleport-loc     =    150    129     cityhall_1  44    32    5
+teleport-loc     =    151    129     cityhall_1  44    32    5
+teleport-loc     =    152    129     cityhall_1  44    32    5
+teleport-loc     =    153    129     cityhall_1  44    32    5
+teleport-loc     =    154    129     cityhall_1  44    32    5
+teleport-loc     =    155    129     cityhall_1  44    32    5
+
+// Row Y=130
+teleport-loc     =    140    130     cityhall_1  44    32    5
+teleport-loc     =    141    130     cityhall_1  44    32    5
+teleport-loc     =    142    130     cityhall_1  44    32    5
+teleport-loc     =    143    130     cityhall_1  44    32    5
+teleport-loc     =    144    130     cityhall_1  44    32    5
+teleport-loc     =    145    130     cityhall_1  44    32    5
+teleport-loc     =    146    130     cityhall_1  44    32    5
+teleport-loc     =    147    130     cityhall_1  44    32    5
+teleport-loc     =    148    130     cityhall_1  44    32    5
+teleport-loc     =    149    130     cityhall_1  44    32    5
+teleport-loc     =    150    130     cityhall_1  44    32    5
+teleport-loc     =    151    130     cityhall_1  44    32    5
+teleport-loc     =    152    130     cityhall_1  44    32    5
+teleport-loc     =    153    130     cityhall_1  44    32    5
+teleport-loc     =    154    130     cityhall_1  44    32    5
+teleport-loc     =    155    130     cityhall_1  44    32    5
+
+// Row Y=131
+teleport-loc     =    140    131     cityhall_1  44    32    5
+teleport-loc     =    141    131     cityhall_1  44    32    5
+teleport-loc     =    142    131     cityhall_1  44    32    5
+teleport-loc     =    143    131     cityhall_1  44    32    5
+teleport-loc     =    144    131     cityhall_1  44    32    5
+teleport-loc     =    145    131     cityhall_1  44    32    5
+teleport-loc     =    146    131     cityhall_1  44    32    5
+teleport-loc     =    147    131     cityhall_1  44    32    5
+teleport-loc     =    148    131     cityhall_1  44    32    5
+teleport-loc     =    149    131     cityhall_1  44    32    5
+teleport-loc     =    150    131     cityhall_1  44    32    5
+teleport-loc     =    151    131     cityhall_1  44    32    5
+teleport-loc     =    152    131     cityhall_1  44    32    5
+teleport-loc     =    153    131     cityhall_1  44    32    5
+teleport-loc     =    154    131     cityhall_1  44    32    5
+teleport-loc     =    155    131     cityhall_1  44    32    5
+
+// Row Y=132
+teleport-loc     =    140    132     cityhall_1  44    32    5
+teleport-loc     =    141    132     cityhall_1  44    32    5
+teleport-loc     =    142    132     cityhall_1  44    32    5
+teleport-loc     =    143    132     cityhall_1  44    32    5
+teleport-loc     =    144    132     cityhall_1  44    32    5
+teleport-loc     =    145    132     cityhall_1  44    32    5
+teleport-loc     =    146    132     cityhall_1  44    32    5
+teleport-loc     =    147    132     cityhall_1  44    32    5
+teleport-loc     =    148    132     cityhall_1  44    32    5
+teleport-loc     =    149    132     cityhall_1  44    32    5
+teleport-loc     =    150    132     cityhall_1  44    32    5
+teleport-loc     =    151    132     cityhall_1  44    32    5
+teleport-loc     =    152    132     cityhall_1  44    32    5
+teleport-loc     =    153    132     cityhall_1  44    32    5
+teleport-loc     =    154    132     cityhall_1  44    32    5
+teleport-loc     =    155    132     cityhall_1  44    32    5
+
+// Row Y=133
+teleport-loc     =    140    133     cityhall_1  44    32    5
+teleport-loc     =    141    133     cityhall_1  44    32    5
+teleport-loc     =    142    133     cityhall_1  44    32    5
+teleport-loc     =    143    133     cityhall_1  44    32    5
+teleport-loc     =    144    133     cityhall_1  44    32    5
+teleport-loc     =    145    133     cityhall_1  44    32    5
+teleport-loc     =    146    133     cityhall_1  44    32    5
+teleport-loc     =    147    133     cityhall_1  44    32    5
+teleport-loc     =    148    133     cityhall_1  44    32    5
+teleport-loc     =    149    133     cityhall_1  44    32    5
+teleport-loc     =    150    133     cityhall_1  44    32    5
+teleport-loc     =    151    133     cityhall_1  44    32    5
+teleport-loc     =    152    133     cityhall_1  44    32    5
+teleport-loc     =    153    133     cityhall_1  44    32    5
+teleport-loc     =    154    133     cityhall_1  44    32    5
+teleport-loc     =    155    133     cityhall_1  44    32    5
+
+// Row Y=134
+teleport-loc     =    140    134     cityhall_1  44    32    5
+teleport-loc     =    141    134     cityhall_1  44    32    5
+teleport-loc     =    142    134     cityhall_1  44    32    5
+teleport-loc     =    143    134     cityhall_1  44    32    5
+teleport-loc     =    144    134     cityhall_1  44    32    5
+teleport-loc     =    145    134     cityhall_1  44    32    5
+teleport-loc     =    146    134     cityhall_1  44    32    5
+teleport-loc     =    147    134     cityhall_1  44    32    5
+teleport-loc     =    148    134     cityhall_1  44    32    5
+teleport-loc     =    149    134     cityhall_1  44    32    5
+teleport-loc     =    150    134     cityhall_1  44    32    5
+teleport-loc     =    151    134     cityhall_1  44    32    5
+teleport-loc     =    152    134     cityhall_1  44    32    5
+teleport-loc     =    153    134     cityhall_1  44    32    5
+teleport-loc     =    154    134     cityhall_1  44    32    5
+teleport-loc     =    155    134     cityhall_1  44    32    5
+
+// Row Y=135
+teleport-loc     =    140    135     cityhall_1  44    32    5
+teleport-loc     =    141    135     cityhall_1  44    32    5
+teleport-loc     =    142    135     cityhall_1  44    32    5
+teleport-loc     =    143    135     cityhall_1  44    32    5
+teleport-loc     =    144    135     cityhall_1  44    32    5
+teleport-loc     =    145    135     cityhall_1  44    32    5
+teleport-loc     =    146    135     cityhall_1  44    32    5
+teleport-loc     =    147    135     cityhall_1  44    32    5
+teleport-loc     =    148    135     cityhall_1  44    32    5
+teleport-loc     =    149    135     cityhall_1  44    32    5
+teleport-loc     =    150    135     cityhall_1  44    32    5
+teleport-loc     =    151    135     cityhall_1  44    32    5
+teleport-loc     =    152    135     cityhall_1  44    32    5
+teleport-loc     =    153    135     cityhall_1  44    32    5
+teleport-loc     =    154    135     cityhall_1  44    32    5
+teleport-loc     =    155    135     cityhall_1  44    32    5
+
+// City Hall - SECOND ENTRANCE (around 137, 130) - FULL COVERAGE
+// Row Y=127
+teleport-loc     =    134    127     cityhall_1  55    45    5
+teleport-loc     =    135    127     cityhall_1  55    45    5
+teleport-loc     =    136    127     cityhall_1  55    45    5
+teleport-loc     =    137    127     cityhall_1  55    45    5
+teleport-loc     =    138    127     cityhall_1  55    45    5
+teleport-loc     =    139    127     cityhall_1  55    45    5
+teleport-loc     =    140    127     cityhall_1  55    45    5
+
+// Row Y=128
+teleport-loc     =    134    128     cityhall_1  55    45    5
+teleport-loc     =    135    128     cityhall_1  55    45    5
+teleport-loc     =    136    128     cityhall_1  55    45    5
+teleport-loc     =    137    128     cityhall_1  55    45    5
+teleport-loc     =    138    128     cityhall_1  55    45    5
+teleport-loc     =    139    128     cityhall_1  55    45    5
+teleport-loc     =    140    128     cityhall_1  55    45    5
+
+// Row Y=129
+teleport-loc     =    134    129     cityhall_1  55    45    5
+teleport-loc     =    135    129     cityhall_1  55    45    5
+teleport-loc     =    136    129     cityhall_1  55    45    5
+teleport-loc     =    137    129     cityhall_1  55    45    5
+teleport-loc     =    138    129     cityhall_1  55    45    5
+teleport-loc     =    139    129     cityhall_1  55    45    5
+teleport-loc     =    140    129     cityhall_1  55    45    5
+
+// Row Y=130
+teleport-loc     =    134    130     cityhall_1  55    45    5
+teleport-loc     =    135    130     cityhall_1  55    45    5
+teleport-loc     =    136    130     cityhall_1  55    45    5
+teleport-loc     =    137    130     cityhall_1  55    45    5
+teleport-loc     =    138    130     cityhall_1  55    45    5
+teleport-loc     =    139    130     cityhall_1  55    45    5
+teleport-loc     =    140    130     cityhall_1  55    45    5
+
+// Row Y=131
+teleport-loc     =    134    131     cityhall_1  55    45    5
+teleport-loc     =    135    131     cityhall_1  55    45    5
+teleport-loc     =    136    131     cityhall_1  55    45    5
+teleport-loc     =    137    131     cityhall_1  55    45    5
+teleport-loc     =    138    131     cityhall_1  55    45    5
+teleport-loc     =    139    131     cityhall_1  55    45    5
+teleport-loc     =    140    131     cityhall_1  55    45    5
+
+// Row Y=132
+teleport-loc     =    134    132     cityhall_1  55    45    5
+teleport-loc     =    135    132     cityhall_1  55    45    5
+teleport-loc     =    136    132     cityhall_1  55    45    5
+teleport-loc     =    137    132     cityhall_1  55    45    5
+teleport-loc     =    138    132     cityhall_1  55    45    5
+teleport-loc     =    139    132     cityhall_1  55    45    5
+teleport-loc     =    140    132     cityhall_1  55    45    5
+
+// Row Y=133
+teleport-loc     =    134    133     cityhall_1  55    45    5
+teleport-loc     =    135    133     cityhall_1  55    45    5
+teleport-loc     =    136    133     cityhall_1  55    45    5
+teleport-loc     =    137    133     cityhall_1  55    45    5
+teleport-loc     =    138    133     cityhall_1  55    45    5
+teleport-loc     =    139    133     cityhall_1  55    45    5
+teleport-loc     =    140    133     cityhall_1  55    45    5
+
+// Wizard Tower - Coverage around (165, 109) - X=161-170, Y=106-113
+// Row Y=106
+teleport-loc     =    161    106     wzdtwr_1    49    36    5
+teleport-loc     =    162    106     wzdtwr_1    49    36    5
+teleport-loc     =    163    106     wzdtwr_1    49    36    5
+teleport-loc     =    164    106     wzdtwr_1    49    36    5
+teleport-loc     =    165    106     wzdtwr_1    49    36    5
+teleport-loc     =    166    106     wzdtwr_1    49    36    5
+teleport-loc     =    167    106     wzdtwr_1    49    36    5
+teleport-loc     =    168    106     wzdtwr_1    49    36    5
+teleport-loc     =    169    106     wzdtwr_1    49    36    5
+teleport-loc     =    170    106     wzdtwr_1    49    36    5
+
+// Row Y=107
+teleport-loc     =    161    107     wzdtwr_1    49    36    5
+teleport-loc     =    162    107     wzdtwr_1    49    36    5
+teleport-loc     =    163    107     wzdtwr_1    49    36    5
+teleport-loc     =    164    107     wzdtwr_1    49    36    5
+teleport-loc     =    165    107     wzdtwr_1    49    36    5
+teleport-loc     =    166    107     wzdtwr_1    49    36    5
+teleport-loc     =    167    107     wzdtwr_1    49    36    5
+teleport-loc     =    168    107     wzdtwr_1    49    36    5
+teleport-loc     =    169    107     wzdtwr_1    49    36    5
+teleport-loc     =    170    107     wzdtwr_1    49    36    5
+
+// Row Y=108
+teleport-loc     =    161    108     wzdtwr_1    49    36    5
+teleport-loc     =    162    108     wzdtwr_1    49    36    5
+teleport-loc     =    163    108     wzdtwr_1    49    36    5
+teleport-loc     =    164    108     wzdtwr_1    49    36    5
+teleport-loc     =    165    108     wzdtwr_1    49    36    5
+teleport-loc     =    166    108     wzdtwr_1    49    36    5
+teleport-loc     =    167    108     wzdtwr_1    49    36    5
+teleport-loc     =    168    108     wzdtwr_1    49    36    5
+teleport-loc     =    169    108     wzdtwr_1    49    36    5
+teleport-loc     =    170    108     wzdtwr_1    49    36    5
+
+// Row Y=109
+teleport-loc     =    161    109     wzdtwr_1    49    36    5
+teleport-loc     =    162    109     wzdtwr_1    49    36    5
+teleport-loc     =    163    109     wzdtwr_1    49    36    5
+teleport-loc     =    164    109     wzdtwr_1    49    36    5
+teleport-loc     =    165    109     wzdtwr_1    49    36    5
+teleport-loc     =    166    109     wzdtwr_1    49    36    5
+teleport-loc     =    167    109     wzdtwr_1    49    36    5
+teleport-loc     =    168    109     wzdtwr_1    49    36    5
+teleport-loc     =    169    109     wzdtwr_1    49    36    5
+teleport-loc     =    170    109     wzdtwr_1    49    36    5
+
+// Row Y=110
+teleport-loc     =    161    110     wzdtwr_1    49    36    5
+teleport-loc     =    162    110     wzdtwr_1    49    36    5
+teleport-loc     =    163    110     wzdtwr_1    49    36    5
+teleport-loc     =    164    110     wzdtwr_1    49    36    5
+teleport-loc     =    165    110     wzdtwr_1    49    36    5
+teleport-loc     =    166    110     wzdtwr_1    49    36    5
+teleport-loc     =    167    110     wzdtwr_1    49    36    5
+teleport-loc     =    168    110     wzdtwr_1    49    36    5
+teleport-loc     =    169    110     wzdtwr_1    49    36    5
+teleport-loc     =    170    110     wzdtwr_1    49    36    5
+
+// Row Y=111
+teleport-loc     =    161    111     wzdtwr_1    49    36    5
+teleport-loc     =    162    111     wzdtwr_1    49    36    5
+teleport-loc     =    163    111     wzdtwr_1    49    36    5
+teleport-loc     =    164    111     wzdtwr_1    49    36    5
+teleport-loc     =    165    111     wzdtwr_1    49    36    5
+teleport-loc     =    166    111     wzdtwr_1    49    36    5
+teleport-loc     =    167    111     wzdtwr_1    49    36    5
+teleport-loc     =    168    111     wzdtwr_1    49    36    5
+teleport-loc     =    169    111     wzdtwr_1    49    36    5
+teleport-loc     =    170    111     wzdtwr_1    49    36    5
+
+// Row Y=112
+teleport-loc     =    161    112     wzdtwr_1    49    36    5
+teleport-loc     =    162    112     wzdtwr_1    49    36    5
+teleport-loc     =    163    112     wzdtwr_1    49    36    5
+teleport-loc     =    164    112     wzdtwr_1    49    36    5
+teleport-loc     =    165    112     wzdtwr_1    49    36    5
+teleport-loc     =    166    112     wzdtwr_1    49    36    5
+teleport-loc     =    167    112     wzdtwr_1    49    36    5
+teleport-loc     =    168    112     wzdtwr_1    49    36    5
+teleport-loc     =    169    112     wzdtwr_1    49    36    5
+teleport-loc     =    170    112     wzdtwr_1    49    36    5
+
+// Row Y=113
+teleport-loc     =    161    113     wzdtwr_1    49    36    5
+teleport-loc     =    162    113     wzdtwr_1    49    36    5
+teleport-loc     =    163    113     wzdtwr_1    49    36    5
+teleport-loc     =    164    113     wzdtwr_1    49    36    5
+teleport-loc     =    165    113     wzdtwr_1    49    36    5
+teleport-loc     =    166    113     wzdtwr_1    49    36    5
+teleport-loc     =    167    113     wzdtwr_1    49    36    5
+teleport-loc     =    168    113     wzdtwr_1    49    36    5
+teleport-loc     =    169    113     wzdtwr_1    49    36    5
+teleport-loc     =    170    113     wzdtwr_1    49    36    5
+
+
+//-WayPoint-Set---------Num-----X-----Y----;
+waypoint          =     0       60    55
+waypoint          =     1       140   60
+waypoint          =     2       250   75
+waypoint          =     3       60    125
+waypoint          =     4       150   130
+waypoint          =     5       200   130
+waypoint          =     6       255   135
+waypoint          =     7       70    220
+waypoint          =     8       170   230
+waypoint          =     9       255   225
+
+//-No-Attack-Area----------Num-----RECT-------------							
+no-attack-area	=	1	27	20	35	28	
+no-attack-area	=	2	252	20	264	29
+
+no-attack-area	=	3	137	47	144	53	
+no-attack-area	=	4	167	142	174	149	
+no-attack-area	=	5	65	122	72	129	
+no-attack-area	=	6	137	202	144	208	
+no-attack-area	=	7	113	242	120	248			
+
+//-----------------------Num-Type-RECT---------------Mob-MobNum
+// Gardes East Vivines, West Ares.
+spot-mob-generator	= 	1  	1    215 100 265 205    25  6
+spot-mob-generator	= 	2  	1    100 155 160 205    24  6
+
+//Slimes pits Tailles 375 = 25x15									
+spot-mob-generator	=	3	1	240	200	265	215	10	10
+spot-mob-generator	=	4	1	127	235	152	250	10	10
+
+//Snakes pits Tailles 375 = 25x15	
+spot-mob-generator	=	5	1	100    31	129	45	22	10
+spot-mob-generator	=	6	1	151	33	176	48	22	10
+
+//Scorps pits Tailles 40x15
+spot-mob-generator	=	7	1	190	230	230	245	17	10
+
+// Evil-Stone on all the map
+spot-mob-generator	=	8	1	30	30	270	270	112	6
+
+//-strike-point--------Num----dX----dY----Hp----EffectLoc-------------------------------------Related-Map-Name																
+//strike-point	=	1	148	126	13	132  111	138  108	147  113	139  119	132  119	cityhall_1  // DISABLED - Blocks entrance!
+strike-point	=	2	115	183	13	98   176	106  173	113  177	109  181	102  180	wrhus_1
+strike-point	=	3	171	197	13	154  191	161  192	169  191	164  196	157  197	bsmith_1
+strike-point	=	4	132	165	13	118  161	126  159	133  161	128  164	123  164	gshop_1
+
+max-fish   = 6
+fish-point = 0  59   99
+fish-point = 1  60   98
+fish-point = 2  60   99
+fish-point = 3  76   88
+fish-point = 4  77   87
+fish-point = 5  78   87
+fish-point = 6  90   91
+fish-point = 7  91   92
+fish-point = 8  79   98
+fish-point = 9  79   98
+fish-point = 10 80   98
+fish-point = 11 81   98
+fish-point = 12 89   107
+fish-point = 13 89   108
+fish-point = 14 90   107
+fish-point = 15 108  103
+fish-point = 16 109  104
+fish-point = 17 67   108
+fish-point = 18 68   109
+fish-point = 19 69   109
+fish-point = 20 85   120
+fish-point = 21 86   121
+fish-point = 22 87   121
+fish-point = 23 99   113
+fish-point = 24 100  112
+fish-point = 25 252  277
+fish-point = 26 252  278
+fish-point = 27 273  275
+fish-point = 28 274  275
+
+[END-MAP-INFO]				

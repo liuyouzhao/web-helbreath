@@ -1,0 +1,16 @@
+[MAP-INFO]
+map-location  = stadium
+initial-point = 1  50 50
+pk-mode 	= 0
+type		= 0
+drop-type 	= 0
+limited-cast = 0
+
+//-Teleportation-Set----SX-----SY-----DestMapName---------DX-----DY----Dir---;
+// Add teleport locations here if needed
+
+//-WayPoint-Set---------Num-----X-----Y----;
+// Add waypoints here if needed
+
+[END-MAP-INFO]
+
