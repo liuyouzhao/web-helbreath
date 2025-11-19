@@ -1,16 +1,18 @@
 const http = require('http');
 const WebSocket = require('ws');
-const MockWorld = require('./MockWorld');
+const path = require('path');
+const GameWorld = require('./GameWorld');
 const PlayerManager = require('./PlayerManager');
 const PlayerConnections = require('./PlayerConnections');
 const EventFactory = require('./events/EventFactory');
 const DeltaProtocolBuilder = require('./network/DeltaProtocolBuilder');
+const { AMDLoader } = require('./utils/AMDLoader');
 
 const GAME_PORT = 8090; // Barrack server WebSocket port (do not change)
 
 class BarrackServer {
     constructor() {
-        this.world = new MockWorld({
+        this.world = new GameWorld({
             gridSize: 32,
             gridNumX: 512,
             gridNumY: 512,
@@ -21,12 +23,87 @@ class BarrackServer {
         this.playerConnections = new PlayerConnections();
         this.eventFactory = new EventFactory();
         this.deltaProtocolBuilder = new DeltaProtocolBuilder();
+        this.amdLoader = new AMDLoader();
         
         this.server = null;
         this.wss = null;
+        this.mapData = null; // Store loaded map data
     }
     
-    start() {
+    /**
+     * Find walkable positions near a given grid position
+     * @param {number} centerGridX - Center grid X
+     * @param {number} centerGridY - Center grid Y
+     * @param {number} radius - Search radius in grids
+     * @param {number} count - Number of positions to find
+     * @returns {Array} Array of {gridX, gridY} positions
+     */
+    findNearbyWalkablePositions(centerGridX, centerGridY, radius = 5, count = 10) {
+        const positions = [];
+        const checked = new Set();
+        
+        // Spiral search pattern: check positions in expanding circles
+        for (let r = 1; r <= radius && positions.length < count; r++) {
+            for (let dx = -r; dx <= r && positions.length < count; dx++) {
+                for (let dy = -r; dy <= r && positions.length < count; dy++) {
+                    // Skip positions outside the circle
+                    if (dx * dx + dy * dy > r * r) continue;
+                    
+                    const gridX = centerGridX + dx;
+                    const gridY = centerGridY + dy;
+                    
+                    // Check bounds
+                    if (gridX < 0 || gridX >= this.world.gridNumX || 
+                        gridY < 0 || gridY >= this.world.gridNumY) {
+                        continue;
+                    }
+                    
+                    const key = `${gridX},${gridY}`;
+                    if (checked.has(key)) continue;
+                    checked.add(key);
+                    
+                    // Check if walkable
+                    const index = gridY * this.world.gridNumX + gridX;
+                    if (this.world.mapWalkable && this.world.mapWalkable[index] === true) {
+                        // Check if not occupied
+                        if (!this.world.grid[index] || this.world.grid[index] === 0) {
+                            positions.push({ gridX, gridY });
+                        }
+                    }
+                }
+            }
+        }
+        
+        return positions;
+    }
+    
+    async start() {
+        // Load map file first
+        try {
+            const mapPath = path.join(__dirname, 'resources', 'map', 'arebrk11.amd');
+            this.mapData = await this.amdLoader.loadAMDFile(mapPath);
+            console.log(`[BarrackServer] Loaded map: ${this.mapData.name}, Size: ${this.mapData.width}x${this.mapData.height}`);
+            
+            // Update world grid size based on map
+            this.world.gridNumX = this.mapData.width;
+            this.world.gridNumY = this.mapData.height;
+            this.world.grid = new Array(this.world.gridNumX * this.world.gridNumY).fill(0);
+            
+            // Store map walkable data for collision detection
+            this.world.mapWalkable = new Array(this.world.gridNumX * this.world.gridNumY);
+            for (let y = 0; y < this.mapData.height; y++) {
+                for (let x = 0; x < this.mapData.width; x++) {
+                    const index = y * this.world.gridNumX + x;
+                    const tile = this.mapData.getTile(x, y);
+                    this.world.mapWalkable[index] = tile ? tile.isMoveAllowed : false;
+                }
+            }
+            console.log(`[BarrackServer] Map walkable data initialized`);
+        } catch (error) {
+            console.error(`[BarrackServer] Failed to load map file:`, error);
+            throw error;
+        }
+        
         // Create HTTP server
         this.server = http.createServer();
         
@@ -65,19 +142,9 @@ class BarrackServer {
                 gridNumY: this.world.gridNumY
             }));
             
-            // Send snapshot as inserts
-            const snapshot = this.world.getSnapshot();
-            if (snapshot && snapshot.length > 0) {
-                ws.send(JSON.stringify({
-                    type: 'delta',
-                    payload: snapshot
-                }));
-                
-                // Initialize visible entity set with all entities from snapshot
-                const initialEntityIds = new Set(snapshot.map(delta => delta.id).filter(id => id !== undefined));
-                this.playerManager.setVisibleEntityIds(playerId, initialEntityIds);
-                this.playerManager.markEntitiesInsertSent(playerId, initialEntityIds);
-            }
+            // Don't send snapshot on connection - wait for selectCharacter message
+            // Snapshot will be sent after warband characters are loaded
+            // This prevents sending all world entities (including old ones without characterId)
             
             // Handle player status updates and character selection
             ws.on('message', (msg) => {
@@ -127,7 +194,7 @@ class BarrackServer {
             
             const now = Date.now();
             
-            // If immediate, send right away (shouldn't happen for MockWorld, but keep for consistency)
+            // If immediate, send right away (shouldn't happen for GameWorld, but keep for consistency)
             if (immediate) {
                 _sendCharacterUpdates(charactersHavingDeltas);
                 return;
@@ -287,8 +354,17 @@ class BarrackServer {
             }
         });
         
-        // Start the world (this will start random behavior)
-        this.world.start();
+        // Start the world (movement updates only, no random behavior)
+        // Only start movement interval, not behavior timer
+        if (!this.world.movementInterval) {
+            let lastTick = Date.now();
+            this.world.movementInterval = setInterval(() => {
+                const now = Date.now();
+                const delta = now - lastTick;
+                lastTick = now;
+                this.world._updateMovement(delta);
+            }, 1000 / 30);
+        }
         
         // Start the server
         this.server.listen(GAME_PORT, () => {
@@ -314,11 +390,12 @@ class BarrackServer {
      * Add a character to the world for a player
      * @param {string} playerId - Player ID
      * @param {Object} characterData - Character data from database
+     * @param {boolean} sendImmediately - Whether to send insert delta immediately (default: true)
      */
-    addPlayerCharacter(playerId, characterData) {
-        // Calculate grid position from world coordinates
-        const gridX = Math.floor((characterData.x || 0) / this.world.gridSize);
-        const gridY = Math.floor((characterData.y || 0) / this.world.gridSize);
+    addPlayerCharacter(playerId, characterData, sendImmediately = true) {
+        // Database stores grid coordinates directly, not pixel coordinates
+        const gridX = Math.floor(characterData.x || 0);
+        const gridY = Math.floor(characterData.y || 0);
         
         // Clamp to world bounds
         const clampedGridX = Math.max(0, Math.min(this.world.gridNumX - 1, gridX));
@@ -342,6 +419,7 @@ class BarrackServer {
         const entity = {
             id: entityId,
             playerId: playerId, // Link to player
+            characterId: characterData.id, // Store database character ID for matching
             gridX: clampedGridX,
             gridY: clampedGridY,
             direction: characterData.direction || 4,
@@ -364,24 +442,26 @@ class BarrackServer {
         // Set grid position
         this.world.grid[index] = entityId;
         
-        // Send insert delta to all connected players
-        const delta = {
-            id: entityId,
-            op: 'i0',
-            value: Array.from(payload)
-        };
-        
-        const playerIds = this.playerConnections.getAllPlayerIds();
-        for (const pid of playerIds) {
-            const connection = this.playerConnections.getConnection(pid);
-            if (connection && connection.socket && connection.socket.readyState === WebSocket.OPEN) {
-                try {
-                    connection.socket.send(JSON.stringify({
-                        type: 'delta',
-                        payload: [delta]
-                    }));
-                } catch (error) {
-                    console.error(`[BarrackServer] Error sending character insert to player ${pid}:`, error);
+        // Send insert delta to all connected players (only if sendImmediately is true)
+        if (sendImmediately) {
+            const delta = {
+                id: entityId,
+                op: 'i0',
+                value: Array.from(payload)
+            };
+            
+            const playerIds = this.playerConnections.getAllPlayerIds();
+            for (const pid of playerIds) {
+                const connection = this.playerConnections.getConnection(pid);
+                if (connection && connection.socket && connection.socket.readyState === WebSocket.OPEN) {
+                    try {
+                        connection.socket.send(JSON.stringify({
+                            type: 'delta',
+                            payload: [delta]
+                        }));
+                    } catch (error) {
+                        console.error(`[BarrackServer] Error sending character insert to player ${pid}:`, error);
+                    }
                 }
             }
         }

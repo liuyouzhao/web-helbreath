@@ -1,6 +1,6 @@
 const http = require('http');
 const WebSocket = require('ws');
-const MockWorld = require('./MockWorld');
+const GameWorld = require('./GameWorld');
 const PlayerManager = require('./PlayerManager');
 const PlayerConnections = require('./PlayerConnections');
 const EventFactory = require('./events/EventFactory');
@@ -10,7 +10,7 @@ const GAME_PORT = 8088; // Same port as main server (will replace it)
 
 class GameServer {
     constructor() {
-        this.world = new MockWorld({
+        this.world = new GameWorld({
             gridSize: 32,
             gridNumX: 512,
             gridNumY: 512,
@@ -127,7 +127,7 @@ class GameServer {
             
             const now = Date.now();
             
-            // If immediate, send right away (shouldn't happen for MockWorld, but keep for consistency)
+            // If immediate, send right away (shouldn't happen for GameWorld, but keep for consistency)
             if (immediate) {
                 _sendCharacterUpdates(charactersHavingDeltas);
                 return;

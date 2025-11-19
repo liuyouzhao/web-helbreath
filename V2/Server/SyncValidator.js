@@ -16,7 +16,7 @@ class SyncValidator {
 
     /**
      * 启动验证器
-     * @param {MockWorld} world - 服务端world实例（包含entities Map）
+     * @param {GameWorld} world - 服务端world实例（包含entities Map）
      * @param {PlayerManager} playerManager - 玩家管理器实例（用于获取玩家viewGridPort）
      */
     start(world, playerManager) {

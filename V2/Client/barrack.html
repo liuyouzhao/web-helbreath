@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>GameScreen 测试</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            background: #050b14;
+            color: #e4f2ff;
+            font-family: "Segoe UI", Tahoma, sans-serif;
+        }
+        #app {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        #hud {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            padding: 8px 12px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 6px;
+            font-size: 11px;
+            line-height: 1.4;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+        }
+        #status {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            padding: 8px 12px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 6px;
+            font-size: 11px;
+            line-height: 1.4;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+        }
+        .error {
+            color: #ff6b6b;
+        }
+        .success {
+            color: #51cf66;
+        }
+        canvas {
+            image-rendering: pixelated;
+            touch-action: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div id="hud">
+            <div><strong>GameScreen 测试</strong></div>
+            <div>地图: <span id="mapName">-</span></div>
+            <div>连接状态: <span id="connectionStatus" class="error">未连接</span></div>
+            <div id="camera-readout"></div>
+        </div>
+        <div id="status">
+            <div>FPS: <span id="fps">0</span></div>
+            <div>实体数: <span id="entityCount">0</span></div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/pixi.js@8/dist/pixi.min.js"></script>
+
+    <!-- Geometry and camera -->
+    <script src="src/math/Rect.js"></script>
+    <script src="src/math/GridRect.js"></script>
+    <script src="src/systems/Camera.js"></script>
+
+    <!-- Animation systems and supporting entities -->
+    <script src="src/systems/BodyAnimation.js"></script>
+    <script src="src/systems/EquipmentsAnimation.js"></script>
+    <script src="src/systems/BodyFrameMapper.js"></script>
+    <script src="src/systems/EquipmentsFrameMapper.js"></script>
+    <script src="src/systems/CharacterRandomGenerator.js"></script>
+    <script src="src/systems/Movement.js"></script>
+    <script src="src/systems/CharacterObject.js"></script>
+    <script src="src/systems/GameObjectMovementSystem.js"></script>
+    <script src="src/systems/GameObjectAnimationSystem.js"></script>
+    <script src="src/entities/Character.js"></script>
+    <script src="src/entities/EquipmentSystem.js"></script>
+
+    <!-- Graphics infrastructure -->
+    <script src="src/graphics/ColorMapper.js"></script>
+    <script src="src/graphics/Sprite.js"></script>
+    <script src="src/graphics/Tile.js"></script>
+    <script src="src/graphics/Shadow.js"></script>
+    <script src="src/graphics/SpritePoolManager.js"></script>
+    <script src="src/core/Constants.js"></script>
+    <script src="src/core/Utils.js"></script>
+    <script src="src/resources/CharacterPakMapping.js"></script>
+    <script src="src/resources/EquipmentPakMapping.js"></script>
+    <script src="src/resources/EquipmentPakNames.js"></script>
+    <script src="src/resources/CharacterImagePool.js"></script>
+    <script src="src/resources/EquipmentsImagePool.js"></script>
+    <script src="src/resources/PakLoader.js"></script>
+    <script src="src/resources/AMDLoader.js"></script>
+    <script src="src/resources/GeometryMapping.js"></script>
+    <script src="src/core/SpriteManager.js"></script>
+    
+    <!-- Map system -->
+    <script src="src/entities/Map.js"></script>
+    <script src="src/core/GameMap.js"></script>
+
+    <!-- Network -->
+    <script src="src/network/EventHandler.js"></script>
+    <!-- Network Protocol System -->
+    <script src="src/network/events/BaseEvent.js"></script>
+    <script src="src/network/events/DynamicObjectInsertEvent.js"></script>
+    <script src="src/network/events/DynamicObjectUpdateEvent.js"></script>
+    <script src="src/network/events/DynamicObjectRemoveEvent.js"></script>
+    <script src="src/network/events/StaticObjectInsertEvent.js"></script>
+    <script src="src/network/events/StaticObjectUpdateEvent.js"></script>
+    <script src="src/network/events/StaticObjectRemoveEvent.js"></script>
+    <script src="src/network/events/EffectObjectInsertEvent.js"></script>
+    <script src="src/network/events/EffectObjectUpdateEvent.js"></script>
+    <script src="src/network/events/EffectObjectRemoveEvent.js"></script>
+    <script src="src/network/EventDispatcher.js"></script>
+    <script src="src/network/DeltaProtocolParser.js"></script>
+    <script src="src/network/ProtocolHandler.js"></script>
+
+    <!-- Drawers, systems and stage -->
+    <script src="src/render/drawers/BodyDrawer.js"></script>
+    <script src="src/render/drawers/EquipmentsDrawer.js"></script>
+    <script src="src/render/drawers/CharacterDrawer.js"></script>
+    <script src="src/graphics/PixiStage.js"></script>
+    <script src="src/render/layers/DynamicObjectsLayer.js"></script>
+    <script src="src/systems/GameVisibleObjectManager.js"></script>
+
+    <!-- GameScreen -->
+    <script src="src/game/GameScreen.js"></script>
+
+    <script>
+    // Note: Sprite pools and managers are initialized inside GameScreen constructor
+
+    // Setup UI elements
+    const appRoot = document.getElementById('app');
+    const cameraReadout = document.getElementById('camera-readout');
+    const fpsReadout = document.getElementById('fps');
+    const entityCountReadout = document.getElementById('entityCount');
+    const connStatus = document.getElementById('connectionStatus');
+    const mapNameDisplay = document.getElementById('mapName');
+
+    // Ensure selectedCharacter exists in sessionStorage (for testing)
+    if (!sessionStorage.getItem('selectedCharacter')) {
+        // Create a test character
+        const testCharacter = {
+            id: 1,
+            name: 'Test Character',
+            x: 2400,
+            y: 2400,
+            level: 1
+        };
+        sessionStorage.setItem('selectedCharacter', JSON.stringify(testCharacter));
+    }
+
+    // Ensure playerData exists in sessionStorage (for testing)
+    if (!sessionStorage.getItem('playerData')) {
+        const testPlayerData = {
+            username: 'testuser',
+            id: 1
+        };
+        sessionStorage.setItem('playerData', JSON.stringify(testPlayerData));
+    }
+
+    // Create a dummy context (not actually used by GameScreen, but required by constructor)
+    const dummyCtx = {
+        // Dummy context object
+    };
+
+    // Detect mobile device
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || 
+                    (window.matchMedia && window.matchMedia('(max-width: 768px)').matches);
+
+    // Responsive screen size
+    const GAME_SCREEN_WIDTH = isMobile ? window.innerWidth : 1280;
+    const GAME_SCREEN_HEIGHT = isMobile ? window.innerHeight : 720;
+
+    // Create GameScreen instance - it will automatically connect and start
+    // GameScreen will connect to port 8090 (BarrackServer) as defined in GameScreen.js
+    const gameScreen = new GameScreen(
+        dummyCtx,
+        'arebrk11', // Map name (barrack map)
+        appRoot,    // Mount element - canvas will be appended here
+        {
+            screenWidth: GAME_SCREEN_WIDTH,
+            screenHeight: GAME_SCREEN_HEIGHT,
+            backgroundColor: 0x111b2b,
+            shadowAlpha: 0.35
+        }
+    );
+
+    mapNameDisplay.textContent = 'Barrack (arebrk11)';
+
+    // Update UI periodically
+    function updateUI() {
+        requestAnimationFrame(updateUI);
+
+        // Get FPS from GameScreen (already calculated in ticker loop)
+        if (gameScreen && gameScreen.currentFps !== undefined) {
+            fpsReadout.textContent = gameScreen.currentFps;
+        }
+
+        // Update camera readout
+        if (gameScreen.camera) {
+            const viewRect = gameScreen.camera.viewPixelRect;
+            cameraReadout.textContent = `Camera: (${viewRect.x1.toFixed(1)}, ${viewRect.y1.toFixed(1)})  •  View: ${viewRect.w} × ${viewRect.h}`;
+        }
+
+        // Update entity count
+        if (gameScreen.predictedStates) {
+            entityCountReadout.textContent = gameScreen.predictedStates.size;
+        }
+
+        // Update connection status
+        if (gameScreen.eventHandler && gameScreen.eventHandler.socket) {
+            const state = gameScreen.eventHandler.socket.readyState;
+            if (state === WebSocket.OPEN) {
+                connStatus.textContent = '已连接';
+                connStatus.className = 'success';
+            } else if (state === WebSocket.CONNECTING) {
+                connStatus.textContent = '连接中...';
+                connStatus.className = 'error';
+            } else {
+                connStatus.textContent = '未连接';
+                connStatus.className = 'error';
+            }
+        }
+    }
+
+    // Start UI update loop
+    updateUI();
+
+    // Expose gameScreen to console for debugging
+    window.gameScreen = gameScreen;
+    </script>
+</body>
+</html>
+

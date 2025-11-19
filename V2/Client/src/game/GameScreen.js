@@ -179,6 +179,15 @@ class GameScreen {
         const wsUrl = this._getWebSocketUrl();
         this.eventHandler = new EventHandler(wsUrl);
         this.eventHandler.onHello = this.onConnected.bind(this);
+        this.eventHandler.onPlayerCharacterEntityId = (entityId) => {
+            this.playerCharacterEntityId = entityId;
+            // Try to bind camera immediately, and also set up retry mechanism
+            this._updateCameraBinding();
+            // Retry binding after a short delay in case entity hasn't been created yet
+            setTimeout(() => {
+                this._updateCameraBinding();
+            }, 500);
+        };
     }
 
     /**
@@ -274,43 +283,49 @@ class GameScreen {
      * @private
      */
     _updateCameraBinding() {
-        if (this.playerCharacterEntityId && this.manager) {
-            const characterObjects = this.manager.getCharacterObjects ? this.manager.getCharacterObjects() : [];
-            
-            let characterObj = null;
-            for (let i = 0; i < characterObjects.length; i++) {
-                const obj = characterObjects[i];
-                if (obj && obj.id === this.playerCharacterEntityId) {
-                    characterObj = obj;
-                    break;
-                }
+        if (!this.playerCharacterEntityId) {
+            return; // No player character entity ID set yet
+        }
+        
+        if (!this.manager || !this.camera) {
+            return; // Manager or camera not initialized yet
+        }
+        
+        const characterObjects = this.manager.getCharacterObjects ? this.manager.getCharacterObjects() : [];
+        
+        let characterObj = null;
+        for (let i = 0; i < characterObjects.length; i++) {
+            const obj = characterObjects[i];
+            if (obj && obj.id === this.playerCharacterEntityId) {
+                characterObj = obj;
+                break;
             }
-            
-            if (!characterObj) {
-                const normalizeInt = (v) => {
-                    const n = Number(v);
-                    if (!Number.isFinite(n)) return 0;
-                    return (n >>> 0);
-                };
-                const numericId = normalizeInt(this.playerCharacterEntityId);
-                if (numericId >= 65536 && numericId <= 16065535) {
-                    const index = numericId - 65536;
-                    if (index >= 0) {
-                        const obj = characterObjects[index];
-                        if (obj && obj.id === this.playerCharacterEntityId) {
-                            characterObj = obj;
-                        }
+        }
+        
+        if (!characterObj) {
+            const normalizeInt = (v) => {
+                const n = Number(v);
+                if (!Number.isFinite(n)) return 0;
+                return (n >>> 0);
+            };
+            const numericId = normalizeInt(this.playerCharacterEntityId);
+            if (numericId >= 65536 && numericId <= 16065535) {
+                const index = numericId - 65536;
+                if (index >= 0 && index < characterObjects.length) {
+                    const obj = characterObjects[index];
+                    if (obj && obj.id === this.playerCharacterEntityId) {
+                        characterObj = obj;
                     }
                 }
             }
-            
-            if (characterObj) {
-                this.camera.setBoundEntity(characterObj);
-            } else {
-                this.camera.setBoundEntity(null);
+        }
+        
+        if (characterObj) {
+            this.camera.setBoundEntity(characterObj);
+            // Force immediate camera update
+            if (this.camera.update) {
+                this.camera.update();
             }
-        } else {
-            this.camera.setBoundEntity(null);
         }
     }
     
@@ -421,18 +436,37 @@ class GameScreen {
             if (this.eventHandler && this.eventHandler.drain) {
                 const pending = this.eventHandler.drain();
                 if (pending.length > 0 && this.manager) {
+                    // Debug: log insert events
+                    const insertEvents = pending.filter(d => d.op && String(d.op).charAt(0) === 'i');
+                    if (insertEvents.length > 0) {
+                        console.log(`[GameScreen] Received ${insertEvents.length} insert events, total deltas: ${pending.length}`);
+                    }
                     this.manager.onEvent(pending);
                     
-                    // Check for player character insertion
+                    // Check for player character insertion (fallback if server didn't send playerCharacterEntityId)
+                    // This is a backup mechanism - server should send playerCharacterEntityId message
                     for (const delta of pending) {
                         const { id, op } = delta;
                         if (op && String(op).charAt(0) === 'i' && !this.playerCharacterEntityId) {
-                            const selectedGridX = Math.floor((this.selectedCharacter.x || 0) / 32);
-                            const selectedGridY = Math.floor((this.selectedCharacter.y || 0) / 32);
+                            // selectedCharacter.x and y are grid coordinates (from database)
+                            const selectedGridX = Math.floor(this.selectedCharacter.x || 0);
+                            const selectedGridY = Math.floor(this.selectedCharacter.y || 0);
                             const state = this.predictedStates.get(id);
                             if (state && Math.abs(state.gridX - selectedGridX) <= 1 && Math.abs(state.gridY - selectedGridY) <= 1) {
                                 this.playerCharacterEntityId = id;
                                 this._updateCameraBinding();
+                            }
+                        }
+                    }
+                    
+                    // If we already have playerCharacterEntityId, try to bind camera when new entities are inserted
+                    if (this.playerCharacterEntityId) {
+                        for (const delta of pending) {
+                            const { id, op } = delta;
+                            if (op && String(op).charAt(0) === 'i' && id === this.playerCharacterEntityId) {
+                                setTimeout(() => {
+                                    this._updateCameraBinding();
+                                }, 100);
                             }
                         }
                     }

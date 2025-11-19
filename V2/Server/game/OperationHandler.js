@@ -53,7 +53,7 @@ class OperationHandler {
     
     /**
      * Handle mouse click operation
-     * Similar to MockWorld - just set target and let GameWorld._updateMovement handle the rest
+     * Similar to GameWorld - just set target and let GameWorld._updateMovement handle the rest
      * @param {string} playerId - Player ID
      * @param {number} gridX - Target grid X
      * @param {number} gridY - Target grid Y
@@ -117,7 +117,7 @@ class OperationHandler {
         }
         
         // No character at target, or too far - move to target
-        // Use world.moveCharacter to set target, similar to MockWorld
+        // Use world.moveCharacter to set target, similar to GameWorld
         this.world.moveCharacter(character.id, gridX, gridY);
         
         // Set walking pose and speed (GameWorld._updateMovement will handle direction and movement)

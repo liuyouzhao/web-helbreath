@@ -2,7 +2,7 @@ const EventEmitter = require('events');
 
 /**
  * GameWorld - Actual game world for player characters
- * This is separate from MockWorld which is used for testing/mocking
+ * This is separate from the main GameWorld.js which is used for general game world management
  */
 class GameWorld extends EventEmitter {
     constructor(options = {}) {

@@ -120,9 +120,36 @@
         }
         
         .button-container {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
             padding: 20px;
             text-align: center;
-            background: rgba(0, 0, 0, 0.5);
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.5);
+        }
+        
+        .canvas-container {
+            padding-bottom: 100px; /* Space for fixed button container */
+        }
+        
+        .character-card.lead {
+            border: 3px solid #ffd700 !important;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.5) !important;
+        }
+        
+        .lead-badge {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: #ffd700;
+            color: #000;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
         }
         
         button {
@@ -204,6 +231,8 @@
         let pixiApp = null;
         let characterDrawer = null;
         let characterAnimations = []; // Array of {character, bodyAnim, equipAnim, container, shadowContainer, x, y}
+        let warbandData = null;
+        let leadCharacterId = null;
         
         // Character card dimensions
         const CARD_WIDTH = 200;
@@ -224,8 +253,57 @@
         
         characters = JSON.parse(charactersData);
         
+        // Get warband data
+        async function loadWarbandData() {
+            const playerData = JSON.parse(sessionStorage.getItem('playerData'));
+            if (!playerData || !playerData.id) {
+                console.error('No player data found');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/warband?playerId=${playerData.id}`);
+                const result = await response.json();
+                
+                if (result.success && result.warband) {
+                    warbandData = result.warband;
+                    leadCharacterId = result.warband.leadId;
+                    console.log('Warband loaded:', warbandData);
+                    console.log('Lead character ID:', leadCharacterId);
+                    
+                    // Reorder characters: lead first, then others
+                    const leadIndex = characters.findIndex(c => c.id === leadCharacterId);
+                    if (leadIndex > 0) {
+                        const leadChar = characters.splice(leadIndex, 1)[0];
+                        characters.unshift(leadChar);
+                    }
+                    
+                    // Auto-select lead character
+                    selectedCharacterId = leadCharacterId;
+                    document.getElementById('enterGameButton').disabled = false;
+                } else {
+                    console.warn('No warband found, using first character as lead');
+                    leadCharacterId = characters.length > 0 ? characters[0].id : null;
+                    selectedCharacterId = leadCharacterId;
+                    if (leadCharacterId) {
+                        document.getElementById('enterGameButton').disabled = false;
+                    }
+                }
+            } catch (error) {
+                console.error('Failed to load warband:', error);
+                // Fallback: use first character as lead
+                leadCharacterId = characters.length > 0 ? characters[0].id : null;
+                selectedCharacterId = leadCharacterId;
+                if (leadCharacterId) {
+                    document.getElementById('enterGameButton').disabled = false;
+                }
+            }
+        }
+        
         // Initialize single PixiJS application
         async function initializePixiApp() {
+            // Load warband data first
+            await loadWarbandData();
             const canvas = document.getElementById('characterCanvas');
             const loadingMessage = document.getElementById('loadingMessage');
             
@@ -305,8 +383,11 @@
                 loadingMessage.textContent = '渲染角色...';
                 await createCharacterCards(mainContainer, shadowContainer);
                 
-                // Setup click handler
-                canvas.addEventListener('click', handleCanvasClick);
+                // Disable click handler - characters are not selectable
+                // Canvas is not clickable, only the enter game button works
+                
+                // Update info panel with lead character
+                updateInfoPanel();
                 
                 // Hide loading message and show canvas
                 loadingMessage.style.display = 'none';
@@ -403,20 +484,52 @@
                 
                 // Draw card background
                 const cardBg = new PIXI.Graphics();
+                const isLead = character.id === leadCharacterId;
                 cardBg.rect(cardX, cardY, CARD_WIDTH, CARD_HEIGHT);
-                cardBg.fill({ color: 0x000000, alpha: 0.5 });
-                cardBg.stroke({ color: 0x4a90e2, width: 2, alpha: 0.3 });
+                
+                // Highlight lead character with brighter background and gold border
+                if (isLead) {
+                    cardBg.fill({ color: 0x2a2a1a, alpha: 0.8 }); // Darker gold-tinted background
+                    cardBg.stroke({ color: 0xffd700, width: 4, alpha: 1.0 }); // Thicker gold border
+                } else {
+                    cardBg.fill({ color: 0x000000, alpha: 0.5 });
+                    cardBg.stroke({ color: 0x4a90e2, width: 2, alpha: 0.3 });
+                }
                 mainContainer.addChild(cardBg);
                 
-                // Draw character name
+                // Add lead badge with background
+                if (isLead) {
+                    // Badge background
+                    const badgeBg = new PIXI.Graphics();
+                    badgeBg.rect(cardX + CARD_WIDTH - 50, cardY + 5, 45, 20);
+                    badgeBg.fill({ color: 0xffd700, alpha: 1.0 });
+                    badgeBg.stroke({ color: 0xffffff, width: 1, alpha: 1.0 });
+                    mainContainer.addChild(badgeBg);
+                    
+                    // Badge text
+                    const leadBadge = new PIXI.Text('队长', {
+                        fontFamily: 'Arial',
+                        fontSize: 14,
+                        fill: 0x000000,
+                        fontWeight: 'bold'
+                    });
+                    leadBadge.x = cardX + CARD_WIDTH - 27.5;
+                    leadBadge.y = cardY + 8;
+                    leadBadge.anchor.set(0.5, 0);
+                    mainContainer.addChild(leadBadge);
+                }
+                
+                // Draw character name - highlight lead character name
                 const nameText = new PIXI.Text(character.name, {
                     fontFamily: 'Arial',
-                    fontSize: 18,
-                    fill: 0xffffff,
-                    fontWeight: 'bold'
+                    fontSize: isLead ? 20 : 18,
+                    fill: isLead ? 0xffd700 : 0xffffff,
+                    fontWeight: 'bold',
+                    stroke: isLead ? 0x000000 : 0x000000,
+                    strokeThickness: isLead ? 2 : 1
                 });
                 nameText.x = cardX + CARD_WIDTH / 2;
-                nameText.y = cardY + 10;
+                nameText.y = cardY + (isLead ? 8 : 10);
                 nameText.anchor.set(0.5, 0);
                 mainContainer.addChild(nameText);
                 
@@ -449,46 +562,40 @@
             }
         }
         
-        // Handle canvas click
+        // Handle canvas click - disabled, characters are not selectable
         function handleCanvasClick(event) {
-            if (!pixiApp) return;
+            // Characters are not selectable anymore, only lead character is used
+            // This function is kept for potential future use but does nothing
+        }
+        
+        // Update info panel with lead character info
+        function updateInfoPanel() {
+            if (!leadCharacterId) return;
             
-            const rect = pixiApp.canvas.getBoundingClientRect();
-            const x = event.clientX - rect.left;
-            const y = event.clientY - rect.top;
-            
-            // Find clicked character
-            for (const charAnim of characterAnimations) {
-                if (x >= charAnim.cardX && x <= charAnim.cardX + charAnim.cardWidth &&
-                    y >= charAnim.cardY && y <= charAnim.cardY + charAnim.cardHeight) {
-                    
-                    // Select this character
-                    selectedCharacterId = charAnim.character.id;
-                    document.getElementById('enterGameButton').disabled = false;
-                    
-                    // Update info panel
-                    const infoPanel = document.getElementById('characterInfoPanel');
-                    document.getElementById('characterName').textContent = charAnim.character.name;
-                    document.getElementById('characterLevel').textContent = `等级: ${charAnim.character.level || 1}`;
-                    document.getElementById('characterMap').textContent = `地图: ${charAnim.character.mapName || '未知'}`;
-                    infoPanel.classList.add('visible');
-                    
-                    // Highlight selected card (redraw card border)
-                    // We could add a highlight effect here if needed
-                    break;
-                }
+            const leadChar = characters.find(c => c.id === leadCharacterId);
+            if (leadChar) {
+                const infoPanel = document.getElementById('characterInfoPanel');
+                document.getElementById('characterName').textContent = leadChar.name + ' (队长)';
+                document.getElementById('characterLevel').textContent = `等级: ${leadChar.level || 1}`;
+                document.getElementById('characterMap').textContent = `地图: ${leadChar.mapName || '未知'}`;
+                infoPanel.classList.add('visible');
             }
         }
         
         // Enter game button
-        document.getElementById('enterGameButton').addEventListener('click', () => {
-            if (!selectedCharacterId) return;
+        document.getElementById('enterGameButton').addEventListener('click', async () => {
+            if (!selectedCharacterId || !leadCharacterId) return;
             
-            const character = characters.find(c => c.id === selectedCharacterId);
-            if (!character) return;
+            const leadCharacter = characters.find(c => c.id === leadCharacterId);
+            if (!leadCharacter) return;
             
-            // Store selected character
-            sessionStorage.setItem('selectedCharacter', JSON.stringify(character));
+            // Store selected character (lead character)
+            sessionStorage.setItem('selectedCharacter', JSON.stringify(leadCharacter));
+            
+            // Store warband data
+            if (warbandData) {
+                sessionStorage.setItem('warbandData', JSON.stringify(warbandData));
+            }
             
             // Clean up PixiJS
             if (pixiApp) {
@@ -496,8 +603,15 @@
                 pixiApp = null;
             }
             
-            // Redirect to game
-            window.location.href = 'game.html';
+            // Determine which map server to connect to based on lead character's map
+            const mapName = leadCharacter.mapName || 'barrack';
+            if (mapName.toLowerCase() === 'barrack') {
+                // Redirect to barrack game (port 8090)
+                window.location.href = 'barrack.html';
+            } else {
+                // Default to regular game
+                window.location.href = 'game.html';
+            }
         });
         
         // Logout button

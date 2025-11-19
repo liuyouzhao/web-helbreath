@@ -4,12 +4,12 @@ const DynamicObjectRemoveEvent = require('./DynamicObjectRemoveEvent');
 
 /**
  * 事件工厂
- * 从MockWorld的characters状态生成对应的事件
+ * 从GameWorld的characters状态生成对应的事件
  */
 class EventFactory {
     /**
      * 从character实体创建插入事件
-     * @param {Object} entity - MockWorld中的entity对象
+     * @param {Object} entity - GameWorld中的entity对象
      * @returns {DynamicObjectInsertEvent}
      */
     createDynamicObjectInsertEvent(entity) {
@@ -32,7 +32,7 @@ class EventFactory {
 
     /**
      * 从character实体和更新的字段创建更新事件
-     * @param {Object} entity - MockWorld中的entity对象
+     * @param {Object} entity - GameWorld中的entity对象
      * @param {Array<string>} updatedFields - 更新的字段列表，如 ['g', 'd', 's', 'p']
      * @returns {Array<DynamicObjectUpdateEvent>}
      */

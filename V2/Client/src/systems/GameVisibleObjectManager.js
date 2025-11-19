@@ -181,8 +181,10 @@ class GameVisibleObjectManager {
             for (let gridX = gridLeft; gridX <= gridRight; gridX++) {
                 const index = rowOffset + gridX;
                 const obj = this.characterVisibleRefs[index];
-                for (const hook of hooks) {
-                    if (hook) hook(obj, frameTime);
+                if(obj) {
+                    for (const hook of hooks) {
+                        if (hook) hook(obj, frameTime);
+                    }
                 }
             }
         }

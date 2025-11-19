@@ -1,7 +1,7 @@
 const EventEmitter = require('events');
 const CharacterRandomGenerator = require('./CharacterRandomGenerator');
 
-class MockWorld extends EventEmitter {
+class GameWorld extends EventEmitter {
     constructor(options = {}) {
         super();
         this.gridSize = options.gridSize || 32;
@@ -278,12 +278,12 @@ class MockWorld extends EventEmitter {
                     const targetDx = state.targetGridX - state.gridX;
                     const targetDy = state.targetGridY - state.gridY;
                     
-                    console.log(`[MockWorld] Entity ${state.id} has target (${state.targetGridX}, ${state.targetGridY}), current (${state.gridX}, ${state.gridY}), dx=${targetDx}, dy=${targetDy}, speed=${state.speed}`);
+                    console.log(`[GameWorld] Entity ${state.id} has target (${state.targetGridX}, ${state.targetGridY}), current (${state.gridX}, ${state.gridY}), dx=${targetDx}, dy=${targetDy}, speed=${state.speed}`);
                     
                     // Check if reached target
                     if (targetDx === 0 && targetDy === 0) {
                         // Reached target, stop movement
-                        console.log(`[MockWorld] Entity ${state.id} reached target, stopping`);
+                        console.log(`[GameWorld] Entity ${state.id} reached target, stopping`);
                         state.speed = 0;
                         state.pose = 0; // Return to idle
                         state.hasTarget = false;
@@ -308,7 +308,7 @@ class MockWorld extends EventEmitter {
                         
                         // Update direction if changed
                         if (state.direction !== targetDirection) {
-                            console.log(`[MockWorld] Entity ${state.id} direction changed from ${state.direction} to ${targetDirection}`);
+                            console.log(`[GameWorld] Entity ${state.id} direction changed from ${state.direction} to ${targetDirection}`);
                             state.direction = targetDirection;
                             updatedFields.push('d'); // direction changed
                         }
@@ -410,6 +410,21 @@ class MockWorld extends EventEmitter {
                     if (newGridX !== currentGridX || newGridY !== currentGridY) {
                         const newIndex = newGridY * this.gridNumX + newGridX;
                         
+                        // Check if target grid is walkable (if mapWalkable is available)
+                        if (this.mapWalkable && this.mapWalkable[newIndex] === false) {
+                            // Collision: tile is not walkable
+                            state.direction = (state.direction + 4) % 8;
+                            updatedFields.push('d'); // direction changed
+                            // Stop movement on collision
+                            state.speed = 0;
+                            state.speedMultiplier = 0;
+                            state.pose = 0;
+                            updatedFields.push('s'); // speed changed
+                            updatedFields.push('p'); // pose changed
+                            state.movementTimer = 0; // Reset timer when stopped
+                            break; // Stop trying to move
+                        }
+                        
                         // Check if target grid is occupied
                         const occupyingId = this.grid[newIndex];
                         if (occupyingId && occupyingId !== 0 && occupyingId !== state.id) {
@@ -456,7 +471,7 @@ class MockWorld extends EventEmitter {
                             state.gridX = newGridX;
                             state.gridY = newGridY;
                             updatedFields.push('g'); // grid position changed
-                            console.log(`[MockWorld] Entity ${state.id} moved from (${currentGridX}, ${currentGridY}) to (${newGridX}, ${newGridY})`);
+                            console.log(`[GameWorld] Entity ${state.id} moved from (${currentGridX}, ${currentGridY}) to (${newGridX}, ${newGridY})`);
                         }
                     } else {
                         // Hit boundary (clamped to same position), bounce
@@ -471,22 +486,10 @@ class MockWorld extends EventEmitter {
                 state.movementTimer = 0;
             }
             
-            // If timer expired, send all fields (complete state update)
-            if (timerExpired) {
-                // Add all updateable fields when timer expires to ensure complete state sync
-                if (!updatedFields.includes('g')) {
-                    updatedFields.push('g'); // grid position
-                }
-                if (!updatedFields.includes('d')) {
-                    updatedFields.push('d'); // direction
-                }
-                if (!updatedFields.includes('s')) {
-                    updatedFields.push('s'); // speed
-                }
-                if (!updatedFields.includes('p')) {
-                    updatedFields.push('p'); // pose
-                }
-            }
+            // If timer expired, only send fields that actually changed
+            // Do NOT force send updates for unchanged fields - this causes animation jitter
+            // Only send updates when values actually change (handled above in movement logic)
+            // Periodic sync is not needed if nothing changed - client maintains its own state
             
             // Add character to updates if there are any field changes or timer expired
             if (updatedFields.length > 0) {
@@ -754,7 +757,7 @@ class MockWorld extends EventEmitter {
     moveCharacter(characterId, targetGridX, targetGridY) {
         const entity = this.entities.get(characterId);
         if (!entity) {
-            console.warn(`[MockWorld] Character ${characterId} not found for movement`);
+            console.warn(`[GameWorld] Character ${characterId} not found for movement`);
             return;
         }
 
@@ -767,9 +770,9 @@ class MockWorld extends EventEmitter {
         entity.targetGridY = targetGridY;
         entity.hasTarget = true;
         
-        console.log(`[MockWorld] moveCharacter: Entity ${characterId} target set to (${targetGridX}, ${targetGridY}), current (${entity.gridX}, ${entity.gridY}), speed=${entity.speed}`);
+        console.log(`[GameWorld] moveCharacter: Entity ${characterId} target set to (${targetGridX}, ${targetGridY}), current (${entity.gridX}, ${entity.gridY}), speed=${entity.speed}`);
     }
 }
 
-module.exports = MockWorld;
+module.exports = GameWorld;
 

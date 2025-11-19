@@ -70,6 +70,12 @@ class EventHandler {
                 case 'delta':
                     this.queue.push(packet.payload);
                     break;
+                case 'playerCharacterEntityId':
+                    // Forward to GameScreen for camera binding
+                    if (this.onPlayerCharacterEntityId && typeof this.onPlayerCharacterEntityId === 'function') {
+                        this.onPlayerCharacterEntityId(packet.entityId);
+                    }
+                    break;
                 default:
                     break;
             }
