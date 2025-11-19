@@ -100,6 +100,10 @@ class SpriteManager {
             const imageData = await pak.loadImage(pakInfo.pakIndex);
             const sprite = new Sprite(imageData, `sprite-${spriteId}`);
             
+            // Wait for sprite to fully process (including PixiJS texture creation)
+            // This ensures pixiFrameTextures are ready before rendering
+            await sprite.processOriginal();
+            
             // Cache for future use (C++ keeps sprites loaded in m_pTileSpr[])
             this.sprites.set(spriteId, sprite);
             

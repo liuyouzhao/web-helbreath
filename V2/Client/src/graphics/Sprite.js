@@ -40,8 +40,8 @@ class Sprite {
             this.shrinkBrushes(options.clearBorder);
         }
         
-        // Create bitmap from processed imageData
-        this.processOriginal();
+        // Note: processOriginal() is async and must be called explicitly after construction
+        // Do NOT call it here in constructor - it will be called by SpriteManager.getSprite()
     }
     
     /**
@@ -150,9 +150,24 @@ class Sprite {
      * @param {number} frame - Frame number
      * @param {Object} options - Rendering options
      */
-    drawPixi(container, x, y, frame, options = {}) {
+    async drawPixi(container, x, y, frame, options = {}) {
         const brush = this.brushes[frame];
         if (!brush) return false;
+        
+        // Ensure sprite is fully processed before rendering
+        if (!this.bitmap || !this.pixiTexture) {
+            await this.processOriginal();
+        }
+        
+        // Wait for spritesheet to be parsed if not ready
+        if (this.pixiSpritesheet && !this.pixiSpritesheet.textures) {
+            await this.pixiSpritesheet.parse();
+            // Cache frame textures from spritesheet
+            for (let i = 0; i < this.brushes.length; i++) {
+                const frameKey = `frame_${i}`;
+                this.pixiFrameTextures[i] = this.pixiSpritesheet.textures[frameKey];
+            }
+        }
         
         const frameTexture = this.pixiFrameTextures[frame];
         if (!frameTexture) {
@@ -237,7 +252,7 @@ class Sprite {
         this.pixiFrameTextures = [];
     }
     
-    draw(ctx, x, y, frame, options = {}) {
+    async draw(ctx, x, y, frame, options = {}) {
         if (frame < 0 || frame >= this.totalFrames) {
             return false;
         }
@@ -255,7 +270,7 @@ class Sprite {
         
         // Detect if ctx is a PixiJS container
         if (ctx && ctx.isPixiContainer) {
-            return this.drawPixi(ctx, x, y, frame, options);
+            return await this.drawPixi(ctx, x, y, frame, options);
         }
         
         // Canvas 2D rendering (original path)

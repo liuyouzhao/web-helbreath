@@ -75,6 +75,10 @@ class ResourceManager {
         
         const imageData = await pakFile.loadImage(index);
         const sprite = new Sprite(imageData, spriteName);
+        
+        // Wait for sprite to fully process (including PixiJS texture creation)
+        await sprite.processOriginal();
+        
         this.sprites.set(spriteName, sprite);
         
         this.loadedResources++;

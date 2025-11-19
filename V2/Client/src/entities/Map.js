@@ -78,7 +78,7 @@ class WorldMap {
                             // C++ line 15325: draws to buffer at ix-16+sModX, then blits from sModX
                             // Net effect: appears at ix-16 on screen
                             // Since we're NOT using pre-render buffer, draw directly at ix-16
-                            sprite.draw(ctx, ix - 16, iy - 16, frame);
+                            await sprite.draw(ctx, ix - 16, iy - 16, frame);
                         } else {
                             // Fallback: draw colored tile
                             this._drawFallbackTile(ctx, ix, iy, tileSize, tile);
@@ -139,7 +139,7 @@ class WorldMap {
                             // C++ code line 2231:
                             // m_pTileSpr[sObjSpr]->PutSpriteFast(ix - 16, iy - 16, sObjSprFrame, dwTime);
                             // Objects drawn directly at ix-16, iy-16 (same as our background)
-                            sprite.draw(ctx, ix - 16, iy - 16, sObjSprFrame);
+                            await sprite.draw(ctx, ix - 16, iy - 16, sObjSprFrame);
                         }
                     }
                 }
